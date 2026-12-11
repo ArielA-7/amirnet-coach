@@ -5755,6 +5755,13 @@ function buildDrillItem(word, forceToHebrew){
 }
 /* Fill-in-the-blank quiz item built from a word's own example sentence,
    so it's available for every word, not just the small curated SENTENCES bank. */
+/* Example sentence with the word itself in bold; other vocab words stay clickable. */
+function exampleWithWordHTML(v){
+  var stem = v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  var m = v.ex.match(new RegExp("\\b"+stem+"\\w*\\b","i"));
+  if(!m) return linkify(v.ex);
+  return linkify(v.ex.slice(0,m.index))+'<b>'+esc(m[0])+'</b>'+linkify(v.ex.slice(m.index+m[0].length));
+}
 function buildFillBlankItem(word){
   var v = VOCAB.find(function(x){return x.w===word;});
   var stem = v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -5942,6 +5949,7 @@ function renderDeckQuiz(container){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[dq.selected]===item.answer;
     html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 10px">'+exampleWithWordHTML(v)+'</div>'+
       '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+
       (v.mn ? '<div class="mnemonic">💡 '+bidiText(v.mn)+'</div>' : '')+
       '<div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center">'+
@@ -6030,7 +6038,7 @@ function renderBrowse(container){
       '<div class="pos">'+esc(card.pos)+'</div>'+
       (vocabState.flipped ? (
         '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">'+
-        '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+linkify(card.ex)+'</div>'+
+        '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+
         (card.mn ? '<div class="mnemonic">💡 '+bidiText(card.mn)+'</div>' : '')
       ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>')+
     '</div>'+
@@ -6069,6 +6077,7 @@ function renderDrill(container){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[d.selected]===item.answer;
     html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 10px">'+exampleWithWordHTML(v)+'</div>'+
       '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div>'+
       (!wasCorrect && v.mn ? '<div class="mnemonic">💡 '+bidiText(v.mn)+'</div>' : '')+
       '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="drill-next">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button></div>';
