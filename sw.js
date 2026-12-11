@@ -17,8 +17,14 @@ self.addEventListener("activate", function(e){
           return caches.delete(k);
         }
       }));
-    }).then(function(){ return self.clients.claim(); }).then(precacheAllImages)
+    }).then(function(){ return self.clients.claim(); }).then(function(){ return precacheAllImages(); })
   );
+});
+
+self.addEventListener("message", function(e){
+  if(e.data && e.data.type === "start-precache"){
+    e.waitUntil ? e.waitUntil(precacheAllImages()) : precacheAllImages();
+  }
 });
 
 async function notifyClients(msg){
@@ -26,7 +32,10 @@ async function notifyClients(msg){
   clients.forEach(function(c){ c.postMessage(msg); });
 }
 
+var precaching = false;
 async function precacheAllImages(){
+  if(precaching) return;
+  precaching = true;
   try{
     var res = await fetch("img-manifest.json", {cache:"no-store"});
     if(!res.ok) return;
@@ -57,6 +66,7 @@ async function precacheAllImages(){
     await Promise.all(workers);
     notifyClients({type:"precache-complete", total: total, downloaded: downloaded});
   }catch(e){}
+  finally{ precaching = false; }
 }
 
 function isImageRequest(url){

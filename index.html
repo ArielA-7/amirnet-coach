@@ -4089,7 +4089,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.8.0";
+var APP_VERSION = "1.9.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -5472,6 +5472,7 @@ function settingsTab(container){
     '<div id="offline-img-bar" style="height:8px; border-radius:4px; background:var(--paper-sunk); margin-top:10px; overflow:hidden; display:none">'+
       '<div id="offline-img-bar-fill" style="height:100%; width:0%; background:var(--accent); transition:width .2s ease"></div>'+
     '</div>'+
+    '<div style="margin-top:10px"><button class="btn sm" id="offline-img-resume">המשך / בדוק שוב הורדה</button></div>'+
     '<p class="hint" style="margin-top:10px">כדי שכל 3601 המילים יעבדו עם תמונה אמיתית גם בלי רשת, צריך לפתוח את האפליקציה פעם אחת עם אינטרנט (עדיף Wi-Fi, כ-80MB) ולתת לה להוריד את כל התמונות ברקע.</p>'+
   '</div>'+
   '<div class="card" style="margin-top:16px">'+
@@ -5499,6 +5500,8 @@ function wireTab(){
   var stSound=c.querySelector("#st-sound");
   if(stSound) stSound.onchange=function(){ S.soundOn=stSound.checked; scheduleSave(); if(S.soundOn) soundCorrect(); };
   if(c.querySelector("#offline-img-status")) refreshOfflineImgStatus();
+  var resumeBtn = c.querySelector("#offline-img-resume");
+  if(resumeBtn) resumeBtn.onclick=function(){ requestPrecacheResume(); toast("בודק ומנסה להמשיך הורדה…"); };
   var goToday=c.querySelector("#go-today");
   if(goToday) goToday.onclick=function(){
     var t = todaysSession();
@@ -5651,6 +5654,7 @@ function migrateVocabKnownToSR(){
 if("serviceWorker" in navigator){
   window.addEventListener("load", function(){
     navigator.serviceWorker.register("sw.js").catch(function(){});
+    requestPrecacheResume();
   });
   navigator.serviceWorker.addEventListener("message", function(e){
     var m = e.data || {};
@@ -5664,6 +5668,13 @@ if("serviceWorker" in navigator){
       renderOfflineImgStatus(m.total, m.total, true);
     }
   });
+}
+
+function requestPrecacheResume(){
+  if(!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.ready.then(function(reg){
+    if(reg.active) reg.active.postMessage({type:"start-precache"});
+  }).catch(function(){});
 }
 
 function renderOfflineImgStatus(done, total, complete){
@@ -5699,6 +5710,7 @@ async function refreshOfflineImgStatus(){
     if(!document.getElementById("offline-img-status")) return; // view changed meanwhile
     if(total){
       renderOfflineImgStatus(keys.length, total, keys.length >= total);
+      if(keys.length < total) requestPrecacheResume();
     } else {
       el.className = "pill flat";
       el.textContent = keys.length ? (keys.length+" תמונות שמורות במכשיר") : "עדיין לא נשמרו תמונות — צריך להתחבר לרשת פעם אחת";
