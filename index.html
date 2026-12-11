@@ -5182,23 +5182,23 @@ function deckWordRange(id){
   var end = Math.min(start+DECK_SIZE-1, VOCAB.length);
   return start===end ? String(start) : (start+'–'+end);
 }
-/* date -> deckIds completed that day, and the running total of words learned up to (incl.) each date */
+/* Assigns one deck (8 new words) to each non-taper plan day, in order — so every
+   day (past, today, or future) always shows a planned word range, not just days
+   where a deck actually got completed. Taper days (last 2 days before the exam)
+   get no new words, matching buildTodaySteps()'s own taper rule. */
 function wordsByDateInfo(){
-  var map = {};
-  Object.keys(S.progress.deckState).forEach(function(id){
-    var rec = S.progress.deckState[id];
-    if(rec.drilled && rec.date){
-      if(!map[rec.date]) map[rec.date] = [];
-      map[rec.date].push(+id);
+  var sorted = S.plan.slice().sort(function(a,b){ return a.date<b.date?-1:(a.date>b.date?1:0); });
+  var byDate = {}, cumByDate = {}, cum = 0, di = 0;
+  sorted.forEach(function(d){
+    var isTaper = dayDiff(d.date, S.examDate) <= 2;
+    if(!isTaper && di < DECKS.length){
+      byDate[d.date] = [di];
+      cum += DECKS[di].words.length;
+      di++;
     }
+    cumByDate[d.date] = cum;
   });
-  var dates = Object.keys(map).sort();
-  var cum = 0, cumByDate = {};
-  dates.forEach(function(dt){
-    map[dt].sort(function(a,b){return a-b;}).forEach(function(id){ cum += DECKS[id].words.length; });
-    cumByDate[dt] = cum;
-  });
-  return {byDate:map, cumByDate:cumByDate};
+  return {byDate:byDate, cumByDate:cumByDate};
 }
 function timelineHTML(){
   if(!S.plan.length) return '<div class="empty">אין תוכנית עדיין.</div>';
