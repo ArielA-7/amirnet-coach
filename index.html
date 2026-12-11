@@ -4235,6 +4235,13 @@ function importSyncCode(code){
 function scheduleSave(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){
+    if(quiz && quiz.kind==="practice" && !quiz.done){
+      S.progress.activeQuiz = quiz;
+      S.progress.activePendingDoneId = pendingDoneId || null;
+    } else {
+      S.progress.activeQuiz = null;
+      S.progress.activePendingDoneId = null;
+    }
     S.updatedAt = Date.now();
     saveLocal();
     if(DOCREF){ DOCREF.set(S).catch(function(){}); }
@@ -4428,10 +4435,41 @@ function buildTodaySteps(){
   return steps;
 }
 
+function stepMarker(step){
+  if(!step) return null;
+  if(step.type==="newdeck") return {type:"newdeck", deckId:step.deckId};
+  if(step.type==="session") return {type:"session", sessionId: step.session && step.session.id};
+  return {type:step.type};
+}
+function findStepIdxByMarker(steps, marker){
+  if(!marker) return 0;
+  for(var i=0;i<steps.length;i++){
+    var s = steps[i];
+    if(s.type!==marker.type) continue;
+    if(marker.type==="newdeck"){ if(s.deckId===marker.deckId) return i; continue; }
+    if(marker.type==="session"){ if(marker.sessionId && s.session && s.session.id===marker.sessionId) return i; continue; }
+    return i; /* vocabreview/mistakes/summary/alldone: at most one of each, match by type */
+  }
+  return 0;
+}
+/* Persist which step the user is on so a real page reload (not just an
+   in-app navigation) resumes at the same step instead of restarting at 1. */
+function saveStudyMarker(){
+  if(!studyFlow) return;
+  var m = stepMarker(studyFlow.steps[studyFlow.idx]);
+  if(m) m.day = studyFlow.day;
+  if(JSON.stringify(m)===JSON.stringify(S.studyMarker||null)) return;
+  S.studyMarker = m;
+  scheduleSave();
+}
+
 function ensureStudyFlow(){
   var today = todayStr();
   if(!studyFlow || studyFlow.day !== today){
-    studyFlow = {day: today, steps: buildTodaySteps(), idx:0};
+    var steps = buildTodaySteps();
+    var marker = (S.studyMarker && S.studyMarker.day===today) ? S.studyMarker : null;
+    studyFlow = {day: today, steps: steps, idx: findStepIdxByMarker(steps, marker)};
+    saveStudyMarker();
   }
 }
 
@@ -4442,24 +4480,19 @@ function refreshStudyFlowKeepPosition(){
   var today = todayStr();
   var oldStep = (studyFlow && studyFlow.day===today && studyFlow.idx < studyFlow.steps.length) ? studyFlow.steps[studyFlow.idx] : null;
   var newSteps = buildTodaySteps();
-  var newIdx = 0;
-  if(oldStep){
-    for(var i=0;i<newSteps.length;i++){
-      var s = newSteps[i];
-      if(s.type!==oldStep.type) continue;
-      if(s.type==="newdeck"){ if(s.deckId===oldStep.deckId){ newIdx=i; break; } continue; }
-      if(s.type==="session"){ if(oldStep.session && s.session && s.session.id===oldStep.session.id){ newIdx=i; break; } continue; }
-      newIdx=i; break; /* vocabreview/mistakes/summary/alldone: at most one of each, match by type */
-    }
-  }
+  var newIdx = findStepIdxByMarker(newSteps, stepMarker(oldStep));
   studyFlow = {day: today, steps: newSteps, idx: newIdx};
+  saveStudyMarker();
 }
 
 function advanceStudyStep(){
   quiz = null;
+  pendingDoneId = null;
   vocabState.mode="decks"; vocabState.drill=null; vocabState.deckId=null;
   vocabState.browseIdx=0; vocabState.flipped=false;
   if(studyFlow) studyFlow.idx++;
+  saveStudyMarker();
+  scheduleSave();
   render();
 }
 
@@ -4469,10 +4502,16 @@ function renderSessionStepBody(body, session){
     body.innerHTML = mockHTML(quiz);
   } else {
     if(!quiz || quiz.kind!=="practice" || quiz._sessionId!==session.id){
-      var kind = (session.phase==="foundations"||session.phase==="mixed") ? "mixed" : session.phase;
-      pendingDoneId = session.id;
-      startPractice(kind);
-      quiz._sessionId = session.id;
+      var saved = S.progress.activeQuiz;
+      if(saved && saved.kind==="practice" && saved._sessionId===session.id && !saved.done){
+        quiz = saved;
+        pendingDoneId = S.progress.activePendingDoneId || session.id;
+      } else {
+        var kind = (session.phase==="foundations"||session.phase==="mixed") ? "mixed" : session.phase;
+        pendingDoneId = session.id;
+        startPractice(kind);
+        quiz._sessionId = session.id;
+      }
     }
     body.innerHTML = quizHTML(quiz);
   }
@@ -4562,7 +4601,11 @@ function renderStudyFlow(container){
     if(vocabState.mode!=="drill" && vocabState.mode!=="dailyDone") startDailyReview();
     vocabTab(body);
   } else if(step.type==="mistakes"){
-    if(!quiz || quiz.kind!=="practice" || quiz.qtype!=="mistakes"){ startPractice("mistakes"); }
+    if(!quiz || quiz.kind!=="practice" || quiz.qtype!=="mistakes"){
+      var savedM = S.progress.activeQuiz;
+      if(savedM && savedM.kind==="practice" && savedM.qtype==="mistakes" && !savedM.done){ quiz = savedM; }
+      else { startPractice("mistakes"); }
+    }
     body.innerHTML = quizHTML(quiz);
   } else if(step.type==="newdeck"){
     if(vocabState.deckId===null){ vocabState.deckId=step.deckId; vocabState.mode="browse"; vocabState.browseIdx=0; vocabState.flipped=false; }
@@ -5967,8 +6010,8 @@ function wireTab(){
       quiz.done=true;
       S.progress.quizHistory.push({date:todayStr(), type:quiz.qtype, correct:quiz.correct, total:quiz.items.length});
       if(pendingDoneId){ markDone(pendingDoneId,true); pendingDoneId=null; }
-      scheduleSave();
     }
+    scheduleSave();
     renderTab();
   };
   var backP=c.querySelector("#back-practice");
