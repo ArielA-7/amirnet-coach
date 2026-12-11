@@ -366,6 +366,8 @@
 .macro .l{font-size:11px; color:var(--ink-700)}
 .mbar{height:5px; background:rgba(127,127,127,.25); border-radius:3px; margin-top:4px; overflow:hidden}
 .mbar>div{height:100%; background:var(--good)}
+.macro.over .v{color:var(--warn)}
+.macro.over .mbar>div{background:var(--warn)}
 .food-row{display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid rgba(127,127,127,.18)}
 .food-row:first-of-type{border-top:none}
 .food-row.v .fr-name{color:var(--good-ink)}
@@ -4193,7 +4195,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211235819";
+var BUILD_ID = "20261212000306";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5932,6 +5934,7 @@ function fit(){
   if(!f.foodLog) f.foodLog = {};
   if(!f.workouts || !f.workouts.length) f.workouts = [{id:"w1", name:"אימון A", exercises:[]}];
   if(!f.wlog) f.wlog = {};
+  if(!f.targets) f.targets = {kcal:2300, protein:180, carbs:250, fat:65};
   if(!f.curWorkout || !f.workouts.some(function(w){ return w.id===f.curWorkout; })) f.curWorkout = f.workouts[0].id;
   return f;
 }
@@ -5942,7 +5945,8 @@ function heDate(d){ var p = d.split('-'); var dn = ['ראשון','שני','של�
 function macroGridHTML(s, target){
   return '<div class="macro-grid">'+MACROS.map(function(m){
     var pct = target ? Math.min(100, Math.round(100*s[m.k]/(target[m.k]||1))) : null;
-    return '<div class="macro"><div class="v mono">'+r1(s[m.k])+(target ? '<small> / '+r1(target[m.k])+'</small>' : '')+'</div><div class="l">'+m.t+(m.k!=="kcal"?' (ג׳)':'')+'</div>'+
+    var over = target && s[m.k] > target[m.k]+0.05;
+    return '<div class="macro'+(over?' over':'')+'"><div class="v mono">'+r1(s[m.k])+(target ? '<small> / '+r1(target[m.k])+'</small>' : '')+'</div><div class="l">'+m.t+(m.k!=="kcal"?' (ג׳)':'')+'</div>'+
       (target ? '<div class="mbar"><div style="width:'+pct+'%"></div></div>' : '')+'</div>';
   }).join('')+'</div>';
 }
@@ -5950,11 +5954,17 @@ function foodHTML(){
   var f = fit(), log = f.foodLog[fitDate] || {};
   var all = [], eaten = [], marked = 0, totalItems = 0;
   f.meals.forEach(function(m){ m.items.forEach(function(i){ all.push(i); totalItems++; if(log[i.id]) marked++; if(log[i.id]==="v") eaten.push(i); }); });
-  var plan = sumItems(all), got = sumItems(eaten);
+  var plan = sumItems(all), got = sumItems(eaten), tg = f.targets;
+  var overNow = MACROS.filter(function(m){ return got[m.k] > tg[m.k]+0.05; });
+  var planOver = MACROS.filter(function(m){ return plan[m.k] > tg[m.k]+0.05; });
   var html = '<div class="card" style="margin-bottom:14px">'+
     '<div class="kicker">סה״כ היום · סומנו '+marked+'/'+totalItems+'</div>'+
-    macroGridHTML(got, plan)+
-    '<div class="hint" style="margin-top:8px">המספר הגדול = מה שאכלת בפועל (מסומן V) · הקטן = כל התפריט</div>'+
+    macroGridHTML(got, tg)+
+    '<div class="hint" style="margin-top:8px">מה שאכלת בפועל (מסומן V) מתוך היעד היומי המקסימלי</div>'+
+    (overNow.length ? '<div class="explain" style="border-color:var(--warn); color:var(--warn-ink); margin-top:8px">⚠️ עברת את המקסימום ב: '+overNow.map(function(m){ return m.t+' (+'+r1(got[m.k]-tg[m.k])+')'; }).join(', ')+'</div>' : '')+
+    '<div class="fr-mac" style="margin-top:8px">כל התפריט: '+r1(plan.kcal)+' קל׳ · חלבון '+r1(plan.protein)+' · פחמ׳ '+r1(plan.carbs)+' · שומן '+r1(plan.fat)+
+      (planOver.length ? ' — <span style="color:var(--warn)">התפריט עובר את היעד ב'+planOver.map(function(m){ return m.t; }).join(', ')+'</span>' : ' ✓ בתוך היעד')+'</div>'+
+    (fitEdit ? '<div class="fit-edit-row" style="border-top:none"><b style="width:100%; font-size:13px">יעד יומי מקסימלי</b>'+MACROS.map(function(m){ return '<label class="fit-num"><span>'+m.t+'</span><input class="fit-in mono" inputmode="decimal" data-target="'+m.k+'" value="'+tg[m.k]+'"></label>'; }).join('')+'</div>' : '')+
   '</div>';
   f.meals.forEach(function(m){
     var ms = sumItems(m.items);
@@ -6205,6 +6215,9 @@ function wireFitness(app){
     var log = f.foodLog[fitDate] = f.foodLog[fitDate] || {};
     if(log[id]===st) delete log[id]; else log[id] = st;
     scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-target]').forEach(function(inp){ inp.onchange=function(){
+    var v = parseFloat(String(inp.value).replace(',', '.')); if(v>0){ f.targets[inp.getAttribute('data-target')] = v; scheduleSave(); fitRerender(); }
   }; });
   app.querySelectorAll('[data-qty]').forEach(function(inp){ inp.onchange=function(){
     var r = findItem(inp.getAttribute('data-qty')); if(!r) return;
