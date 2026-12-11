@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>מאמן אמירנט</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4213,6 +4214,174 @@ function todaysSession(){
   return S.plan.find(function(d){return !d.done;}) || null;
 }
 function daysLeft(){ return Math.max(0, dayDiff(todayStr(), S.examDate)); }
+
+/* ============================== ADAPTIVE DAILY STUDY FLOW ============================== */
+
+var studyFlow = null;
+
+function computeTodayPlanInfo(){
+  var total = S.plan.length;
+  var done = S.plan.filter(function(d){return d.done;}).length;
+  var totalDays = Math.max(1, dayDiff(S.startDate, S.examDate));
+  var elapsed = Math.min(totalDays, Math.max(0, dayDiff(S.startDate, todayStr())));
+  var expected = Math.min(total, Math.ceil(total * (elapsed+1) / totalDays));
+  var deficit = Math.max(0, expected - done);
+  var dLeft = daysLeft();
+  var remaining = total - done;
+  var sessionsToday = Math.min(remaining, Math.max(1, 1 + Math.min(deficit, 2)));
+  var pace = deficit>=2 ? "behind" : (done>expected ? "ahead" : "ontrack");
+  return {total:total, done:done, totalDays:totalDays, elapsed:elapsed, expected:expected,
+    deficit:deficit, daysLeft:dLeft, sessionsToday:sessionsToday, remaining:remaining,
+    pace:pace, taper: dLeft<=2};
+}
+
+function nextUnlearnedDeckId(){
+  for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)!=="learned") return i; }
+  return null;
+}
+
+function buildTodaySteps(){
+  var steps = [];
+  var info = computeTodayPlanInfo();
+  var due = dueWords();
+  if(due.length) steps.push({type:"vocabreview", count:due.length});
+  if(openMistakeCount()>0) steps.push({type:"mistakes", count:openMistakeCount()});
+  if(!info.taper){
+    var nd = nextUnlearnedDeckId();
+    if(nd!==null) steps.push({type:"newdeck", deckId:nd});
+  }
+  var todoSessions = S.plan.filter(function(d){return !d.done;}).slice(0, info.sessionsToday);
+  todoSessions.forEach(function(d){ steps.push({type:"session", session:d}); });
+  if(!todoSessions.length){
+    if(info.remaining===0 && info.daysLeft>0){
+      steps.push({type:"session", session:{id:"bonus-"+todayStr(), phase:"mixed",
+        title:"תרגול חופשי — סיימת את כל התוכנית המתוכננת, כל הכבוד!", minutes:S.dailyMinutes}});
+    } else if(!steps.length){
+      steps.push({type:"alldone"});
+    }
+  }
+  steps.push({type:"summary", info:info});
+  return steps;
+}
+
+function ensureStudyFlow(){
+  var today = todayStr();
+  if(!studyFlow || studyFlow.day !== today){
+    studyFlow = {day: today, steps: buildTodaySteps(), idx:0};
+  }
+}
+
+function advanceStudyStep(){
+  quiz = null;
+  vocabState.mode="decks"; vocabState.drill=null; vocabState.deckId=null;
+  vocabState.browseIdx=0; vocabState.flipped=false;
+  if(studyFlow) studyFlow.idx++;
+  render();
+}
+
+function renderSessionStepBody(body, session){
+  if(session.phase==="mock"){
+    if(!quiz || quiz.kind!=="mock"){ startMock(); }
+    body.innerHTML = mockHTML(quiz);
+  } else {
+    if(!quiz || quiz.kind!=="practice" || quiz._sessionId!==session.id){
+      var kind = (session.phase==="foundations"||session.phase==="mixed") ? "mixed" : session.phase;
+      pendingDoneId = session.id;
+      startPractice(kind);
+      quiz._sessionId = session.id;
+    }
+    body.innerHTML = quizHTML(quiz);
+  }
+}
+
+var STUDY_TIPS = [
+  "שליפה פעילה (לנסות לענות לפני שמסתכלים על התשובה) משפרת זכירה הרבה יותר מקריאה חזרה.",
+  "עירוב סוגי שאלות שונים בתרגול אחד יעיל יותר מתרגול חוסם של סוג אחד בלבד.",
+  "ללמוד מילה עם משפט לדוגמה עוזר לזכור אותה הרבה יותר טוב מאשר רק מילה ותרגום בלי הקשר.",
+  "חזרה מרווחת (היום, אחרי כמה ימים, ואז אחרי שבועות) היא הדרך היעילה ביותר לזכור לאורך זמן.",
+  "התמדה יומית קטנה טובה הרבה יותר ממרתון לימוד גדול פעם בשבוע."
+];
+function recentAccuracyByType(){
+  var h = S.progress.quizHistory.slice(-15);
+  var byType={};
+  h.forEach(function(q){
+    byType[q.type] = byType[q.type]||{c:0,t:0};
+    byType[q.type].c += q.correct; byType[q.type].t += q.total;
+  });
+  return byType;
+}
+function summaryHTML(info){
+  var acc = recentAccuracyByType();
+  var labelMap = {sentence:"השלמת משפטים", restatement:"ניסוח מחדש", reading:"הבנת הנקרא", mixed:"תרגול משולב", mistakes:"חזרה על טעויות"};
+  var accLines = Object.keys(acc).map(function(t){
+    var a=acc[t]; if(!a.t) return '';
+    var pct = Math.round(a.c/a.t*100);
+    return '<div class="day-row"><div class="day-info"><div class="t">'+(labelMap[t]||t)+'</div></div>'+
+      '<span class="pill '+(pct>=80?'good':(pct>=60?'flat':'warn'))+'">'+pct+'%</span></div>';
+  }).join('');
+  var paceHtml = info.pace==="ahead" ? '<span class="pill good">אתה לפני הקצב — מצוין! 🚀</span>' :
+    info.pace==="behind" ? '<span class="pill warn">קצת מאחורי הקצב — התוכנית של היום כללה תרגול נוסף כדי להדביק</span>' :
+    '<span class="pill accent">בדיוק בקצב</span>';
+  var tip = STUDY_TIPS[(new Date()).getDate() % STUDY_TIPS.length];
+  return '<div class="card score-banner">'+
+    '<div class="big mono">✅</div>'+
+    '<h2 style="margin:8px 0 4px">סיימת את התוכנית של היום!</h2>'+
+    '<p>'+paceHtml+'</p>'+
+    (accLines ? '<div style="margin-top:10px; text-align:right">'+accLines+'</div>' : '')+
+    '<div class="stat-row" style="margin-top:14px">'+
+      '<div class="stat-box"><div class="n mono">'+info.done+'/'+info.total+'</div><div class="l">מפגשים הושלמו</div></div>'+
+      '<div class="stat-box"><div class="n mono">'+computeStreak()+' 🔥</div><div class="l">ימים ברצף</div></div>'+
+      '<div class="stat-box"><div class="n mono">'+info.daysLeft+'</div><div class="l">ימים למבחן</div></div>'+
+    '</div>'+
+    '<div class="hint" style="margin-top:14px">💡 '+tip+'</div>'+
+    '<p class="hint" style="margin-top:10px">חזור/חזרי מחר להמשך התוכנית.</p>'+
+  '</div>';
+}
+
+function renderStudyFlow(container){
+  if(!studyFlow.steps.length){ studyFlow.steps=[{type:"summary", info:computeTodayPlanInfo()}]; studyFlow.idx=0; }
+  if(studyFlow.idx>=studyFlow.steps.length) studyFlow.idx = studyFlow.steps.length-1;
+  var step = studyFlow.steps[studyFlow.idx];
+  var titles = {
+    vocabreview: "חזרה על מילים שצריך לחזק",
+    mistakes: "תרגול ממוקד על טעויות קודמות",
+    newdeck: "הכרת מילים חדשות",
+    session: step.session ? step.session.title : "תרגול",
+    alldone: "סיימת להיום",
+    summary: "סיכום היום"
+  };
+  var dotsHtml = studyFlow.steps.map(function(s,i){
+    return '<div class="phase-seg '+(i<studyFlow.idx?'past':(i===studyFlow.idx?'active':''))+'"></div>';
+  }).join('');
+  container.innerHTML =
+    '<div class="card" style="margin-bottom:14px">'+
+      '<div class="kicker">שלב '+(studyFlow.idx+1)+' מתוך '+studyFlow.steps.length+'</div>'+
+      '<h2 style="margin:4px 0 10px">'+esc(titles[step.type]||'')+'</h2>'+
+      '<div class="phase-strip">'+dotsHtml+'</div>'+
+    '</div>'+
+    '<div id="study-body"></div>';
+  var body = container.querySelector("#study-body");
+
+  if(step.type==="vocabreview"){
+    if(vocabState.mode!=="drill" && vocabState.mode!=="dailyDone") startDailyReview();
+    vocabTab(body);
+  } else if(step.type==="mistakes"){
+    if(!quiz || quiz.kind!=="practice" || quiz.qtype!=="mistakes"){ startPractice("mistakes"); }
+    body.innerHTML = quizHTML(quiz);
+  } else if(step.type==="newdeck"){
+    if(vocabState.deckId===null){ vocabState.deckId=step.deckId; vocabState.mode="browse"; vocabState.browseIdx=0; vocabState.flipped=false; }
+    vocabTab(body);
+  } else if(step.type==="session"){
+    renderSessionStepBody(body, step.session);
+  } else if(step.type==="alldone"){
+    body.innerHTML = '<div class="card score-banner"><div class="big mono">🎉</div>'+
+      '<p style="color:var(--ink-700)">סיימת את כל מה שמתוכנן להיום.</p>'+
+      '<button class="btn primary" id="to-summary">לסיכום היום</button></div>';
+  } else if(step.type==="summary"){
+    body.innerHTML = summaryHTML(step.info);
+  }
+}
+
 function markDone(id, val){
   var d = S.plan.find(function(x){return x.id===id;});
   if(!d) return;
@@ -4291,36 +4460,32 @@ function shellHTML(){
     '<div class="hero-stats">'+
       '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+overallPct()+'%</span></div>'+
       '<div class="countdown"><span class="n">'+dl+'</span><span class="l">ימים למבחן</span></div>'+
+      '<button class="btn ghost sm" id="open-settings" title="הגדרות">⚙️ הגדרות</button>'+
     '</div>'+
-  '</div>'+
-  '<nav class="tabs" id="tabs">'+
-    tabBtn("dash","לוח בקרה")+tabBtn("timeline","לוז הלימודים")+tabBtn("practice","תרגול")+
-    tabBtn("mistakes","הטעויות שלי",openMistakeCount())+
-    tabBtn("vocab","אוצר מילים")+tabBtn("mock","מבחן תרגול")+tabBtn("settings","הגדרות")+
-  '</nav></div>'+
+  '</div></div>'+
   '<div class="wrap" id="tabcontent"></div>';
-}
-function tabBtn(id,label,badge){
-  return '<button data-tab="'+id+'" class="'+(view.tab===id?'active':'')+'">'+label+
-    (badge?' <span class="pill warn" style="padding:1px 7px; font-size:10.5px">'+badge+'</span>':'')+'</button>';
 }
 
 function wireShell(){
-  document.getElementById("tabs").addEventListener("click", function(e){
-    var b=e.target.closest("button[data-tab]"); if(!b) return;
-    view.tab=b.getAttribute("data-tab"); quiz=null; render();
-  });
+  var sg=document.getElementById("open-settings");
+  if(sg) sg.onclick=function(){ settingsOpen=!settingsOpen; renderTab(); };
 }
+
+var settingsOpen = false;
 
 function renderTab(){
   var c=document.getElementById("tabcontent");
-  if(view.tab==="dash") c.innerHTML = dashHTML();
-  else if(view.tab==="timeline") c.innerHTML = timelineHTML();
-  else if(view.tab==="practice") practiceTab(c);
-  else if(view.tab==="mistakes") c.innerHTML = mistakesTab();
-  else if(view.tab==="vocab") vocabTab(c);
-  else if(view.tab==="mock") mockTab(c);
-  else if(view.tab==="settings") settingsTab(c);
+  if(!c) return;
+  if(settingsOpen){
+    settingsTab(c);
+    c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-settings" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
+    wireTab();
+    var cs=c.querySelector("#close-settings");
+    if(cs) cs.onclick=function(){ settingsOpen=false; renderTab(); };
+    return;
+  }
+  ensureStudyFlow();
+  renderStudyFlow(c);
   wireTab();
 }
 
@@ -4551,7 +4716,6 @@ function startPractice(kind){
   }
   view.tab="practice";
   quiz = {kind:"practice", qtype:kind, items:items, i:0, correct:0, answered:false, selectedIdx:null, done:false};
-  render();
 }
 
 function quizHTML(qz){
@@ -4967,7 +5131,7 @@ function renderBrowse(container){
 
   container.innerHTML = '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center">'+
-      '<button class="btn ghost sm" id="back-decks">← חזרה לכרטיסיות</button>'+
+      '<button class="btn ghost sm" id="back-decks">דלג על מילים חדשות היום</button>'+
       '<span class="pill flat">כרטיס '+(vocabState.browseIdx+1)+'/'+deck.words.length+'</span>'+
     '</div>'+
     '<div class="flashcard" id="flashcard" style="margin-top:14px">'+
@@ -4988,7 +5152,7 @@ function renderBrowse(container){
   '</div>';
   wireVocPhotoFallback(container);
 
-  container.querySelector("#back-decks").onclick=function(){ vocabState.mode="decks"; vocabTab(container); };
+  container.querySelector("#back-decks").onclick=function(){ advanceStudyStep(); };
   container.querySelector("#flashcard").onclick=function(e){ if(e.target.id==="speak-card") return; vocabState.flipped=!vocabState.flipped; vocabTab(container); };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
   container.querySelector("#v-prev").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx-1+deck.words.length)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
@@ -5032,18 +5196,18 @@ function renderDeckDone(container){
     '<div class="big mono">🎉</div>'+
     '<h2 style="margin:10px 0 6px">סיימת את כרטיסיה '+(deck.id+1)+'!</h2>'+
     '<p style="color:var(--ink-700)">כל '+deck.words.length+' המילים נכנסו למעקב חזרה מרווחת — יוזכרו לך בדיוק בזמן הנכון כדי שלא תשכח אותן.</p>'+
-    '<button class="btn primary" id="back-decks2">חזרה לכרטיסיות</button>'+
+    '<button class="btn primary" id="back-decks2">המשך לשלב הבא →</button>'+
   '</div>';
-  container.querySelector("#back-decks2").onclick=function(){ vocabState.mode="decks"; vocabTab(container); };
+  container.querySelector("#back-decks2").onclick=function(){ advanceStudyStep(); };
 }
 function renderDailyDone(container){
   var d = vocabState.drill;
   container.innerHTML = '<div class="card score-banner">'+
     '<div class="big mono">'+d.correctCount+'/'+d.totalAsked+'</div>'+
     '<p style="color:var(--ink-700)">חזרה יומית הושלמה — '+computeStreak()+' ימים ברצף 🔥</p>'+
-    '<button class="btn primary" id="back-decks3">חזרה לכרטיסיות</button>'+
+    '<button class="btn primary" id="back-decks3">המשך לשלב הבא →</button>'+
   '</div>';
-  container.querySelector("#back-decks3").onclick=function(){ vocabState.mode="decks"; vocabTab(container); };
+  container.querySelector("#back-decks3").onclick=function(){ advanceStudyStep(); };
 }
 
 /* ============================== MOCK TEST ============================== */
@@ -5073,7 +5237,6 @@ function startMock(){
   quiz = {kind:"mock", sections:buildMockSections(), si:0, qi:0, correct:0, total:0, answered:false, selectedIdx:null, timeLeft:0, timer:null, done:false};
   quiz.timeLeft = quiz.sections[0].seconds;
   startMockTimer();
-  renderTab();
 }
 function startMockTimer(){
   clearInterval(quiz.timer);
@@ -5206,7 +5369,9 @@ function wireTab(){
     renderTab();
   };
   var backP=c.querySelector("#back-practice");
-  if(backP) backP.onclick=function(){ quiz=null; renderTab(); };
+  if(backP) backP.onclick=function(){ advanceStudyStep(); };
+  var toSummary=c.querySelector("#to-summary");
+  if(toSummary) toSummary.onclick=function(){ advanceStudyStep(); };
 
   var startMockBtn=c.querySelector("#start-mock");
   if(startMockBtn) startMockBtn.onclick=startMock;
@@ -5223,7 +5388,7 @@ function wireTab(){
       var md = S.plan.find(function(d){return d.phase==="mock" && !d.done;});
       markDone(md.id,true);
     }
-    quiz=null; renderTab();
+    advanceStudyStep();
   };
 
   var stSave=c.querySelector("#st-save");
@@ -5235,8 +5400,9 @@ function wireTab(){
     S.targetLevelIdx = +document.getElementById("st-target").value;
     S.startDate = todayStr();
     regeneratePlan();
+    studyFlow = null;
+    settingsOpen = false;
     toast("התוכנית עודכנה");
-    view.tab="timeline";
     render();
   };
 }
