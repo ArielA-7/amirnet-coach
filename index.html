@@ -4177,6 +4177,19 @@ function shuffle(arr){
   return a;
 }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function bidiText(s){
+  if(s===undefined || s===null) return '';
+  var str = String(s);
+  if(!/[A-Za-z]/.test(str) || !/[֐-׿]/.test(str)) return esc(str);
+  var parts = str.split(/( — | - )/);
+  return parts.map(function(seg){
+    if(seg===' — ' || seg===' - ') return seg;
+    var latin = (seg.match(/[A-Za-z]/g)||[]).length;
+    var heb = (seg.match(/[֐-׿]/g)||[]).length;
+    var dir = latin>heb ? 'ltr' : 'rtl';
+    return '<bdi dir="'+dir+'">'+esc(seg)+'</bdi>';
+  }).join('');
+}
 function toast(msg){
   var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
   clearTimeout(t._tm); t._tm=setTimeout(function(){ t.classList.remove("show"); },2200);
@@ -4775,12 +4788,12 @@ function speedGameHTML(){
     '<div class="speed-bar"><div class="speed-bar-fill" id="speed-bar-fill" style="width:100%"></div></div>'+
     '<div style="text-align:center; font-size:12px; color:var(--ink-400)" id="speed-time">'+Math.ceil(SPEED_ROUND_MS/1000)+'s</div>'+
     '<div class="q-card">'+
-      '<div class="q-text he" style="text-align:center; font-size:20px">'+esc(word.he)+'</div>'+
+      '<div class="q-text he" style="text-align:center; font-size:20px">'+bidiText(word.he)+'</div>'+
       '<div class="hint" style="text-align:center; margin-bottom:10px">איזו מילה מתאימה?</div>'+
       optionsHTMLGeneric(g.options, word.w, g.answered, g.selectedIdx, false)+
     '</div>';
   if(g.answered){
-    html += '<div class="explain">'+(g.options[g.selectedIdx]===word.w?'✓ נכון! ':(g.selectedIdx===-1?'⏱ נגמר הזמן. ':'✗ '))+'<b class="en">'+esc(word.w)+'</b> = '+esc(word.he)+'</div>'+
+    html += '<div class="explain">'+(g.options[g.selectedIdx]===word.w?'✓ נכון! ':(g.selectedIdx===-1?'⏱ נגמר הזמן. ':'✗ '))+'<b class="en">'+esc(word.w)+'</b> = '+bidiText(word.he)+'</div>'+
       '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="speed-next">'+(g.idx+1<g.total?'המשך →':'סיום')+'</button></div>';
   }
   html += '</div>';
@@ -4834,14 +4847,14 @@ function spellGameHTML(){
       '<span class="pill flat">מילה '+(g.idx+1)+'/'+g.total+'</span>'+
     '</div>'+
     '<div class="q-card">'+
-      '<div class="q-text he" style="text-align:center; font-size:20px">'+esc(word.he)+'</div>'+
+      '<div class="q-text he" style="text-align:center; font-size:20px">'+bidiText(word.he)+'</div>'+
       '<div class="spell-word">'+esc(blankPattern(word.w))+'</div>'+
       '<input type="text" class="spell-input'+(g.answered?(g.isCorrect?' correct':' wrong'):'')+'" id="spell-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="כתבו את המילה באנגלית" '+(g.answered?'disabled':'')+' value="'+esc(g.input||"")+'">'+
     '</div>';
   if(!g.answered){
     html += '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="spell-submit">בדקו</button></div>';
   } else {
-    html += '<div class="explain">'+(g.isCorrect?'✓ נכון! ':'✗ התשובה הנכונה: ')+'<b class="en">'+esc(word.w)+'</b> = '+esc(word.he)+'</div>'+
+    html += '<div class="explain">'+(g.isCorrect?'✓ נכון! ':'✗ התשובה הנכונה: ')+'<b class="en">'+esc(word.w)+'</b> = '+bidiText(word.he)+'</div>'+
       '<div style="text-align:center; margin-top:6px"><button class="wb-flag'+(isVocabFlagged(word.w)?' on':'')+'" data-flagword="'+esc(word.w)+'">'+(isVocabFlagged(word.w)?'✓ מסומן כלא ידעתי':'לא ידעתי את המילה הזו')+'</button></div>'+
       '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="spell-next">'+(g.idx+1<g.total?'המשך →':'סיום')+'</button></div>';
   }
@@ -5206,7 +5219,7 @@ function quizHTML(qz){
           var flagged = isVocabFlagged(w);
           return '<div class="wb-row'+(w===correctWord?' correct':'')+'">'+
             '<span class="wb-w en">'+esc(w)+'</span>'+
-            '<span class="wb-he'+(v?'':' dim')+'">'+(v?esc(v.he):'—')+'</span>'+
+            '<span class="wb-he'+(v?'':' dim')+'">'+(v?bidiText(v.he):'—')+'</span>'+
             '<button class="wb-flag'+(flagged?' on':'')+'" data-flagword="'+esc(w)+'">'+(flagged?'✓ מסומן':'לא ידעתי')+'</button>'+
           '</div>';
         }).join('')+
@@ -5270,15 +5283,29 @@ function mistakesTab(){
   }
 
   if(weakWords.length){
+    var byDeck = {};
+    weakWords.forEach(function(w){
+      var idx = VOCAB.findIndex(function(x){return x.w===w;});
+      if(idx<0) return;
+      var did = Math.floor(idx/DECK_SIZE);
+      if(!byDeck[did]) byDeck[did] = [];
+      byDeck[did].push(w);
+    });
+    var deckIds = Object.keys(byDeck).map(Number).sort(function(a,b){return a-b;});
     html += '<div class="card" style="margin-top:16px">'+
       '<div class="section-title">מילים לחזק ('+weakWords.length+')</div>'+
-      weakWords.map(function(w){
-        var v = VOCAB.find(function(x){return x.w===w;});
-        if(!v) return '';
-        return '<div class="day-row"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-          '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
-          '<div class="m">'+esc(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
-          '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
+      deckIds.map(function(did){
+        return '<div class="deck-group" style="margin-top:14px">'+
+          '<div class="pill flat" style="margin-bottom:6px">כרטיסיה '+(did+1)+'</div>'+
+          byDeck[did].map(function(w){
+            var v = VOCAB.find(function(x){return x.w===w;});
+            if(!v) return '';
+            return '<div class="day-row"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+              '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
+              '<div class="m">'+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
+              '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
+          }).join('')+
+        '</div>';
       }).join('')+
     '</div>';
   }
@@ -5369,9 +5396,9 @@ function showPopover(word, anchor){
     '<button class="voc-pop-speak" id="voc-pop-flag" title="שמור לטעויות שלי">'+(flagged?'✓':'🚩')+'</button>'+
     '</span></div>'+
     '<div class="voc-pop-pos">'+esc(v.pos)+'</div>'+
-    '<div class="voc-pop-he">'+esc(v.he)+'</div>'+
+    '<div class="voc-pop-he">'+bidiText(v.he)+'</div>'+
     '<div class="voc-pop-ex en">'+esc(v.ex)+'</div>'+
-    (v.mn ? '<div class="mnemonic">💡 '+esc(v.mn)+'</div>' : '')+
+    (v.mn ? '<div class="mnemonic">💡 '+bidiText(v.mn)+'</div>' : '')+
     '<div id="voc-pop-flag-label" style="font-size:11px; color:var(--ink-400); margin-top:6px; text-align:center">'+(flagged?'נשמרה ב״הטעויות שלי״ — לחץ להסרה':'לחץ כדי לשמור ב״הטעויות שלי״')+'</div>'+
     '<div style="text-align:center"><button class="btn-yg" id="voc-pop-yg" style="margin-top:8px; font-size:11.5px; padding:6px 12px">🎬 בהקשר (סרטון)</button></div>';
   wireVocPhotoFallback(p);
@@ -5613,8 +5640,8 @@ function renderBrowse(container){
       '<div class="pos">'+esc(card.pos)+'</div>'+
       (vocabState.flipped ? (
         '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">'+
-        '<div class="back">'+esc(card.he)+'</div><div class="ex en">'+linkify(card.ex)+'</div>'+
-        (card.mn ? '<div class="mnemonic">💡 '+esc(card.mn)+'</div>' : '')
+        '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+linkify(card.ex)+'</div>'+
+        (card.mn ? '<div class="mnemonic">💡 '+bidiText(card.mn)+'</div>' : '')
       ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>')+
     '</div>'+
     (vocabState.flipped ? '<div style="text-align:center"><button class="btn-yg" id="browse-yg">🎬 ראו את המילה בהקשר (סרטון)</button></div>' : '')+
@@ -5652,8 +5679,8 @@ function renderDrill(container){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[d.selected]===item.answer;
     html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-      '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+esc(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div>'+
-      (!wasCorrect && v.mn ? '<div class="mnemonic">💡 '+esc(v.mn)+'</div>' : '')+
+      '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div>'+
+      (!wasCorrect && v.mn ? '<div class="mnemonic">💡 '+bidiText(v.mn)+'</div>' : '')+
       '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="drill-next">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button></div>';
   }
   html += '</div>';
