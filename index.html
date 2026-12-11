@@ -296,13 +296,41 @@
     opacity:0; transition:opacity .25s ease; pointer-events:none;
   }
   .toast.show{opacity:1;}
+  .btn-yg{
+    border:none; background:var(--accent-soft); color:var(--accent-ink); border-radius:100px;
+    padding:8px 16px; font-size:13px; font-weight:600; cursor:pointer; margin-top:10px;
+  }
+  .btn-yg:hover{background:var(--accent);}
+  .yg-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:300; display:none;
+    align-items:center; justify-content:center; padding:16px;
+  }
+  .yg-backdrop.show{display:flex;}
+  .yg-modal{
+    background:var(--paper-raised); border-radius:16px; padding:16px; box-shadow:var(--shadow);
+    max-width:380px; width:100%; direction:ltr; text-align:left;
+  }
+  .yg-modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; direction:rtl;}
+  .yg-modal-head .w{font-family:var(--font-display); font-size:18px; font-weight:700;}
+  .yg-modal-close{border:none; background:var(--paper-sunk); border-radius:50%; width:30px; height:30px; cursor:pointer; font-size:14px;}
+  .yg-modal-body{min-height:260px;}
+  .yg-modal-hint{font-size:11.5px; color:var(--ink-400); margin-top:8px; direction:rtl; text-align:right;}
 </style>
 
 <div id="app"></div>
 <div class="toast" id="toast"></div>
+<div class="yg-backdrop" id="yg-backdrop">
+  <div class="yg-modal">
+    <div class="yg-modal-head"><span class="w" id="yg-modal-word"></span>
+      <button class="yg-modal-close" id="yg-modal-close">✕</button></div>
+    <div class="yg-modal-body"><a id="yg-widget-0" class="youglish-widget" data-components="7423" data-delay-load="1" data-toggle-ui="1" href="https://youglish.com">Visit YouGlish.com</a></div>
+    <div class="yg-modal-hint">קטעי וידאו אמיתיים שבהם המילה נאמרת, באדיבות YouGlish.com</div>
+  </div>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script async src="https://youglish.com/public/emb/widget.js"></script>
 <script>
 (function(){
 document.documentElement.setAttribute("dir","rtl");
@@ -4089,7 +4117,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.9.0";
+var APP_VERSION = "1.10.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -5030,13 +5058,15 @@ function showPopover(word, anchor){
     '<div class="voc-pop-pos">'+esc(v.pos)+'</div>'+
     '<div class="voc-pop-he">'+esc(v.he)+'</div>'+
     '<div class="voc-pop-ex en">'+esc(v.ex)+'</div>'+
-    '<div id="voc-pop-flag-label" style="font-size:11px; color:var(--ink-400); margin-top:6px; text-align:center">'+(flagged?'נשמרה ב״הטעויות שלי״ — לחץ להסרה':'לחץ כדי לשמור ב״הטעויות שלי״')+'</div>';
+    '<div id="voc-pop-flag-label" style="font-size:11px; color:var(--ink-400); margin-top:6px; text-align:center">'+(flagged?'נשמרה ב״הטעויות שלי״ — לחץ להסרה':'לחץ כדי לשמור ב״הטעויות שלי״')+'</div>'+
+    '<div style="text-align:center"><button class="btn-yg" id="voc-pop-yg" style="margin-top:8px; font-size:11.5px; padding:6px 12px">🎬 בהקשר (סרטון)</button></div>';
   wireVocPhotoFallback(p);
   var r = anchor.getBoundingClientRect();
   p.style.display="block";
   p.style.top = (r.bottom + window.scrollY + 8)+"px";
   p.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth-280))+"px";
   document.getElementById("voc-pop-speak").onclick=function(e){ e.stopPropagation(); speak(v.w); };
+  document.getElementById("voc-pop-yg").onclick=function(e){ e.stopPropagation(); hidePopover(); showYouglishFor(v.w); };
   document.getElementById("voc-pop-flag").onclick=function(e){
     e.stopPropagation();
     toggleVocabFlag(v.w);
@@ -5272,6 +5302,7 @@ function renderBrowse(container){
         '<div class="back">'+esc(card.he)+'</div><div class="ex en">'+linkify(card.ex)+'</div>'
       ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>')+
     '</div>'+
+    (vocabState.flipped ? '<div style="text-align:center"><button class="btn-yg" id="browse-yg">🎬 ראו את המילה בהקשר (סרטון)</button></div>' : '')+
     '<div class="vocab-actions">'+
       '<button class="btn" id="v-prev">← קודם</button>'+
       '<button class="btn primary" id="v-next">הבא →</button>'+
@@ -5283,6 +5314,8 @@ function renderBrowse(container){
 
   container.querySelector("#back-decks").onclick=function(){ advanceStudyStep(); };
   container.querySelector("#flashcard").onclick=function(e){ if(e.target.id==="speak-card") return; vocabState.flipped=!vocabState.flipped; vocabTab(container); };
+  var ygBtn=container.querySelector("#browse-yg");
+  if(ygBtn) ygBtn.onclick=function(){ showYouglishFor(card.w); };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
   container.querySelector("#v-prev").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx-1+deck.words.length)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
   container.querySelector("#v-next").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx+1)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
@@ -5669,6 +5702,24 @@ if("serviceWorker" in navigator){
     }
   });
 }
+
+var ygWidget = null, ygPendingWord = null;
+window.onYouglishAPIReady = function(){
+  ygWidget = YG.getWidget("yg-widget-0");
+  if(ygWidget && ygPendingWord){ ygWidget.fetch(ygPendingWord, "english"); ygPendingWord = null; }
+};
+function showYouglishFor(word){
+  document.getElementById("yg-modal-word").textContent = word;
+  document.getElementById("yg-backdrop").classList.add("show");
+  if(ygWidget) ygWidget.fetch(word, "english");
+  else ygPendingWord = word;
+}
+function hideYouglish(){
+  document.getElementById("yg-backdrop").classList.remove("show");
+  if(ygWidget) ygWidget.pause();
+}
+document.getElementById("yg-backdrop").addEventListener("click", function(e){ if(e.target.id==="yg-backdrop") hideYouglish(); });
+document.getElementById("yg-modal-close").addEventListener("click", hideYouglish);
 
 function requestPrecacheResume(){
   if(!("serviceWorker" in navigator)) return;
