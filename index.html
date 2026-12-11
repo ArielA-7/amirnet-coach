@@ -4,11 +4,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="אמירנט">
+<meta name="apple-mobile-web-app-title" content="hw">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>מאמן אמירנט</title>
+<title>hw</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -350,6 +350,37 @@
   .wb-he.dim{color:var(--ink-400);}
   .wb-flag{border:none; background:var(--paper-raised); border-radius:100px; padding:4px 10px; font-size:11px; cursor:pointer; white-space:nowrap;}
   .wb-flag.on{background:var(--warn-soft); color:var(--warn-ink);}
+
+.modebar{position:relative; background:var(--paper-raised); border-bottom:1px solid var(--line)}
+.modebar-inner{max-width:1040px; margin:0 auto; display:flex; gap:6px; align-items:center; padding:8px 12px; padding-top:max(8px, env(safe-area-inset-top)); overflow-x:auto}
+.hw-logo{font-weight:800; font-size:18px; color:var(--accent); margin-inline-end:6px; font-family:ui-monospace,monospace}
+.mode-btn{border:1px solid rgba(127,127,127,.35); background:transparent; color:inherit; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap}
+.mode-btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700}
+.fit-tabs{display:flex; gap:8px; margin-bottom:12px}
+.fit-tabs .mode-btn{flex:1; padding:10px; font-size:15px}
+.fit-date{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px}
+.macro-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px}
+.macro{text-align:center}
+.macro .v{font-size:18px; font-weight:700}
+.macro .v small{font-size:11px; font-weight:400; color:var(--ink-400)}
+.macro .l{font-size:11px; color:var(--ink-700)}
+.mbar{height:5px; background:rgba(127,127,127,.25); border-radius:3px; margin-top:4px; overflow:hidden}
+.mbar>div{height:100%; background:var(--good)}
+.food-row{display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid rgba(127,127,127,.18)}
+.food-row:first-of-type{border-top:none}
+.food-row.v .fr-name{color:var(--good-ink)}
+.food-row.x .fr-name{text-decoration:line-through; color:var(--ink-400)}
+.fr-main{flex:1; min-width:0}
+.fr-name{font-weight:600}
+.fr-mac{font-size:12px; color:var(--ink-700); margin-top:2px}
+.vx{width:40px; height:40px; border-radius:10px; border:1.5px solid rgba(127,127,127,.4); background:transparent; color:inherit; font-size:18px; cursor:pointer}
+.vx.on-v{background:var(--good); border-color:var(--good); color:#fff}
+.vx.on-x{background:var(--warn); border-color:var(--warn); color:#fff}
+.fit-edit-row{display:flex; flex-wrap:wrap; gap:6px; align-items:flex-end; padding:10px 0; border-top:1px solid rgba(127,127,127,.18)}
+.fit-in{background:transparent; color:inherit; border:1px solid rgba(127,127,127,.4); border-radius:8px; padding:7px 8px; font:inherit; font-size:14px}
+.fit-num{display:flex; flex-direction:column; font-size:10.5px; color:var(--ink-700); width:68px}
+.fit-num input{width:100%}
+@media (max-width:420px){ .macro .v{font-size:15px} .macro-grid{gap:4px} }
 </style>
 
 <div id="app"></div>
@@ -4153,7 +4184,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211232306";
+var BUILD_ID = "20261211233034";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5601,12 +5632,279 @@ function survivalGameHTML(){
   return html+'</div>';
 }
 
+
+/* ============================== APP MODES (hw) ============================== */
+var MODES = [{k:"amirnet", t:"📘 אמירנט"}, {k:"psycho", t:"🧠 פסיכומטרי"}, {k:"fitness", t:"💪 כושר"}];
+function appMode(){ var m = S.appMode; return (m==="psycho" || m==="fitness") ? m : "amirnet"; }
+function modeBarHTML(){
+  var m = appMode();
+  return '<div class="modebar"><div class="modebar-inner"><span class="hw-logo">hw</span>'+
+    MODES.map(function(x){ return '<button class="mode-btn'+(x.k===m?' on':'')+'" data-mode="'+x.k+'">'+x.t+'</button>'; }).join('')+
+  '</div></div>';
+}
+function wireModeBar(){
+  document.querySelectorAll('[data-mode]').forEach(function(b){
+    b.onclick=function(){
+      var k = b.getAttribute('data-mode');
+      if(k===appMode()) return;
+      if(typeof confirmLeaveSim==="function" && !confirmLeaveSim()) return;
+      if(game && game.timerId) clearInterval(game.timerId);
+      S.appMode = k; scheduleSave(); render(); window.scrollTo(0,0);
+    };
+  });
+}
+
+/* ---------------- psychometric mode ---------------- */
+var psychoTab = "hebrew";
+function renderPsycho(app){
+  app.insertAdjacentHTML('beforeend',
+    '<div class="wrap" style="padding-top:16px"><div class="card">'+
+      '<div class="kicker">מצב פסיכומטרי</div><h2 style="margin:4px 0 10px">📖 מילים בעברית</h2>'+
+      '<p style="color:var(--ink-700)">המאגר של מילים בעברית (מילון קמפוס) בהכנה — בקרוב כאן: לימוד לפי ימים וסבבים, כרטיסיות, תרגול, טעויות ומשחקים, בדיוק כמו באנגלית.</p>'+
+    '</div></div>');
+}
+
+/* ---------------- fitness mode ---------------- */
+var fitTab = "food", fitDate = null, fitEdit = false;
+function fitUid(){ return 'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function defaultFit(){
+  function it(name, carbs, fat, protein, kcal){ return {id:fitUid(), name:name, carbs:carbs, fat:fat, protein:protein, kcal:kcal}; }
+  return {
+    meals:[
+      {id:"m1", name:"בוקר", items:[it("בננה בינונית",23.068,0.333,1.01,89.89), it("תמר מג'הול - 3",38.235,0.078,0.924,141.27), it("קשיו - 15 יחידות",9.81,13.905,4.59,172.2), it("פרו",17.85,5.25,25.2,220.5)]},
+      {id:"m2", name:"צהריים", items:[it("אורז - 300 גרם",78.6,0.6,8.7,354), it("חזה עוף - 200 גרם",0,6.06,57.96,302), it("מעדן",7.2,0,20,110), it("בייגלה שטוחים - 60 גרם",46.68,3.84,5.88,244.8)]},
+      {id:"m3", name:"ערב", items:[it("שמן זית",0,4.6,0,41.4), it("חביתה - 3 ביצים",2.904,16.116,14.64,220.44), it("3 לחם",40.59,1.53,8.28,216), it("טונה 112 גרם",0,11.2,29.12,217.28)]}
+    ],
+    foodLog:{},
+    workouts:[{id:"w1", name:"אימון A", exercises:[]}],
+    curWorkout:"w1",
+    wlog:{}
+  };
+}
+function fit(){
+  if(!S.fit) S.fit = defaultFit();
+  var f = S.fit;
+  if(!f.meals) f.meals = defaultFit().meals;
+  if(!f.foodLog) f.foodLog = {};
+  if(!f.workouts || !f.workouts.length) f.workouts = [{id:"w1", name:"אימון A", exercises:[]}];
+  if(!f.wlog) f.wlog = {};
+  if(!f.curWorkout || !f.workouts.some(function(w){ return w.id===f.curWorkout; })) f.curWorkout = f.workouts[0].id;
+  return f;
+}
+function r1(x){ return Math.round((+x||0)*10)/10; }
+var MACROS = [{k:"kcal", t:"קלוריות"}, {k:"protein", t:"חלבון"}, {k:"carbs", t:"פחמימות"}, {k:"fat", t:"שומן"}];
+function sumItems(items){ var s = {kcal:0, protein:0, carbs:0, fat:0}; items.forEach(function(i){ MACROS.forEach(function(m){ s[m.k] += +i[m.k]||0; }); }); return s; }
+function heDate(d){ var p = d.split('-'); var dn = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][new Date(d+'T12:00:00').getDay()]; return 'יום '+dn+' · '+p[2]+'/'+p[1]; }
+function macroGridHTML(s, target){
+  return '<div class="macro-grid">'+MACROS.map(function(m){
+    var pct = target ? Math.min(100, Math.round(100*s[m.k]/(target[m.k]||1))) : null;
+    return '<div class="macro"><div class="v mono">'+r1(s[m.k])+(target ? '<small> / '+r1(target[m.k])+'</small>' : '')+'</div><div class="l">'+m.t+(m.k!=="kcal"?' (ג׳)':'')+'</div>'+
+      (target ? '<div class="mbar"><div style="width:'+pct+'%"></div></div>' : '')+'</div>';
+  }).join('')+'</div>';
+}
+function foodHTML(){
+  var f = fit(), log = f.foodLog[fitDate] || {};
+  var all = [], eaten = [], marked = 0, totalItems = 0;
+  f.meals.forEach(function(m){ m.items.forEach(function(i){ all.push(i); totalItems++; if(log[i.id]) marked++; if(log[i.id]==="v") eaten.push(i); }); });
+  var plan = sumItems(all), got = sumItems(eaten);
+  var html = '<div class="card" style="margin-bottom:14px">'+
+    '<div class="kicker">סה״כ היום · סומנו '+marked+'/'+totalItems+'</div>'+
+    macroGridHTML(got, plan)+
+    '<div class="hint" style="margin-top:8px">המספר הגדול = מה שאכלת בפועל (מסומן V) · הקטן = כל התפריט</div>'+
+  '</div>';
+  f.meals.forEach(function(m){
+    var ms = sumItems(m.items);
+    html += '<div class="card" style="margin-bottom:14px">'+
+      '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px">'+
+        (fitEdit ? '<input class="fit-in" style="flex:1; font-weight:700" data-meal-name="'+m.id+'" value="'+esc(m.name)+'">' : '<div class="section-title" style="margin:0">'+esc(m.name)+'</div>')+
+        '<span class="pill flat mono">'+r1(ms.kcal)+' קל׳</span>'+
+        (fitEdit ? '<button class="btn ghost sm" data-meal-del="'+m.id+'">🗑</button>' : '')+
+      '</div>';
+    m.items.forEach(function(i){
+      var st = log[i.id] || "";
+      if(fitEdit){
+        html += '<div class="fit-edit-row">'+
+          '<input class="fit-in" style="flex:2; min-width:120px" data-item="'+i.id+'" data-f="name" value="'+esc(i.name)+'">'+
+          MACROS.map(function(mc){ return '<label class="fit-num"><span>'+mc.t+'</span><input class="fit-in mono" inputmode="decimal" data-item="'+i.id+'" data-f="'+mc.k+'" value="'+(+i[mc.k]||0)+'"></label>'; }).join('')+
+          '<button class="btn ghost sm" data-item-del="'+i.id+'">🗑</button></div>';
+      } else {
+        html += '<div class="food-row'+(st==="v"?' v':(st==="x"?' x':''))+'">'+
+          '<div class="fr-main"><div class="fr-name">'+esc(i.name)+'</div>'+
+          '<div class="fr-mac">'+r1(i.kcal)+' קל׳ · חלבון '+r1(i.protein)+' · פחמ׳ '+r1(i.carbs)+' · שומן '+r1(i.fat)+'</div></div>'+
+          '<button class="vx'+(st==="v"?' on-v':'')+'" data-food="'+i.id+'" data-st="v">✓</button>'+
+          '<button class="vx'+(st==="x"?' on-x':'')+'" data-food="'+i.id+'" data-st="x">✗</button>'+
+        '</div>';
+      }
+    });
+    if(fitEdit) html += '<button class="btn ghost sm" style="margin-top:8px" data-item-add="'+m.id+'">＋ הוסף פריט</button>';
+    html += '</div>';
+  });
+  if(fitEdit) html += '<button class="btn ghost" id="meal-add" style="width:100%; margin-bottom:14px">＋ הוסף ארוחה</button>';
+  html += '<button class="btn '+(fitEdit?'primary':'ghost')+'" id="fit-edit" style="width:100%">'+(fitEdit?'✓ סיום עריכה':'✏️ עריכת התפריט')+'</button>';
+  return html;
+}
+/* ---- workouts ---- */
+var sw = {running:false, startAt:0, acc:0, laps:[], tick:null};
+function swMs(){ return sw.acc + (sw.running ? Date.now()-sw.startAt : 0); }
+function fmtSw(ms){ var t = Math.floor(ms/100), ds = t%10, s = Math.floor(t/10)%60, m = Math.floor(t/600); return (m<10?'0':'')+m+':'+(s<10?'0':'')+s+'.'+ds; }
+function swEnsureTick(){
+  if(sw.tick) clearInterval(sw.tick);
+  sw.tick = null;
+  if(!sw.running) return;
+  sw.tick = setInterval(function(){
+    var el = document.getElementById('sw-time');
+    if(!el){ return; }
+    el.textContent = fmtSw(swMs());
+  }, 100);
+}
+function lastWeight(exId, before){
+  var f = fit(), best = null;
+  Object.keys(f.wlog).sort().forEach(function(d){ if(d<before){ var r = f.wlog[d][exId]; if(r && r.weight) best = {d:d, w:r.weight}; } });
+  return best;
+}
+function workoutHTML(){
+  var f = fit(), w = f.workouts.find(function(x){ return x.id===f.curWorkout; }), log = f.wlog[fitDate] || {};
+  var done = w.exercises.filter(function(e){ return log[e.id] && log[e.id].st==="v"; }).length;
+  var html = '<div class="card" style="margin-bottom:14px">'+
+    '<div class="kicker">⏱ סטופר</div>'+
+    '<div id="sw-time" class="mono" style="font-size:42px; text-align:center; margin:6px 0; direction:ltr">'+fmtSw(swMs())+'</div>'+
+    '<div class="vocab-actions">'+
+      '<button class="btn primary" id="sw-start" style="flex:1">'+(sw.running?'⏸ עצור':'▶ התחל')+'</button>'+
+      '<button class="btn ghost" id="sw-lap" style="flex:1" '+(sw.running?'':'disabled')+'>🏁 הקפה</button>'+
+      '<button class="btn ghost" id="sw-reset" style="flex:1">↺ איפוס</button>'+
+    '</div>'+
+    (sw.laps.length ? '<div style="margin-top:8px">'+sw.laps.map(function(l,i){ return '<div class="day-row" style="margin-top:4px"><div class="day-info" style="flex:1"><div class="t">הקפה '+(i+1)+'</div></div><span class="mono">'+fmtSw(l.split)+'</span><span class="mono" style="color:var(--ink-400); margin-inline-start:8px">'+fmtSw(l.total)+'</span></div>'; }).join('')+'</div>' : '')+
+  '</div>';
+  html += '<div class="card" style="margin-bottom:14px">'+
+    '<div style="display:flex; gap:8px; align-items:center">'+
+      (fitEdit ? '<input class="fit-in" style="flex:1; font-weight:700" id="w-name" value="'+esc(w.name)+'">'
+               : '<select id="w-pick" style="flex:1">'+f.workouts.map(function(x){ return '<option value="'+x.id+'"'+(x.id===w.id?' selected':'')+'>'+esc(x.name)+'</option>'; }).join('')+'</select>')+
+      '<span class="pill flat">'+done+'/'+w.exercises.length+'</span>'+
+    '</div>';
+  if(!w.exercises.length && !fitEdit) html += '<p class="hint" style="margin-top:10px">עדיין אין תרגילים באימון הזה — לחץ "עריכת התוכנית" כדי להוסיף.</p>';
+  w.exercises.forEach(function(e){
+    var r = log[e.id] || {}, lw = lastWeight(e.id, fitDate);
+    if(fitEdit){
+      html += '<div class="fit-edit-row">'+
+        '<input class="fit-in" style="flex:2; min-width:120px" data-ex="'+e.id+'" data-f="name" value="'+esc(e.name)+'" placeholder="שם התרגיל">'+
+        '<label class="fit-num"><span>סטים</span><input class="fit-in mono" inputmode="numeric" data-ex="'+e.id+'" data-f="sets" value="'+esc(e.sets||'')+'"></label>'+
+        '<label class="fit-num"><span>חזרות</span><input class="fit-in mono" data-ex="'+e.id+'" data-f="reps" value="'+esc(e.reps||'')+'"></label>'+
+        '<button class="btn ghost sm" data-ex-del="'+e.id+'">🗑</button></div>';
+    } else {
+      html += '<div class="food-row'+(r.st==="v"?' v':(r.st==="x"?' x':''))+'">'+
+        '<div class="fr-main"><div class="fr-name">'+esc(e.name)+'</div>'+
+        '<div class="fr-mac">'+(e.sets||'?')+' סטים × '+esc(e.reps||'?')+' חזרות'+(lw ? ' · בפעם הקודמת: '+esc(lw.w)+' ק״ג' : '')+'</div></div>'+
+        '<input class="fit-in mono" style="width:64px; text-align:center" inputmode="decimal" placeholder="ק״ג" data-wt="'+e.id+'" value="'+esc(r.weight||'')+'">'+
+        '<button class="vx'+(r.st==="v"?' on-v':'')+'" data-wx="'+e.id+'" data-st="v">✓</button>'+
+        '<button class="vx'+(r.st==="x"?' on-x':'')+'" data-wx="'+e.id+'" data-st="x">✗</button>'+
+      '</div>';
+    }
+  });
+  if(fitEdit){
+    html += '<button class="btn ghost sm" style="margin-top:8px" id="ex-add">＋ הוסף תרגיל</button>'+
+      '<div style="display:flex; gap:8px; margin-top:12px"><button class="btn ghost sm" id="w-add">＋ אימון חדש</button>'+
+      (f.workouts.length>1 ? '<button class="btn ghost sm" id="w-del">🗑 מחק את האימון הזה</button>' : '')+'</div>';
+  }
+  html += '</div><button class="btn '+(fitEdit?'primary':'ghost')+'" id="fit-edit" style="width:100%">'+(fitEdit?'✓ סיום עריכה':'✏️ עריכת התוכנית')+'</button>';
+  return html;
+}
+function renderFitness(app){
+  if(!fitDate) fitDate = todayStr();
+  var isToday = fitDate===todayStr();
+  app.insertAdjacentHTML('beforeend',
+    '<div class="wrap" style="padding-top:16px">'+
+      '<div class="fit-tabs"><button class="mode-btn'+(fitTab==="food"?' on':'')+'" data-fittab="food">🍽 תזונה</button><button class="mode-btn'+(fitTab==="work"?' on':'')+'" data-fittab="work">🏋️ תרגילים</button></div>'+
+      '<div class="fit-date"><button class="btn ghost sm" id="fd-prev">→</button><div style="text-align:center"><b>'+heDate(fitDate)+'</b>'+(isToday?'':' · <a href="#" id="fd-today">להיום</a>')+'</div><button class="btn ghost sm" id="fd-next" '+(isToday?'disabled':'')+'>←</button></div>'+
+      '<div id="fit-body">'+(fitTab==="food" ? foodHTML() : workoutHTML())+'</div>'+
+    '</div>');
+  wireFitness(app);
+}
+function fitRerender(){ var y = window.scrollY; render(); window.scrollTo(0, y); }
+function wireFitness(app){
+  var f = fit();
+  app.querySelectorAll('[data-fittab]').forEach(function(b){ b.onclick=function(){ fitTab = b.getAttribute('data-fittab'); fitEdit = false; fitRerender(); }; });
+  var p = app.querySelector('#fd-prev'), n = app.querySelector('#fd-next'), t = app.querySelector('#fd-today');
+  if(p) p.onclick=function(){ fitDate = addDays(fitDate,-1); fitRerender(); };
+  if(n) n.onclick=function(){ if(fitDate<todayStr()){ fitDate = addDays(fitDate,1); fitRerender(); } };
+  if(t) t.onclick=function(e){ e.preventDefault(); fitDate = todayStr(); fitRerender(); };
+  var ed = app.querySelector('#fit-edit'); if(ed) ed.onclick=function(){ fitEdit = !fitEdit; fitRerender(); };
+  function findItem(id){ for(var i=0;i<f.meals.length;i++){ for(var j=0;j<f.meals[i].items.length;j++){ if(f.meals[i].items[j].id===id) return {meal:f.meals[i], idx:j, item:f.meals[i].items[j]}; } } return null; }
+  /* food */
+  app.querySelectorAll('[data-food]').forEach(function(b){ b.onclick=function(){
+    var id = b.getAttribute('data-food'), st = b.getAttribute('data-st');
+    var log = f.foodLog[fitDate] = f.foodLog[fitDate] || {};
+    if(log[id]===st) delete log[id]; else log[id] = st;
+    scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-item]').forEach(function(inp){ inp.onchange=function(){
+    var r = findItem(inp.getAttribute('data-item')); if(!r) return;
+    var k = inp.getAttribute('data-f');
+    r.item[k] = k==="name" ? inp.value.trim() : (parseFloat(String(inp.value).replace(',', '.'))||0);
+    scheduleSave();
+  }; });
+  app.querySelectorAll('[data-meal-name]').forEach(function(inp){ inp.onchange=function(){
+    var m = f.meals.find(function(x){ return x.id===inp.getAttribute('data-meal-name'); }); if(m){ m.name = inp.value.trim()||m.name; scheduleSave(); }
+  }; });
+  app.querySelectorAll('[data-item-del]').forEach(function(b){ b.onclick=function(){
+    var r = findItem(b.getAttribute('data-item-del')); if(!r) return;
+    if(!confirm('למחוק את "'+r.item.name+'"?')) return;
+    r.meal.items.splice(r.idx,1); scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-item-add]').forEach(function(b){ b.onclick=function(){
+    var m = f.meals.find(function(x){ return x.id===b.getAttribute('data-item-add'); });
+    m.items.push({id:fitUid(), name:"פריט חדש", carbs:0, fat:0, protein:0, kcal:0}); scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-meal-del]').forEach(function(b){ b.onclick=function(){
+    var i = f.meals.findIndex(function(x){ return x.id===b.getAttribute('data-meal-del'); });
+    if(i<0 || !confirm('למחוק את הארוחה "'+f.meals[i].name+'" וכל הפריטים בה?')) return;
+    f.meals.splice(i,1); scheduleSave(); fitRerender();
+  }; });
+  var ma = app.querySelector('#meal-add'); if(ma) ma.onclick=function(){ f.meals.push({id:fitUid(), name:"ארוחה חדשה", items:[]}); scheduleSave(); fitRerender(); };
+  /* workouts */
+  var w = f.workouts.find(function(x){ return x.id===f.curWorkout; });
+  var wp = app.querySelector('#w-pick'); if(wp) wp.onchange=function(){ f.curWorkout = wp.value; scheduleSave(); fitRerender(); };
+  var wn = app.querySelector('#w-name'); if(wn) wn.onchange=function(){ w.name = wn.value.trim()||w.name; scheduleSave(); };
+  app.querySelectorAll('[data-ex]').forEach(function(inp){ inp.onchange=function(){
+    var e = w.exercises.find(function(x){ return x.id===inp.getAttribute('data-ex'); }); if(!e) return;
+    e[inp.getAttribute('data-f')] = inp.value.trim(); scheduleSave();
+  }; });
+  app.querySelectorAll('[data-ex-del]').forEach(function(b){ b.onclick=function(){
+    var i = w.exercises.findIndex(function(x){ return x.id===b.getAttribute('data-ex-del'); });
+    if(i<0 || !confirm('למחוק את התרגיל "'+(w.exercises[i].name||'')+'"?')) return;
+    w.exercises.splice(i,1); scheduleSave(); fitRerender();
+  }; });
+  var ea = app.querySelector('#ex-add'); if(ea) ea.onclick=function(){ w.exercises.push({id:fitUid(), name:"", sets:"3", reps:"10"}); scheduleSave(); fitRerender(); };
+  var wa = app.querySelector('#w-add'); if(wa) wa.onclick=function(){ var nw = {id:fitUid(), name:"אימון "+String.fromCharCode(65+f.workouts.length), exercises:[]}; f.workouts.push(nw); f.curWorkout = nw.id; scheduleSave(); fitRerender(); };
+  var wd = app.querySelector('#w-del'); if(wd) wd.onclick=function(){ if(!confirm('למחוק את "'+w.name+'"?')) return; f.workouts = f.workouts.filter(function(x){ return x!==w; }); f.curWorkout = f.workouts[0].id; scheduleSave(); fitRerender(); };
+  app.querySelectorAll('[data-wx]').forEach(function(b){ b.onclick=function(){
+    var id = b.getAttribute('data-wx'), st = b.getAttribute('data-st');
+    var log = f.wlog[fitDate] = f.wlog[fitDate] || {}; var r = log[id] = log[id] || {};
+    r.st = r.st===st ? null : st; scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-wt]').forEach(function(inp){ inp.onchange=function(){
+    var log = f.wlog[fitDate] = f.wlog[fitDate] || {}; var r = log[inp.getAttribute('data-wt')] = log[inp.getAttribute('data-wt')] || {};
+    r.weight = inp.value.trim(); scheduleSave();
+  }; });
+  /* stopwatch */
+  var ss = app.querySelector('#sw-start'); if(ss) ss.onclick=function(){
+    if(sw.running){ sw.acc += Date.now()-sw.startAt; sw.running = false; } else { sw.startAt = Date.now(); sw.running = true; }
+    fitRerender();
+  };
+  var sl = app.querySelector('#sw-lap'); if(sl) sl.onclick=function(){ var tot = swMs(), prev = sw.laps.length ? sw.laps[sw.laps.length-1].total : 0; sw.laps.push({total:tot, split:tot-prev}); fitRerender(); };
+  var sr = app.querySelector('#sw-reset'); if(sr) sr.onclick=function(){ sw.running = false; sw.acc = 0; sw.laps = []; fitRerender(); };
+  swEnsureTick();
+}
+
 /* ============================== RENDER SHELL ============================== */
 
 function render(){
   var app=document.getElementById("app");
-  if(!S.onboarded){ app.innerHTML=""; renderOnboarding(app); return; }
-  app.innerHTML = shellHTML();
+  var mode = appMode();
+  if(mode==="fitness"){ app.innerHTML = modeBarHTML(); wireModeBar(); renderFitness(app); return; }
+  if(mode==="psycho"){ app.innerHTML = modeBarHTML(); wireModeBar(); renderPsycho(app); return; }
+  if(!S.onboarded){ app.innerHTML = modeBarHTML(); wireModeBar(); var ob = document.createElement('div'); app.appendChild(ob); renderOnboarding(ob); return; }
+  app.innerHTML = modeBarHTML() + shellHTML();
+  wireModeBar();
   wireShell();
   renderTab();
 }
