@@ -5312,9 +5312,10 @@ function mistakesTab(){
   var m = S.progress.mistakes;
   var ids = Object.keys(m).filter(function(id){ return mistakesShowMastered || !m[id].mastered; });
   ids.sort(function(a,b){ return (m[b].wrongCount||0)-(m[a].wrongCount||0); });
-  var weakWords = Object.keys(S.progress.vocabSR).filter(function(w){ var r=S.progress.vocabSR[w]; return r.box===1 && r.lastResult==="wrong"; });
+  var weakWords = Object.keys(S.progress.vocabSR).filter(function(w){ var r=S.progress.vocabSR[w]; return r.box<=2; });
   var flagged = Object.keys(S.progress.vocabManualFlags||{});
   flagged.forEach(function(w){ if(weakWords.indexOf(w)===-1) weakWords.push(w); });
+  weakWords.sort(function(a,b){ return (S.progress.vocabSR[a]?S.progress.vocabSR[a].box:0)-(S.progress.vocabSR[b]?S.progress.vocabSR[b].box:0); });
 
   var html = '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">'+
@@ -5345,29 +5346,16 @@ function mistakesTab(){
   }
 
   if(weakWords.length){
-    var byDeck = {};
-    weakWords.forEach(function(w){
-      var idx = VOCAB.findIndex(function(x){return x.w===w;});
-      if(idx<0) return;
-      var did = Math.floor(idx/DECK_SIZE);
-      if(!byDeck[did]) byDeck[did] = [];
-      byDeck[did].push(w);
-    });
-    var deckIds = Object.keys(byDeck).map(Number).sort(function(a,b){return a-b;});
     html += '<div class="card" style="margin-top:16px">'+
       '<div class="section-title">מילים לחזק ('+weakWords.length+')</div>'+
-      deckIds.map(function(did){
-        return '<div class="deck-group" style="margin-top:14px">'+
-          '<div class="pill flat" style="margin-bottom:6px">כרטיסיה '+(did+1)+'</div>'+
-          byDeck[did].map(function(w){
-            var v = VOCAB.find(function(x){return x.w===w;});
-            if(!v) return '';
-            return '<div class="day-row"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-              '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
-              '<div class="m">'+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
-              '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
-          }).join('')+
-        '</div>';
+      '<div style="font-size:13px; color:var(--ink-700); margin-top:2px">ממוינות מהחלשה ביותר</div>'+
+      weakWords.map(function(w){
+        var v = VOCAB.find(function(x){return x.w===w;});
+        if(!v) return '';
+        return '<div class="day-row" style="margin-top:10px"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+          '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
+          '<div class="m">'+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
+          '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
       }).join('')+
     '</div>';
   }
