@@ -231,7 +231,7 @@
   .opt:disabled{cursor:default;}
   .opt.he{direction:rtl; text-align:right;}
   .voc{cursor:pointer; border-bottom:1.5px dotted var(--accent); text-decoration:none;}
-  .voc-x{cursor:pointer; border-bottom:1.5px dotted var(--warn); text-decoration:none;}
+  .voc-x{cursor:pointer; border-bottom:2px dashed #2FA8E0; text-decoration:none;}
   .voc:hover{background:var(--accent-soft);}
   .voc-pop{
     position:absolute; z-index:200; background:var(--paper-raised); border:1px solid var(--line-strong);
@@ -5533,7 +5533,7 @@ function extraWordsSectionHTML(){
   var ew = extraWords();
   var words = Object.keys(ew).filter(function(w){ return !ew[w].mastered; });
   if(!words.length) return '';
-  return '<div class="card" style="margin-top:16px; border-color:var(--warn)">'+
+  return '<div class="card" style="margin-top:16px; border-color:#2FA8E0">'+
     '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px">'+
       '<div class="section-title" style="margin-bottom:0">מילים מחוץ לרשימה ('+words.length+')</div>'+
       '<button class="btn primary sm" id="xp-start">תרגול כרטיסיות →</button>'+
@@ -5701,7 +5701,7 @@ function showExtraPopover(word, anchor){
       '<button class="voc-pop-speak" id="voc-pop-speak">🔊</button>'+
       '<button class="voc-pop-speak" id="voc-pop-flag" title="שמור לתרגול">'+(saved?'✓':'🚩')+'</button>'+
       '</span></div>'+
-      '<div class="voc-pop-pos" style="color:var(--warn)">מילה מחוץ לרשימת המבחן</div>'+
+      '<div class="voc-pop-pos" style="color:#2FA8E0">מילה מחוץ לרשימת המבחן</div>'+
       '<div class="voc-pop-he" id="voc-pop-he">'+heHtml+'</div>'+
       '<div style="font-size:11px; color:var(--ink-400); margin-top:6px; text-align:center">'+(saved?'נשמרה ל״מילים מחוץ לרשימה״ — לחץ להסרה':'לחץ 🚩 כדי לשמור לתרגול')+'</div>';
     p.style.display="block";
