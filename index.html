@@ -4195,7 +4195,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212000804";
+var BUILD_ID = "20261212001306";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -6008,7 +6008,7 @@ function foodHTML(){
   });
   if(fitEdit) html += '<button class="btn ghost" id="meal-add" style="width:100%; margin-bottom:14px">＋ הוסף ארוחה</button>';
   html += fitEdit ? '<div class="vocab-actions"><button class="btn primary" id="fit-save" style="flex:2">💾 שמירת התפריט</button><button class="btn ghost" id="fit-cancel" style="flex:1">ביטול</button></div>'
-                  : '<button class="btn ghost" id="fit-edit" style="width:100%">✏️ עריכת התפריט</button>';
+                  : '<div class="vocab-actions"><button class="btn primary" id="fit-save-now" style="flex:1">💾 שמירה</button><button class="btn ghost" id="fit-edit" style="flex:1">✏️ עריכת התפריט</button></div>';
   return html;
 }
 
@@ -6198,7 +6198,7 @@ function workoutHTML(){
       (f.workouts.length>1 ? '<button class="btn ghost sm" id="w-del">🗑 מחק את האימון הזה</button>' : '')+'</div>';
   }
   html += '</div>'+(fitEdit ? '<div class="vocab-actions"><button class="btn primary" id="fit-save" style="flex:2">💾 שמירת התוכנית</button><button class="btn ghost" id="fit-cancel" style="flex:1">ביטול</button></div>'
-                            : '<button class="btn ghost" id="fit-edit" style="width:100%">✏️ עריכת התוכנית</button>');
+                            : '<div class="vocab-actions"><button class="btn primary" id="fit-save-now" style="flex:1">💾 שמירה</button><button class="btn ghost" id="fit-edit" style="flex:1">✏️ עריכת התוכנית</button></div>');
   return html;
 }
 function renderFitness(app){
@@ -6221,6 +6221,11 @@ function wireFitness(app){
   if(n) n.onclick=function(){ if(fitDate<todayStr()){ fitDate = addDays(fitDate,1); fitRerender(); } };
   if(t) t.onclick=function(e){ e.preventDefault(); fitDate = todayStr(); fitRerender(); };
   var ed = app.querySelector('#fit-edit'); if(ed) ed.onclick=function(){ fitStartEdit(); fitRerender(); };
+  var sn = app.querySelector('#fit-save-now'); if(sn) sn.onclick=function(){
+    var a = document.activeElement; if(a && a.onchange) a.onchange();
+    clearTimeout(saveTimer); S.updatedAt = Date.now(); saveLocal();
+    if(DOCREF){ DOCREF.set(S).then(function(){ toast("נשמר בענן ✓"); }).catch(function(){ toast("נשמר במכשיר ✓ (יסונכרן כשיהיה חיבור)"); }); } else toast("נשמר במכשיר ✓");
+  };
   var sv = app.querySelector('#fit-save'); if(sv) sv.onclick=function(){ var a = document.activeElement; if(a && a.onchange) a.onchange(); fitCommitEdit(); fitRerender(); };
   var cn = app.querySelector('#fit-cancel'); if(cn) cn.onclick=function(){ fitCancelEdit(); fitRerender(); };
   function findItem(id){ for(var i=0;i<f.meals.length;i++){ for(var j=0;j<f.meals[i].items.length;j++){ if(f.meals[i].items[j].id===id) return {meal:f.meals[i], idx:j, item:f.meals[i].items[j]}; } } return null; }
