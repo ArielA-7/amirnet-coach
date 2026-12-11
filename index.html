@@ -4195,7 +4195,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212000306";
+var BUILD_ID = "20261212000804";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5660,6 +5660,7 @@ function wireModeBar(){
       if(k===appMode()) return;
       if(typeof confirmLeaveSim==="function" && !confirmLeaveSim()) return;
       if(game && game.timerId) clearInterval(game.timerId);
+      if(typeof fitLeaveEdit==="function") fitLeaveEdit();
       S.appMode = k; scheduleSave(); render(); window.scrollTo(0,0);
     };
   });
@@ -5911,7 +5912,12 @@ function wireHebQuiz(app, q, onDone){
 }
 
 /* ---------------- fitness mode ---------------- */
-var fitTab = "food", fitDate = null, fitEdit = false;
+var fitTab = "food", fitDate = null, fitEdit = false, fitBackup = null;
+function fitSave(){ if(!fitEdit) scheduleSave(); }
+function fitStartEdit(){ var f = fit(); fitBackup = JSON.stringify({meals:f.meals, targets:f.targets, workouts:f.workouts, curWorkout:f.curWorkout}); fitEdit = true; }
+function fitCommitEdit(){ fitEdit = false; fitBackup = null; scheduleSave(); toast("נשמר ✓"); }
+function fitCancelEdit(){ if(fitBackup){ var b = JSON.parse(fitBackup), f = fit(); f.meals = b.meals; f.targets = b.targets; f.workouts = b.workouts; f.curWorkout = b.curWorkout; } fitEdit = false; fitBackup = null; }
+function fitLeaveEdit(){ if(!fitEdit) return; if(confirm("לשמור את השינויים בתפריט?")) fitCommitEdit(); else fitCancelEdit(); }
 function fitUid(){ return 'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function defaultFit(){
   function it(name, carbs, fat, protein, kcal){ return {id:fitUid(), name:name, carbs:carbs, fat:fat, protein:protein, kcal:kcal}; }
@@ -5935,6 +5941,11 @@ function fit(){
   if(!f.workouts || !f.workouts.length) f.workouts = [{id:"w1", name:"אימון A", exercises:[]}];
   if(!f.wlog) f.wlog = {};
   if(!f.targets) f.targets = {kcal:2300, protein:180, carbs:250, fat:65};
+  if(!f.moved1212){
+    f.moved1212 = 1;
+    ['foodLog','wlog'].forEach(function(k){ var from = f[k]['2026-12-12']; if(from){ var to = f[k]['2026-12-11'] = f[k]['2026-12-11'] || {}; Object.keys(from).forEach(function(id){ to[id] = from[id]; }); delete f[k]['2026-12-12']; } });
+    scheduleSave();
+  }
   if(!f.curWorkout || !f.workouts.some(function(w){ return w.id===f.curWorkout; })) f.curWorkout = f.workouts[0].id;
   return f;
 }
@@ -5996,7 +6007,8 @@ function foodHTML(){
     html += '</div>';
   });
   if(fitEdit) html += '<button class="btn ghost" id="meal-add" style="width:100%; margin-bottom:14px">＋ הוסף ארוחה</button>';
-  html += '<button class="btn '+(fitEdit?'primary':'ghost')+'" id="fit-edit" style="width:100%">'+(fitEdit?'✓ סיום עריכה':'✏️ עריכת התפריט')+'</button>';
+  html += fitEdit ? '<div class="vocab-actions"><button class="btn primary" id="fit-save" style="flex:2">💾 שמירת התפריט</button><button class="btn ghost" id="fit-cancel" style="flex:1">ביטול</button></div>'
+                  : '<button class="btn ghost" id="fit-edit" style="width:100%">✏️ עריכת התפריט</button>';
   return html;
 }
 
@@ -6099,10 +6111,10 @@ function wireFoodAdd(app, f){
     var el = e.target.closest('[data-fsug]'); if(!el) return;
     var s = window._foodSugs[+el.getAttribute('data-fsug')];
     meal.items.push({id:fitUid(), name:s.name, kcal:s.kcal, protein:s.protein, carbs:s.carbs, fat:s.fat});
-    foodAdd = null; scheduleSave(); toast('נוסף: '+s.name); fitRerender();
+    foodAdd = null; fitSave(); toast('נוסף: '+s.name); fitRerender();
   };
   app.querySelector('#food-add-manual').onclick = function(){
-    meal.items.push({id:fitUid(), name:inp.value.trim()||"פריט חדש", carbs:0, fat:0, protein:0, kcal:0}); foodAdd = null; fitEdit = true; scheduleSave(); fitRerender();
+    meal.items.push({id:fitUid(), name:inp.value.trim()||"פריט חדש", carbs:0, fat:0, protein:0, kcal:0}); foodAdd = null; if(!fitEdit) fitStartEdit(); fitRerender();
   };
   app.querySelector('#food-add-cancel').onclick = function(){ foodAdd = null; fitRerender(); };
 }
@@ -6185,7 +6197,8 @@ function workoutHTML(){
       '<div style="display:flex; gap:8px; margin-top:12px"><button class="btn ghost sm" id="w-add">＋ אימון חדש</button>'+
       (f.workouts.length>1 ? '<button class="btn ghost sm" id="w-del">🗑 מחק את האימון הזה</button>' : '')+'</div>';
   }
-  html += '</div><button class="btn '+(fitEdit?'primary':'ghost')+'" id="fit-edit" style="width:100%">'+(fitEdit?'✓ סיום עריכה':'✏️ עריכת התוכנית')+'</button>';
+  html += '</div>'+(fitEdit ? '<div class="vocab-actions"><button class="btn primary" id="fit-save" style="flex:2">💾 שמירת התוכנית</button><button class="btn ghost" id="fit-cancel" style="flex:1">ביטול</button></div>'
+                            : '<button class="btn ghost" id="fit-edit" style="width:100%">✏️ עריכת התוכנית</button>');
   return html;
 }
 function renderFitness(app){
@@ -6202,40 +6215,42 @@ function renderFitness(app){
 function fitRerender(){ var y = window.scrollY; render(); window.scrollTo(0, y); }
 function wireFitness(app){
   var f = fit();
-  app.querySelectorAll('[data-fittab]').forEach(function(b){ b.onclick=function(){ fitTab = b.getAttribute('data-fittab'); fitEdit = false; fitRerender(); }; });
+  app.querySelectorAll('[data-fittab]').forEach(function(b){ b.onclick=function(){ fitLeaveEdit(); fitTab = b.getAttribute('data-fittab'); fitRerender(); }; });
   var p = app.querySelector('#fd-prev'), n = app.querySelector('#fd-next'), t = app.querySelector('#fd-today');
   if(p) p.onclick=function(){ fitDate = addDays(fitDate,-1); fitRerender(); };
   if(n) n.onclick=function(){ if(fitDate<todayStr()){ fitDate = addDays(fitDate,1); fitRerender(); } };
   if(t) t.onclick=function(e){ e.preventDefault(); fitDate = todayStr(); fitRerender(); };
-  var ed = app.querySelector('#fit-edit'); if(ed) ed.onclick=function(){ fitEdit = !fitEdit; fitRerender(); };
+  var ed = app.querySelector('#fit-edit'); if(ed) ed.onclick=function(){ fitStartEdit(); fitRerender(); };
+  var sv = app.querySelector('#fit-save'); if(sv) sv.onclick=function(){ var a = document.activeElement; if(a && a.onchange) a.onchange(); fitCommitEdit(); fitRerender(); };
+  var cn = app.querySelector('#fit-cancel'); if(cn) cn.onclick=function(){ fitCancelEdit(); fitRerender(); };
   function findItem(id){ for(var i=0;i<f.meals.length;i++){ for(var j=0;j<f.meals[i].items.length;j++){ if(f.meals[i].items[j].id===id) return {meal:f.meals[i], idx:j, item:f.meals[i].items[j]}; } } return null; }
   /* food */
   app.querySelectorAll('[data-food]').forEach(function(b){ b.onclick=function(){
     var id = b.getAttribute('data-food'), st = b.getAttribute('data-st');
     var log = f.foodLog[fitDate] = f.foodLog[fitDate] || {};
     if(log[id]===st) delete log[id]; else log[id] = st;
-    scheduleSave(); fitRerender();
+    fitSave(); fitRerender();
   }; });
   app.querySelectorAll('[data-target]').forEach(function(inp){ inp.onchange=function(){
-    var v = parseFloat(String(inp.value).replace(',', '.')); if(v>0){ f.targets[inp.getAttribute('data-target')] = v; scheduleSave(); fitRerender(); }
+    var v = parseFloat(String(inp.value).replace(',', '.')); if(v>0){ f.targets[inp.getAttribute('data-target')] = v; fitSave(); fitRerender(); }
   }; });
   app.querySelectorAll('[data-qty]').forEach(function(inp){ inp.onchange=function(){
     var r = findItem(inp.getAttribute('data-qty')); if(!r) return;
-    if(setItemQty(r.item, parseFloat(String(inp.value).replace(',', '.')))){ scheduleSave(); fitRerender(); }
+    if(setItemQty(r.item, parseFloat(String(inp.value).replace(',', '.')))){ fitSave(); fitRerender(); }
   }; });
   app.querySelectorAll('[data-item]').forEach(function(inp){ inp.onchange=function(){
     var r = findItem(inp.getAttribute('data-item')); if(!r) return;
     var k = inp.getAttribute('data-f');
     r.item[k] = k==="name" ? inp.value.trim() : (parseFloat(String(inp.value).replace(',', '.'))||0);
-    scheduleSave();
+    fitSave();
   }; });
   app.querySelectorAll('[data-meal-name]').forEach(function(inp){ inp.onchange=function(){
-    var m = f.meals.find(function(x){ return x.id===inp.getAttribute('data-meal-name'); }); if(m){ m.name = inp.value.trim()||m.name; scheduleSave(); }
+    var m = f.meals.find(function(x){ return x.id===inp.getAttribute('data-meal-name'); }); if(m){ m.name = inp.value.trim()||m.name; fitSave(); }
   }; });
   app.querySelectorAll('[data-item-del]').forEach(function(b){ b.onclick=function(){
     var r = findItem(b.getAttribute('data-item-del')); if(!r) return;
     if(!confirm('למחוק את "'+r.item.name+'"?')) return;
-    r.meal.items.splice(r.idx,1); scheduleSave(); fitRerender();
+    r.meal.items.splice(r.idx,1); fitSave(); fitRerender();
   }; });
   app.querySelectorAll('[data-item-add]').forEach(function(b){ b.onclick=function(){
     foodAdd = {mealId:b.getAttribute('data-item-add'), seq:0}; fitRerender();
@@ -6244,33 +6259,33 @@ function wireFitness(app){
   app.querySelectorAll('[data-meal-del]').forEach(function(b){ b.onclick=function(){
     var i = f.meals.findIndex(function(x){ return x.id===b.getAttribute('data-meal-del'); });
     if(i<0 || !confirm('למחוק את הארוחה "'+f.meals[i].name+'" וכל הפריטים בה?')) return;
-    f.meals.splice(i,1); scheduleSave(); fitRerender();
+    f.meals.splice(i,1); fitSave(); fitRerender();
   }; });
-  var ma = app.querySelector('#meal-add'); if(ma) ma.onclick=function(){ f.meals.push({id:fitUid(), name:"ארוחה חדשה", items:[]}); scheduleSave(); fitRerender(); };
+  var ma = app.querySelector('#meal-add'); if(ma) ma.onclick=function(){ f.meals.push({id:fitUid(), name:"ארוחה חדשה", items:[]}); fitSave(); fitRerender(); };
   /* workouts */
   var w = f.workouts.find(function(x){ return x.id===f.curWorkout; });
-  var wp = app.querySelector('#w-pick'); if(wp) wp.onchange=function(){ f.curWorkout = wp.value; scheduleSave(); fitRerender(); };
-  var wn = app.querySelector('#w-name'); if(wn) wn.onchange=function(){ w.name = wn.value.trim()||w.name; scheduleSave(); };
+  var wp = app.querySelector('#w-pick'); if(wp) wp.onchange=function(){ f.curWorkout = wp.value; fitSave(); fitRerender(); };
+  var wn = app.querySelector('#w-name'); if(wn) wn.onchange=function(){ w.name = wn.value.trim()||w.name; fitSave(); };
   app.querySelectorAll('[data-ex]').forEach(function(inp){ inp.onchange=function(){
     var e = w.exercises.find(function(x){ return x.id===inp.getAttribute('data-ex'); }); if(!e) return;
-    e[inp.getAttribute('data-f')] = inp.value.trim(); scheduleSave();
+    e[inp.getAttribute('data-f')] = inp.value.trim(); fitSave();
   }; });
   app.querySelectorAll('[data-ex-del]').forEach(function(b){ b.onclick=function(){
     var i = w.exercises.findIndex(function(x){ return x.id===b.getAttribute('data-ex-del'); });
     if(i<0 || !confirm('למחוק את התרגיל "'+(w.exercises[i].name||'')+'"?')) return;
-    w.exercises.splice(i,1); scheduleSave(); fitRerender();
+    w.exercises.splice(i,1); fitSave(); fitRerender();
   }; });
-  var ea = app.querySelector('#ex-add'); if(ea) ea.onclick=function(){ w.exercises.push({id:fitUid(), name:"", sets:"3", reps:"10"}); scheduleSave(); fitRerender(); };
-  var wa = app.querySelector('#w-add'); if(wa) wa.onclick=function(){ var nw = {id:fitUid(), name:"אימון "+String.fromCharCode(65+f.workouts.length), exercises:[]}; f.workouts.push(nw); f.curWorkout = nw.id; scheduleSave(); fitRerender(); };
-  var wd = app.querySelector('#w-del'); if(wd) wd.onclick=function(){ if(!confirm('למחוק את "'+w.name+'"?')) return; f.workouts = f.workouts.filter(function(x){ return x!==w; }); f.curWorkout = f.workouts[0].id; scheduleSave(); fitRerender(); };
+  var ea = app.querySelector('#ex-add'); if(ea) ea.onclick=function(){ w.exercises.push({id:fitUid(), name:"", sets:"3", reps:"10"}); fitSave(); fitRerender(); };
+  var wa = app.querySelector('#w-add'); if(wa) wa.onclick=function(){ var nw = {id:fitUid(), name:"אימון "+String.fromCharCode(65+f.workouts.length), exercises:[]}; f.workouts.push(nw); f.curWorkout = nw.id; fitSave(); fitRerender(); };
+  var wd = app.querySelector('#w-del'); if(wd) wd.onclick=function(){ if(!confirm('למחוק את "'+w.name+'"?')) return; f.workouts = f.workouts.filter(function(x){ return x!==w; }); f.curWorkout = f.workouts[0].id; fitSave(); fitRerender(); };
   app.querySelectorAll('[data-wx]').forEach(function(b){ b.onclick=function(){
     var id = b.getAttribute('data-wx'), st = b.getAttribute('data-st');
     var log = f.wlog[fitDate] = f.wlog[fitDate] || {}; var r = log[id] = log[id] || {};
-    r.st = r.st===st ? null : st; scheduleSave(); fitRerender();
+    r.st = r.st===st ? null : st; fitSave(); fitRerender();
   }; });
   app.querySelectorAll('[data-wt]').forEach(function(inp){ inp.onchange=function(){
     var log = f.wlog[fitDate] = f.wlog[fitDate] || {}; var r = log[inp.getAttribute('data-wt')] = log[inp.getAttribute('data-wt')] || {};
-    r.weight = inp.value.trim(); scheduleSave();
+    r.weight = inp.value.trim(); fitSave();
   }; });
   /* stopwatch */
   var ss = app.querySelector('#sw-start'); if(ss) ss.onclick=function(){
