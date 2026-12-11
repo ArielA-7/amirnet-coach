@@ -17,7 +17,7 @@
     --paper:#EEF1EC; --paper-raised:#FFFFFF; --paper-sunk:#E4E8E1;
     --ink-900:#1C2541; --ink-700:#3C4A6E; --ink-400:#767F94;
     --line:#D7DBD1; --line-strong:#C3C9BC;
-    --accent:#A6782E; --accent-ink:#5C4418; --accent-soft:#F1E4C8; --accent-ring:#C99B45;
+    --accent:#A6782E; --accent-ink:#5C4418; --accent-text:#5C4418; --accent-soft:#F1E4C8; --accent-ring:#C99B45;
     --good:#3F7A5B; --good-soft:#DCEEE3; --good-ink:#235239;
     --warn:#B64B3C; --warn-soft:#F6DCD6; --warn-ink:#7A2F23;
     --font-display:'Frank Ruhl Libre', 'David Libre', serif;
@@ -30,7 +30,7 @@
       --paper:#161A20; --paper-raised:#1F242B; --paper-sunk:#121519;
       --ink-900:#ECEFE8; --ink-700:#C4CAC0; --ink-400:#8A9089;
       --line:#2B3038; --line-strong:#3A4049;
-      --accent:#D8A24C; --accent-ink:#2D2210; --accent-soft:#3A2E17; --accent-ring:#D8A24C;
+      --accent:#D8A24C; --accent-ink:#2D2210; --accent-text:#EFC888; --accent-soft:#3A2E17; --accent-ring:#D8A24C;
       --good:#6FBE93; --good-soft:#1E3327; --good-ink:#B9E6CB;
       --warn:#E0806C; --warn-soft:#3A221D; --warn-ink:#F2C3B5;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
@@ -40,7 +40,7 @@
     --paper:#161A20; --paper-raised:#1F242B; --paper-sunk:#121519;
     --ink-900:#ECEFE8; --ink-700:#C4CAC0; --ink-400:#8A9089;
     --line:#2B3038; --line-strong:#3A4049;
-    --accent:#D8A24C; --accent-ink:#2D2210; --accent-soft:#3A2E17; --accent-ring:#D8A24C;
+    --accent:#D8A24C; --accent-ink:#2D2210; --accent-text:#EFC888; --accent-soft:#3A2E17; --accent-ring:#D8A24C;
     --good:#6FBE93; --good-soft:#1E3327; --good-ink:#B9E6CB;
     --warn:#E0806C; --warn-soft:#3A221D; --warn-ink:#F2C3B5;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
@@ -57,7 +57,7 @@
   .mono{font-family:var(--font-mono); font-variant-numeric:tabular-nums;}
   button{font-family:inherit;}
   :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
-  a{color:var(--accent-ink);}
+  a{color:var(--accent-text);}
   .wrap{max-width:1040px; margin:0 auto; padding:0 20px 80px;}
 
   /* ---------- top bar ---------- */
@@ -80,7 +80,7 @@
   .countdown{
     display:flex; flex-direction:column; align-items:flex-end; line-height:1.2;
   }
-  .countdown .n{font-family:var(--font-mono); font-size:22px; font-weight:600; color:var(--accent-ink); background:var(--accent-soft); padding:2px 10px; border-radius:7px;}
+  .countdown .n{font-family:var(--font-mono); font-size:22px; font-weight:600; color:var(--accent-text); background:var(--accent-soft); padding:2px 10px; border-radius:7px;}
   .countdown .l{font-size:11px; color:var(--ink-400); margin-top:3px;}
 
   /* ---------- mobile / app feel ---------- */
@@ -124,7 +124,7 @@
     border:none; background:none; padding:11px 14px; font-size:14px; color:var(--ink-400);
     cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; font-weight:500;
   }
-  nav.tabs button.active{color:var(--accent-ink); border-bottom-color:var(--accent); font-weight:700;}
+  nav.tabs button.active{color:var(--accent-text); border-bottom-color:var(--accent); font-weight:700;}
   nav.tabs button:hover{color:var(--ink-900);}
 
   /* ---------- cards / generic ---------- */
@@ -153,7 +153,7 @@
   }
   .pill.good{background:var(--good-soft); color:var(--good-ink);}
   .pill.warn{background:var(--warn-soft); color:var(--warn-ink);}
-  .pill.accent{background:var(--accent-soft); color:var(--accent-ink);}
+  .pill.accent{background:var(--accent-soft); color:var(--accent-text);}
   .pill.flat{background:var(--paper-sunk); color:var(--ink-700);}
   label{display:block; font-size:13px; font-weight:600; color:var(--ink-700); margin:0 0 6px;}
   input[type=date], input[type=number], select{
@@ -187,7 +187,7 @@
   .ring-num .pct{font-family:var(--font-mono); font-size:30px; font-weight:600;}
   .ring-num .lbl{font-size:11px; color:var(--ink-400);}
   .today-card{border:1.5px solid var(--accent); background:linear-gradient(180deg, var(--accent-soft), var(--paper-raised) 60%);}
-  .today-card .kicker{font-size:12px; color:var(--accent-ink); font-weight:700; letter-spacing:.4px;}
+  .today-card .kicker{font-size:12px; color:var(--accent-text); font-weight:700; letter-spacing:.4px;}
   .today-card h2{margin:4px 0 6px; font-size:21px;}
   .stat-row{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px;}
   .stat-box{background:var(--paper-sunk); border-radius:10px; padding:12px; text-align:center;}
@@ -281,7 +281,7 @@
     border-radius:100px; font-size:13px; font-weight:700;
   }
   .score-banner{text-align:center; padding:28px 16px;}
-  .score-banner .big{font-family:var(--font-mono); font-size:44px; font-weight:600; color:var(--accent-ink);}
+  .score-banner .big{font-family:var(--font-mono); font-size:44px; font-weight:600; color:var(--accent-text);}
 
   .empty{text-align:center; padding:50px 20px; color:var(--ink-400);}
   .levels-table{width:100%; border-collapse:collapse; font-size:13.5px; margin-top:8px;}
@@ -299,7 +299,7 @@
   }
   .toast.show{opacity:1;}
   .btn-yg{
-    border:none; background:var(--accent-soft); color:var(--accent-ink); border-radius:100px;
+    border:none; background:var(--accent-soft); color:var(--accent-text); border-radius:100px;
     padding:8px 16px; font-size:13px; font-weight:600; cursor:pointer; margin-top:10px;
   }
   .btn-yg:hover{background:var(--accent);}
@@ -4218,7 +4218,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212011702";
+var BUILD_ID = "20261212012101";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5668,7 +5668,7 @@ function survivalGameHTML(){
 
 
 /* ============================== APP MODES (hw) ============================== */
-var MODES = [{k:"amirnet", t:"📘 אמירנט"}, {k:"psycho", t:"🧠 פסיכומטרי"}, {k:"fitness", t:"💪 כושר"}, {k:"market", t:"📈 שוק ההון"}];
+var MODES = [{k:"amirnet", t:"📘 אמירנט"}, {k:"psycho", t:"🧠 פסיכומטרי"}, {k:"fitness", t:"💪 כושר"}, {k:"market", t:"📈 שוק ההון"}, {k:"devops", t:"⚙️ DevOps"}];
 function appMode(){ var m = S.appMode; return (m==="psycho" || m==="fitness" || m==="market" || m==="devops") ? m : "amirnet"; }
 function modeBarHTML(){
   var m = appMode();
@@ -5875,7 +5875,7 @@ function hebPracticeHTML(){
 function hebLearnedWords(){ var o = []; for(var r=0;r<HEB_ROUNDS;r++){ if(hb().rounds[r]) o = o.concat(hebRoundWords(r)); } return o; }
 function renderPsycho(app){
   hb();
-  var t = hebUi.tab, tabs = [["today","📖 היום"],["sched","📅 לו״ז"],["mist","📝 טעויות ("+hebWeak().length+")"],["prac","🎯 תרגול"]];
+  var t = hebUi.tab, tabs = [["today","📖 היום"],["sched","📅 לו״ז"],["mist","📝 טעויות ("+hebWeak().length+")"],["prac","🎯 תרגול"],["num","🔢 שם המספר"]];
   var body = t==="num" ? courseHTML("hebnum") : t==="sched" ? hebScheduleHTML() : (t==="mist" ? hebMistakesHTML() : (t==="prac" ? hebPracticeHTML() : hebTodayHTML()));
   app.insertAdjacentHTML('beforeend', '<div class="wrap" style="padding-top:16px">'+
     '<div class="fit-tabs" style="flex-wrap:wrap">'+tabs.map(function(x){ return '<button class="mode-btn'+(t===x[0]?' on':'')+'" data-htab="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'+
@@ -7904,7 +7904,7 @@ function renderDecksList(container){
     '<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px">'+
       '<div><div class="section-title" style="margin-bottom:4px">אוצר מילים</div>'+
       '<div style="font-size:13px; color:var(--ink-700)">'+wordsIntroducedCount()+'/'+VOCAB.length+' מילים נלמדו · '+masteredLongTermCount()+' בשליטה מלאה</div></div>'+
-      '<div style="text-align:center"><div class="mono" style="font-size:22px; font-weight:700; color:var(--accent-ink)">'+streak+' 🔥</div><div class="hint">ימים ברצף</div></div>'+
+      '<div style="text-align:center"><div class="mono" style="font-size:22px; font-weight:700; color:var(--accent-text)">'+streak+' 🔥</div><div class="hint">ימים ברצף</div></div>'+
     '</div>'+
     '<div class="heat-strip">'+heat.map(function(h){return '<span class="heat-dot '+(h.active?'on':'')+'" title="'+h.date+'"></span>';}).join('')+'</div>'+
     (due.length ? '<button class="btn primary" id="start-daily" style="width:100%; margin-top:14px">חזרה יומית — '+due.length+' מילים ממתינות</button>' :
