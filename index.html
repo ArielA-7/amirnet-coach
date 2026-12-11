@@ -231,6 +231,7 @@
   .opt:disabled{cursor:default;}
   .opt.he{direction:rtl; text-align:right;}
   .voc{cursor:pointer; border-bottom:1.5px dotted var(--accent); text-decoration:none;}
+  .voc-x{cursor:pointer; border-bottom:1.5px dotted var(--warn); text-decoration:none;}
   .voc:hover{background:var(--accent-soft);}
   .voc-pop{
     position:absolute; z-index:200; background:var(--paper-raised); border:1px solid var(--line-strong);
@@ -5055,7 +5056,7 @@ var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "game
 function renderTab(){
   var c=document.getElementById("tabcontent");
   if(!c) return;
-  if(secondaryView!=="mistakes") endStandaloneWordReview();
+  if(secondaryView!=="mistakes"){ endStandaloneWordReview(); extraPractice = null; }
   if(secondaryView==="settings"){
     settingsTab(c);
     c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
@@ -5070,7 +5071,9 @@ function renderTab(){
     return;
   }
   if(secondaryView==="mistakes"){
-    if(wordReviewStandalone){
+    if(extraPractice){
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + extraPracticeHTML();
+    } else if(wordReviewStandalone){
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button><div id="mistakes-review-body"></div>';
       vocabTab(c.querySelector("#mistakes-review-body"));
     } else if(quiz && quiz.kind==="practice" && quiz.qtype==="mistakes"){
@@ -5094,7 +5097,7 @@ function renderTab(){
 }
 function wireSecondaryClose(c){
   var cs=c.querySelector("#close-secondary");
-  if(cs) cs.onclick=function(){ secondaryView=null; exitGame(); endStandaloneWordReview(); renderTab(); };
+  if(cs) cs.onclick=function(){ secondaryView=null; exitGame(); endStandaloneWordReview(); extraPractice=null; renderTab(); };
 }
 
 /* ============================== ONBOARDING ============================== */
@@ -5523,7 +5526,69 @@ function mistakesTab(){
       '</div>';
     });
   }
+  html += extraWordsSectionHTML();
   return html;
+}
+function extraWordsSectionHTML(){
+  var ew = extraWords();
+  var words = Object.keys(ew).filter(function(w){ return !ew[w].mastered; });
+  if(!words.length) return '';
+  return '<div class="card" style="margin-top:16px; border-color:var(--warn)">'+
+    '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px">'+
+      '<div class="section-title" style="margin-bottom:0">מילים מחוץ לרשימה ('+words.length+')</div>'+
+      '<button class="btn primary sm" id="xp-start">תרגול כרטיסיות →</button>'+
+    '</div>'+
+    '<div class="hint" style="margin-top:4px">מילים שסימנת מתוך משפטים. התרגום אוטומטי. בתרגול רואים את המילה, מנסים להיזכר, הופכים ומסמנים אם ידעת. אחרי שתי הצלחות ברצף המילה יוצאת מהרשימה.</div>'+
+    words.map(function(w){
+      var e = ew[w];
+      return '<div class="day-row" style="margin-top:10px">'+
+        '<div class="day-info"><div class="t en">'+esc(w)+'</div>'+
+        '<div class="m">'+(e.he?bidiText(e.he):'<span style="color:var(--ink-400)">אין עדיין תרגום</span>')+
+        (e.ctx?' — <span class="en">'+esc(e.ctx)+'</span>':'')+'</div></div>'+
+        '<button class="voc-pop-speak" data-unextra="'+esc(w)+'" title="הסר מהרשימה">✕</button></div>';
+    }).join('')+
+  '</div>';
+}
+var extraPractice = null;
+function startExtraPractice(){
+  var ew = extraWords();
+  var words = shuffle(Object.keys(ew).filter(function(w){ return !ew[w].mastered; }));
+  if(!words.length) return;
+  extraPractice = {queue:words, idx:0, revealed:false, known:0, unknown:0, requeued:{}};
+}
+function answerExtraPractice(knew){
+  var xp = extraPractice, w = xp.queue[xp.idx], e = extraWords()[w];
+  if(e){
+    if(knew){ e.streak=(e.streak||0)+1; if(e.streak>=2) e.mastered=true; xp.known++; soundCorrect(); }
+    else { e.streak=0; xp.unknown++; soundWrong(); if(!xp.requeued[w]){ xp.requeued[w]=true; xp.queue.push(w); } }
+    e.lastSeen = todayStr();
+    scheduleSave();
+  }
+  xp.idx++; xp.revealed=false;
+}
+function extraPracticeHTML(){
+  var xp = extraPractice;
+  if(xp.idx>=xp.queue.length){
+    return '<div class="card score-banner"><div class="big mono">'+xp.known+'/'+(xp.known+xp.unknown)+'</div>'+
+      '<p style="color:var(--ink-700)">סיימת את תרגול המילים מחוץ לרשימה.</p>'+
+      '<button class="btn primary" id="xp-done">חזרה לטעויות</button></div>';
+  }
+  var w = xp.queue[xp.idx], e = extraWords()[w] || {};
+  var ctxHtml = e.ctx ? esc(e.ctx).replace(new RegExp("\\b("+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")\\b","i"), "<b>$1</b>") : '';
+  return '<div class="card">'+
+    '<div class="section-title">מילים מחוץ לרשימה · כרטיס '+(xp.idx+1)+' מתוך '+xp.queue.length+'</div>'+
+    '<div class="flashcard" id="xp-card" style="margin-top:10px">'+
+      '<div style="display:flex; align-items:center; gap:10px"><div class="w en">'+esc(w)+'</div>'+
+      '<button class="voc-pop-speak" id="xp-speak" style="position:static">🔊</button></div>'+
+      (ctxHtml ? '<div class="ex en" style="margin-top:8px">'+ctxHtml+'</div>' : '')+
+      (xp.revealed
+        ? '<div class="back" id="xp-he">'+(e.he?bidiText(e.he):'מתרגם…')+'</div>'
+        : '<div class="hint" style="margin-top:14px">נסו להיזכר בפירוש, ואז הקישו כדי לבדוק</div>')+
+    '</div>'+
+    (xp.revealed
+      ? '<div class="vocab-actions"><button class="btn" id="xp-unknown">✗ לא ידעתי</button><button class="btn primary" id="xp-known">✓ ידעתי</button></div>'
+      : '')+
+  '</div>';
 }
 
 /* ============================== SOUND ============================== */
@@ -5587,8 +5652,74 @@ function vocabLemma(tokenLower){
 }
 function linkify(text){
   return esc(text).replace(/\b[A-Za-z]+\b/g, function(tok){
-    var base = vocabLemma(tok.toLowerCase());
-    return base ? '<span class="voc" data-w="'+base+'">'+tok+'</span>' : tok;
+    var lower = tok.toLowerCase();
+    var base = vocabLemma(lower);
+    if(base) return '<span class="voc" data-w="'+base+'">'+tok+'</span>';
+    if(lower.length>=3 && !STOPWORDS[lower]) return '<span class="voc-x" data-x="'+lower+'">'+tok+'</span>';
+    return tok;
+  });
+}
+/* Everyday function words stay plain so sentences aren't covered in red. */
+var STOPWORDS = (function(){
+  var s={};
+  ("the and for are but not you all any can had her was one our out has his how its may new now old see two who did get him let put say she too use that with have this will your from they been were when what there their which would about could other into than then them these some only also just more most such very over after where while those being does each both same here many much should because before through during without under again against between own why off yet nor isn").split(" ").forEach(function(w){ s[w]=1; });
+  return s;
+})();
+/* Words outside the 3601-word list: translated on demand, saved separately,
+   and practised as self-graded flashcards (no curated distractors exist for them). */
+function extraWords(){ if(!S.progress.extraWords) S.progress.extraWords = {}; return S.progress.extraWords; }
+var extraTranslationCache = {};
+function fetchExtraTranslation(word){
+  var saved = extraWords()[word];
+  if(saved && saved.he) return Promise.resolve(saved.he);
+  if(extraTranslationCache[word]) return Promise.resolve(extraTranslationCache[word]);
+  return fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(word)+"&langpair=en|he")
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var t = d && d.responseData && d.responseData.translatedText;
+      if(!t || d.responseStatus!==200) throw new Error("no translation");
+      extraTranslationCache[word] = t;
+      if(extraWords()[word] && !extraWords()[word].he){ extraWords()[word].he = t; scheduleSave(); }
+      return t;
+    });
+}
+function googleTranslateUrl(word){ return "https://translate.google.com/?sl=en&tl=he&text="+encodeURIComponent(word); }
+function toggleExtraWord(word, ctx){
+  var ew = extraWords();
+  if(ew[word]) delete ew[word];
+  else ew[word] = {he: extraTranslationCache[word]||"", ctx: ctx||"", addedAt: todayStr(), streak:0, mastered:false};
+  scheduleSave();
+}
+function showExtraPopover(word, anchor){
+  var p = ensurePopover();
+  var holder = anchor.closest(".ex, .q-text, .voc-pop-ex, .explain, .m, p, div");
+  var ctx = holder ? holder.textContent.trim().slice(0,220) : "";
+  function draw(heHtml){
+    var saved = !!extraWords()[word];
+    p.innerHTML = '<div class="voc-pop-head"><span class="voc-pop-w en">'+esc(word)+'</span>'+
+      '<span style="display:flex; gap:6px">'+
+      '<button class="voc-pop-speak" id="voc-pop-speak">🔊</button>'+
+      '<button class="voc-pop-speak" id="voc-pop-flag" title="שמור לתרגול">'+(saved?'✓':'🚩')+'</button>'+
+      '</span></div>'+
+      '<div class="voc-pop-pos" style="color:var(--warn)">מילה מחוץ לרשימת המבחן</div>'+
+      '<div class="voc-pop-he" id="voc-pop-he">'+heHtml+'</div>'+
+      '<div style="font-size:11px; color:var(--ink-400); margin-top:6px; text-align:center">'+(saved?'נשמרה ל״מילים מחוץ לרשימה״ — לחץ להסרה':'לחץ 🚩 כדי לשמור לתרגול')+'</div>';
+    p.style.display="block";
+    var r = anchor.getBoundingClientRect();
+    p.style.top = (r.bottom + window.scrollY + 8)+"px";
+    p.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth-280))+"px";
+    document.getElementById("voc-pop-speak").onclick=function(e){ e.stopPropagation(); speak(word); };
+    document.getElementById("voc-pop-flag").onclick=function(e){
+      e.stopPropagation(); toggleExtraWord(word, ctx); draw(document.getElementById("voc-pop-he").innerHTML);
+    };
+  }
+  draw('<span style="color:var(--ink-400); font-weight:400">מתרגם…</span>');
+  fetchExtraTranslation(word).then(function(t){
+    var el = document.getElementById("voc-pop-he");
+    if(el && p.style.display==="block") el.innerHTML = bidiText(t)+' <span style="font-size:10.5px; color:var(--ink-400); font-weight:400">(תרגום אוטומטי)</span>';
+  }).catch(function(){
+    var el = document.getElementById("voc-pop-he");
+    if(el) el.innerHTML = '<a href="'+googleTranslateUrl(word)+'" target="_blank" rel="noopener" style="font-weight:400">אין תרגום כרגע — פתח ב-Google Translate</a>';
   });
 }
 function ensurePopover(){
@@ -5648,8 +5779,12 @@ function wireVocPhotoFallback(scope){
 document.addEventListener("click", function(e){
   var unflag = e.target.closest ? e.target.closest("[data-unflag-word]") : null;
   if(unflag){ e.preventDefault(); e.stopPropagation(); toggleVocabFlag(unflag.getAttribute("data-unflag-word")); render(); return; }
+  var unextra = e.target.closest ? e.target.closest("[data-unextra]") : null;
+  if(unextra){ e.preventDefault(); e.stopPropagation(); toggleExtraWord(unextra.getAttribute("data-unextra")); render(); return; }
   var t = e.target.closest ? e.target.closest(".voc") : null;
   if(t){ e.preventDefault(); e.stopPropagation(); showPopover(t.getAttribute("data-w"), t); return; }
+  var tx = e.target.closest ? e.target.closest(".voc-x") : null;
+  if(tx){ e.preventDefault(); e.stopPropagation(); showExtraPopover(tx.getAttribute("data-x"), tx); return; }
   if(e.target.closest && e.target.closest("#voc-pop")) return;
   hidePopover();
 }, true);
@@ -6277,6 +6412,28 @@ function wireTab(){
   if(!c) return;
   wireVocPhotoFallback(c);
 
+  var xps = c.querySelector("#xp-start");
+  if(xps) xps.onclick=function(){ startExtraPractice(); renderTab(); };
+  var xpc = c.querySelector("#xp-card");
+  if(xpc && extraPractice && !extraPractice.revealed) xpc.onclick=function(e){
+    if(e.target.id==="xp-speak") return;
+    extraPractice.revealed=true; renderTab();
+    var w = extraPractice.queue[extraPractice.idx];
+    if(!(extraWords()[w]||{}).he){
+      fetchExtraTranslation(w).then(function(){ renderTab(); }).catch(function(){
+        var el=document.getElementById("xp-he");
+        if(el) el.innerHTML='<a href="'+googleTranslateUrl(w)+'" target="_blank" rel="noopener" style="font-size:14px">אין תרגום כרגע — פתח ב-Google Translate</a>';
+      });
+    }
+  };
+  var xpsp = c.querySelector("#xp-speak");
+  if(xpsp) xpsp.onclick=function(e){ e.stopPropagation(); speak(extraPractice.queue[extraPractice.idx]); };
+  var xpk = c.querySelector("#xp-known");
+  if(xpk) xpk.onclick=function(){ answerExtraPractice(true); renderTab(); };
+  var xpu = c.querySelector("#xp-unknown");
+  if(xpu) xpu.onclick=function(){ answerExtraPractice(false); renderTab(); };
+  var xpd = c.querySelector("#xp-done");
+  if(xpd) xpd.onclick=function(){ extraPractice=null; renderTab(); };
   var gds = c.querySelector("#games-day-select");
   if(gds) gds.onchange=function(){ gamesDaySelection = gds.value ? +gds.value : null; };
   c.querySelectorAll("[data-testday]").forEach(function(el){
