@@ -5832,17 +5832,13 @@ function vocabTab(container){
    scoped games on just those words, then a short retest ---- */
 function startDeckQuiz(deckId){
   var words = DECKS[deckId].words.map(function(v){return v.w;});
-  var queue = words.map(buildFillBlankItem).filter(Boolean);
-  var noSentence = words.filter(function(w){ return !queue.some(function(q){return q.word===w;}); });
-  queue = queue.concat(noSentence.map(buildDrillItem));
+  var queue = words.map(buildDrillItem);
   vocabState.mode="deckQuiz";
   vocabState.weakList = [];
   vocabState.deckQuiz = {deckId:deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
 }
 function startDeckRetest(){
-  var queue = vocabState.weakList.map(buildFillBlankItem).filter(Boolean);
-  var noSentence = vocabState.weakList.filter(function(w){ return !queue.some(function(q){return q.word===w;}); });
-  queue = queue.concat(noSentence.map(buildDrillItem));
+  var queue = vocabState.weakList.map(buildDrillItem);
   vocabState.mode="deckRetest";
   vocabState.weakList = [];
   vocabState.deckQuiz = {deckId:vocabState.deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
@@ -5940,7 +5936,7 @@ function renderDeckQuiz(container){
     '<div class="q-card">'+
       '<div class="q-text '+(isSentence?'en':'')+'" style="text-align:center; font-size:'+(isSentence?'18px':'22px')+'">'+esc(isSentence?item.sentence:item.prompt)+'</div>'+
       (isSentence ? '' : '<div class="hint" style="text-align:center; margin-bottom:10px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
-      optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, false)+
+      optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, !!item.toHebrew)+
     '</div>';
   if(dq.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
