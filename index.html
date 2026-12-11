@@ -4895,9 +4895,9 @@ function wireShell(){
   var sc=document.getElementById("open-schedule");
   if(sc) sc.onclick=function(){ secondaryView = secondaryView==="schedule"?null:"schedule"; renderTab(); };
   var sm=document.getElementById("open-mistakes");
-  if(sm) sm.onclick=function(){ secondaryView = secondaryView==="mistakes"?null:"mistakes"; quiz=null; renderTab(); };
+  if(sm) sm.onclick=function(){ secondaryView = secondaryView==="mistakes"?null:"mistakes"; renderTab(); };
   var sgm=document.getElementById("open-games");
-  if(sgm) sgm.onclick=function(){ secondaryView = secondaryView==="games"?null:"games"; exitGame(); quiz=null; renderTab(); };
+  if(sgm) sgm.onclick=function(){ secondaryView = secondaryView==="games"?null:"games"; exitGame(); renderTab(); };
 }
 
 var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "games"
@@ -4940,7 +4940,7 @@ function renderTab(){
 }
 function wireSecondaryClose(c){
   var cs=c.querySelector("#close-secondary");
-  if(cs) cs.onclick=function(){ secondaryView=null; quiz=null; exitGame(); renderTab(); };
+  if(cs) cs.onclick=function(){ secondaryView=null; exitGame(); renderTab(); };
 }
 
 /* ============================== ONBOARDING ============================== */
