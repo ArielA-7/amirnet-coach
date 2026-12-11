@@ -5632,6 +5632,15 @@ function groupByDayRound(items, dayOf, roundOf){
       rounds: rounds.map(function(r){ return {round:r, items:g[dk][String(r)]}; })};
   });
 }
+/* Collapsible panels in the Mistakes tab: closed by default, open state kept across re-renders. */
+var mistakesOpen = {};
+function foldHTML(key, title, btnLabel, attrs, big, inner, extraStyle){
+  return '<details data-mkey="'+esc(key)+'" '+(mistakesOpen[key]?'open':'')+' style="'+(big?'':'margin-top:10px; padding-top:8px; border-top:1px solid var(--line)')+'">'+
+    '<summary style="list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px">'+
+      '<div style="font-weight:'+(big?'700; font-size:16px':'600; font-size:14px')+'"><span class="fold-arrow" style="display:inline-block; width:16px">'+(mistakesOpen[key]?'▾':'◂')+'</span>'+title+'</div>'+
+      (btnLabel ? '<button class="btn '+(big?'primary':'ghost')+' sm" '+attrs+'>'+btnLabel+'</button>' : '')+
+    '</summary>'+inner+'</details>';
+}
 function groupHeaderHTML(title, btnLabel, attrs, big){
   return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; '+(big?'':'margin-top:12px; padding-top:8px; border-top:1px solid var(--line)')+'">'+
     '<div style="font-weight:'+(big?'700; font-size:16px':'600; font-size:14px')+'">'+title+'</div>'+
@@ -5650,11 +5659,11 @@ function listWordsSectionHTML(words){
   return '<div class="hint" style="margin:4px 0 8px">מילים מרשימת המבחן שטעית בהן, סימנת, או שעדיין לא יושבות טוב — לפי היום והסבב שבהם הן בלוז.</div>'+
     groupByDayRound(words, wordLearnedDayNumber, wordRoundNumber).map(function(G){
       return '<div class="card" style="margin-top:10px">'+
-        groupHeaderHTML((G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'בדקו אותי על היום', 'data-testday="'+G.day+'"', true)+
-        G.rounds.map(function(R){
-          return groupHeaderHTML((R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'בדקו אותי', 'data-testday="'+G.day+'" data-testround="'+R.round+'"', false)+
-            R.items.map(listWordRowHTML).join('');
-        }).join('')+
+        foldHTML('L'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'בדקו אותי על היום', 'data-testday="'+G.day+'"', true,
+          G.rounds.map(function(R){
+            return foldHTML('L'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'בדקו אותי', 'data-testday="'+G.day+'" data-testround="'+R.round+'"', false,
+              R.items.map(listWordRowHTML).join(''));
+          }).join(''))+
       '</div>';
     }).join('');
 }
@@ -5673,14 +5682,14 @@ function questionMistakesHTML(m, ids){
   }
   return html + ids.map(function(id){
     var mk = m[id];
+    var preview = String(mk.qText||'').replace(/<[^>]*>/g,'').slice(0,60);
     return '<div class="card" style="margin-top:12px; '+(mk.mastered?'opacity:.6':'border-color:var(--warn)')+'">'+
-      '<div style="display:flex; justify-content:space-between; gap:10px; margin-bottom:8px">'+
-        '<span class="pill '+(mk.mastered?'good':'warn')+'">'+TYPE_HE[mk.type]+'</span>'+
-        '<span class="pill flat">נכשלת '+mk.wrongCount+' '+(mk.wrongCount===1?'פעם':'פעמים')+(mk.mastered?' · נשלטה ✓':'')+'</span>'+
-      '</div>'+
-      '<div class="q-text" style="font-size:15px">'+linkify(mk.qText)+'</div>'+
-      '<div class="hint" style="margin-bottom:8px">התשובה הנכונה: <b class="en" style="color:var(--good-ink)">'+esc(mk.correctText)+'</b></div>'+
-      '<div class="explain">'+linkify(mk.explanation)+'</div>'+
+      foldHTML('Q'+id, '<span class="pill '+(mk.mastered?'good':'warn')+'">'+TYPE_HE[mk.type]+'</span> '+
+          '<span class="pill flat">נכשלת '+mk.wrongCount+' '+(mk.wrongCount===1?'פעם':'פעמים')+(mk.mastered?' · נשלטה ✓':'')+'</span>'+
+          '<div class="en" style="font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px">'+esc(preview)+'…</div>', '', '', true,
+        '<div class="q-text" style="font-size:15px; margin-top:10px">'+linkify(mk.qText)+'</div>'+
+        '<div class="hint" style="margin-bottom:8px">התשובה הנכונה: <b class="en" style="color:var(--good-ink)">'+esc(mk.correctText)+'</b></div>'+
+        '<div class="explain">'+linkify(mk.explanation)+'</div>')+
     '</div>';
   }).join('');
 }
@@ -5728,11 +5737,11 @@ function extraWordsSectionHTML(){
       '<button class="btn primary sm" id="xp-start">תרגול הכול →</button></div>'+
     groupByDayRound(words, function(w){ return extraWordDay(ew[w]); }, function(w){ return extraWordRound(ew[w]); }).map(function(G){
       return '<div class="card" style="margin-top:10px; border-color:#2FA8E0">'+
-        groupHeaderHTML((G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'תרגול היום', 'data-xpday="'+G.day+'"', true)+
-        G.rounds.map(function(R){
-          return groupHeaderHTML((R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'תרגול', 'data-xpday="'+G.day+'" data-xpround="'+R.round+'"', false)+
-            R.items.map(extraRowHTML).join('');
-        }).join('')+
+        foldHTML('X'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'תרגול היום', 'data-xpday="'+G.day+'"', true,
+          G.rounds.map(function(R){
+            return foldHTML('X'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'תרגול', 'data-xpday="'+G.day+'" data-xpround="'+R.round+'"', false,
+              R.items.map(extraRowHTML).join(''));
+          }).join(''))+
       '</div>';
     }).join('');
 }
@@ -6690,6 +6699,15 @@ function wireTab(){
   if(gds) gds.onchange=function(){ gamesDaySelection = gds.value ? +gds.value : null; gamesRoundSelection = null; renderTab(); };
   var grs = c.querySelector("#games-round-select");
   if(grs) grs.onchange=function(){ gamesRoundSelection = grs.value ? +grs.value : null; };
+  c.querySelectorAll("details[data-mkey]").forEach(function(d){
+    d.ontoggle=function(){
+      mistakesOpen[d.getAttribute("data-mkey")] = d.open;
+      var a = d.querySelector(":scope > summary .fold-arrow"); if(a) a.textContent = d.open ? '▾' : '◂';
+    };
+  });
+  c.querySelectorAll("details[data-mkey] > summary button").forEach(function(b){
+    b.addEventListener("click", function(e){ e.preventDefault(); });
+  });
   c.querySelectorAll("[data-msec]").forEach(function(el){
     el.onclick=function(){ mistakesSection = el.getAttribute("data-msec"); renderTab(); };
   });
