@@ -4489,7 +4489,8 @@ function advanceStudyStep(){
   quiz = null;
   pendingDoneId = null;
   vocabState.mode="decks"; vocabState.drill=null; vocabState.deckId=null;
-  vocabState.browseIdx=0; vocabState.flipped=false;
+  vocabState.browseIdx=0; vocabState.flipped=false; vocabState.weakList=[]; vocabState.deckQuiz=null;
+  gameWordOverride = null;
   if(studyFlow) studyFlow.idx++;
   saveStudyMarker();
   scheduleSave();
@@ -4684,6 +4685,9 @@ function pickPassageWithReview(tierMax){
 /* ============================== MEMORY GAMES ============================== */
 
 var game = null; // {type:"match"|"speed"|"spell", ...}
+/* when set (array of word strings), games are scoped to just these words
+   instead of the usual weighted pool — used for the post-new-deck mastery loop */
+var gameWordOverride = null;
 
 function exitGame(){
   if(game && game.timerId) clearInterval(game.timerId);
@@ -4697,6 +4701,17 @@ function introducedWords(){
 /* half the words come from ones you're shakiest on (low box / last answer wrong), rest are a random refresher */
 function pickGameWords(n){
   var pool = introducedWords();
+  if(gameWordOverride){
+    var forced = gameWordOverride.map(function(w){
+      return pool.find(function(v){return v.w===w;}) || VOCAB.find(function(v){return v.w===w;});
+    }).filter(Boolean);
+    var need = Math.max(n, forced.length) - forced.length;
+    if(need>0){
+      var fillerPool = pool.filter(function(v){ return forced.indexOf(v)===-1; });
+      forced = forced.concat(shuffle(fillerPool).slice(0, need));
+    }
+    return shuffle(forced);
+  }
   if(pool.length<=n) return shuffle(pool.slice());
   var weak = pool.filter(function(v){ var r=S.progress.vocabSR[v.w]; return r.box<=2 || r.lastResult==="wrong"; });
   var weakPick = shuffle(weak).slice(0, Math.ceil(n*0.6));
@@ -4959,7 +4974,7 @@ function wireShell(){
   var sm=document.getElementById("open-mistakes");
   if(sm) sm.onclick=function(){ secondaryView = secondaryView==="mistakes"?null:"mistakes"; renderTab(); };
   var sgm=document.getElementById("open-games");
-  if(sgm) sgm.onclick=function(){ secondaryView = secondaryView==="games"?null:"games"; exitGame(); renderTab(); };
+  if(sgm) sgm.onclick=function(){ secondaryView = secondaryView==="games"?null:"games"; gameWordOverride=null; exitGame(); renderTab(); };
 }
 
 var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "games"
@@ -5572,6 +5587,18 @@ function buildDrillItem(word){
   }
   return {word:word, toHebrew:false, prompt:v.he, options:shuffle(distractorsEn(word,3).concat([v.w])), answer:v.w};
 }
+/* Fill-in-the-blank quiz item built from a word's own example sentence,
+   so it's available for every word, not just the small curated SENTENCES bank. */
+function buildFillBlankItem(word){
+  var v = VOCAB.find(function(x){return x.w===word;});
+  var stem = v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  var re = new RegExp("\\b"+stem+"\\w*\\b","i");
+  var m = v.ex.match(re);
+  if(!m) return null; /* word doesn't appear cleanly in its own example sentence */
+  var blanked = v.ex.replace(re,"____");
+  var distractors = shuffle(VOCAB.filter(function(x){return x.w!==word;})).slice(0,3).map(function(x){return x.w;});
+  return {word:word, sentence:blanked, options:shuffle(distractors.concat([word])), answer:word};
+}
 function startDeckDrill(deckId){
   var words = DECKS[deckId].words.map(function(v){return v.w;});
   vocabState.mode="drill";
@@ -5622,14 +5649,127 @@ function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
 
 /* ============================== VOCAB UI ============================== */
 
-var vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null};
+var vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
 
 function vocabTab(container){
   if(vocabState.mode==="drill") return renderDrill(container);
   if(vocabState.mode==="deckDone") return renderDeckDone(container);
   if(vocabState.mode==="dailyDone") return renderDailyDone(container);
   if(vocabState.mode==="browse") return renderBrowse(container);
+  if(vocabState.mode==="deckQuiz" || vocabState.mode==="deckRetest") return renderDeckQuiz(container);
+  if(vocabState.mode==="deckGames") return renderDeckGames(container);
   return renderDecksList(container);
+}
+
+/* ---- new-deck fill-in-the-blank quiz, then (if anything was missed)
+   scoped games on just those words, then a short retest ---- */
+function startDeckQuiz(deckId){
+  var words = DECKS[deckId].words.map(function(v){return v.w;});
+  var queue = words.map(buildFillBlankItem).filter(Boolean);
+  var noSentence = words.filter(function(w){ return !queue.some(function(q){return q.word===w;}); });
+  queue = queue.concat(noSentence.map(buildDrillItem));
+  vocabState.mode="deckQuiz";
+  vocabState.weakList = [];
+  vocabState.deckQuiz = {deckId:deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
+}
+function startDeckRetest(){
+  var queue = vocabState.weakList.map(buildFillBlankItem).filter(Boolean);
+  var noSentence = vocabState.weakList.filter(function(w){ return !queue.some(function(q){return q.word===w;}); });
+  queue = queue.concat(noSentence.map(buildDrillItem));
+  vocabState.mode="deckRetest";
+  vocabState.weakList = [];
+  vocabState.deckQuiz = {deckId:vocabState.deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
+}
+function answerDeckQuiz(optIdx){
+  var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
+  if(dq.answered) return;
+  var picked = item.options[optIdx];
+  var correct = picked===item.answer;
+  dq.answered=true; dq.selected=optIdx; dq.flaggedThis=false;
+  if(correct) soundCorrect(); else { soundWrong(); if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
+}
+function flagDeckQuizItem(){
+  var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
+  dq.flaggedThis = !dq.flaggedThis;
+  if(dq.flaggedThis){ if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
+  else { var i=vocabState.weakList.indexOf(item.word); if(i>=0) vocabState.weakList.splice(i,1); }
+}
+function nextDeckQuizQuestion(){
+  var dq = vocabState.deckQuiz;
+  dq.idx++; dq.answered=false; dq.selected=null; dq.flaggedThis=false;
+  if(dq.idx>=dq.queue.length){
+    if(vocabState.mode==="deckQuiz"){
+      if(vocabState.weakList.length){
+        gameWordOverride = vocabState.weakList.slice();
+        game = null;
+        vocabState.mode="deckGames";
+      } else {
+        completeDeckDrill(dq.deckId);
+        vocabState.mode="deckDone";
+      }
+    } else { /* deckRetest finished */
+      finalizeDeckAfterRetest(dq.deckId);
+      vocabState.mode="deckDone";
+    }
+  }
+}
+function finalizeDeckAfterRetest(deckId){
+  var rec = deckRec(deckId);
+  rec.drilled = true;
+  var stillWeak = {};
+  vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
+  DECKS[deckId].words.forEach(function(v){
+    S.progress.vocabSR[v.w] = stillWeak[v.w]
+      ? {box:1, nextReview:addDays(todayStr(),1), lastResult:"wrong"}
+      : {box:2, nextReview:addDays(todayStr(),2), lastResult:"correct"};
+  });
+  logActivity();
+  soundMastered();
+  scheduleSave();
+}
+function renderDeckQuiz(container){
+  var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
+  var label = vocabState.mode==="deckRetest" ? "בדיקה חוזרת" : "בדיקת מילים חדשות";
+  var isSentence = !!item.sentence;
+  var html = '<div class="card">'+
+    '<div class="section-title">'+label+' · שאלה '+(dq.idx+1)+' מתוך '+dq.queue.length+'</div>'+
+    '<div class="q-card">'+
+      '<div class="q-text '+(isSentence?'en':'')+'" style="text-align:center; font-size:'+(isSentence?'18px':'22px')+'">'+esc(isSentence?item.sentence:item.prompt)+'</div>'+
+      (isSentence ? '' : '<div class="hint" style="text-align:center; margin-bottom:10px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
+      optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, false)+
+    '</div>';
+  if(dq.answered){
+    var v = VOCAB.find(function(x){return x.w===item.word;});
+    var wasCorrect = item.options[dq.selected]===item.answer;
+    html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+      '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+
+      (v.mn ? '<div class="mnemonic">💡 '+bidiText(v.mn)+'</div>' : '')+
+      '<div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center">'+
+        '<button class="btn ghost sm" id="deckq-flag">'+(dq.flaggedThis?'✓ מסומן כלא ידעתי':'לא ידעתי')+'</button>'+
+        '<button class="btn primary" id="deckq-next">'+(dq.idx+1<dq.queue.length?'המשך →':'סיום')+'</button>'+
+      '</div>';
+  }
+  html += '</div>';
+  container.innerHTML = html;
+
+  if(!dq.answered){
+    container.querySelectorAll(".opt").forEach(function(btn,i){
+      btn.onclick=function(){ answerDeckQuiz(i); renderTab(); };
+    });
+  }
+  var fb=container.querySelector("#deckq-flag");
+  if(fb) fb.onclick=function(){ flagDeckQuizItem(); renderTab(); };
+  var nb=container.querySelector("#deckq-next");
+  if(nb) nb.onclick=function(){ nextDeckQuizQuestion(); renderTab(); };
+}
+function renderDeckGames(container){
+  container.innerHTML = '<div class="card" style="margin-bottom:14px">'+
+    '<div class="section-title">תרגול ממוקד על מילים שסימנתם ('+vocabState.weakList.length+')</div>'+
+    '<div class="hint">שחקו כמה שתרצו באחד מהמשחקים למטה. כשתרגישו מוכנים — לחצו "בדקו אותי שוב" כדי להמשיך.</div>'+
+    '<button class="btn primary" id="deckq-retest" style="margin-top:10px; width:100%">בדקו אותי שוב →</button>'+
+  '</div>' + gamesHTML();
+  var rb = container.querySelector("#deckq-retest");
+  if(rb) rb.onclick=function(){ gameWordOverride=null; exitGame(); startDeckRetest(); renderTab(); };
 }
 
 function renderDecksList(container){
@@ -5712,7 +5852,7 @@ function renderBrowse(container){
   container.querySelector("#v-prev").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx-1+deck.words.length)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
   container.querySelector("#v-next").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx+1)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
   var goDrill=container.querySelector("#go-drill");
-  if(goDrill) goDrill.onclick=function(){ startDeckDrill(deck.id); vocabTab(container); };
+  if(goDrill) goDrill.onclick=function(){ startDeckQuiz(deck.id); vocabTab(container); };
 }
 
 function renderDrill(container){
