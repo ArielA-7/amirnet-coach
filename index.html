@@ -5,6 +5,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="אמירנט">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>מאמן אמירנט</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4086,7 +4089,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.5.0";
+var APP_VERSION = "1.6.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4185,6 +4188,7 @@ function initPersistence(cb){
     firebase.initializeApp(FIREBASE_CONFIG);
     DB = firebase.firestore();
     DOCREF = DB.collection("amirnet").doc("state");
+    DB.enablePersistence({synchronizeTabs:true}).catch(function(){});
   }catch(e){ syncStatus="local-only"; S=fallback; cb(); return; }
   var settled=false;
   var timer=setTimeout(function(){
@@ -5634,6 +5638,12 @@ function migrateVocabKnownToSR(){
 }
 
 /* ============================== BOOT ============================== */
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
 
 initPersistence(function(){
   if(!S.progress) S.progress = {completedIds:[], vocabKnown:{}, quizHistory:[], mockHistory:[], mistakes:{}};
