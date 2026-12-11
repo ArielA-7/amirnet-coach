@@ -41,6 +41,12 @@ async function precacheAllImages(){
     if(!res.ok) return;
     var urls = await res.json();
     var cache = await caches.open(IMG_CACHE);
+    // Hebrew word photos that were withdrawn or replaced: remove them from the device too
+    try{
+      var wanted = {}; urls.forEach(function(u){ wanted[new URL(u, self.registration.scope).href] = 1; });
+      var cached = await cache.keys();
+      await Promise.all(cached.map(function(rq){ if(rq.url.indexOf("/img/heb/") !== -1 && !wanted[rq.url]) return cache.delete(rq); }));
+    }catch(e){}
     var total = urls.length, done = 0, downloaded = 0;
     var CONCURRENCY = 6;
     var idx = 0;
