@@ -4047,7 +4047,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.3.0";
+var APP_VERSION = "1.4.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4109,7 +4109,7 @@ function importSyncCode(code){
     S = obj;
     saveLocal();
     studyFlow = null;
-    settingsOpen = false;
+    secondaryView = null;
     render();
     return true;
   }catch(e){ return false; }
@@ -4133,7 +4133,7 @@ function startLiveSync(){
       S = remote;
       saveLocal();
       studyFlow = null;
-      settingsOpen = false;
+      secondaryView = null;
       render();
     }
   }, function(){ syncStatus = "local-only"; });
@@ -4400,11 +4400,23 @@ function renderStudyFlow(container){
   var dotsHtml = studyFlow.steps.map(function(s,i){
     return '<div class="phase-seg '+(i<studyFlow.idx?'past':(i===studyFlow.idx?'active':''))+'"></div>';
   }).join('');
+  var agendaLabel = {vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
+    newdeck:"הכרת מילים חדשות", alldone:"סיימת להיום", summary:"סיכום היום"};
+  var agendaHtml = studyFlow.steps.map(function(s,i){
+    var label = s.type==="session" && s.session ? s.session.title : (agendaLabel[s.type]||"תרגול");
+    var state = i<studyFlow.idx ? "done" : (i===studyFlow.idx ? "today" : "");
+    var mark = i<studyFlow.idx ? "✓" : (i===studyFlow.idx ? "▶" : (i+1));
+    return '<div class="day-row '+state+'"><div class="day-info"><div class="t" style="font-size:13px">'+esc(label)+'</div></div>'+
+      '<span class="pill '+(i<studyFlow.idx?'good':(i===studyFlow.idx?'accent':'flat'))+'" style="min-width:20px; text-align:center">'+mark+'</span></div>';
+  }).join('');
   container.innerHTML =
     '<div class="card" style="margin-bottom:14px">'+
       '<div class="kicker">שלב '+(studyFlow.idx+1)+' מתוך '+studyFlow.steps.length+'</div>'+
       '<h2 style="margin:4px 0 10px">'+esc(titles[step.type]||'')+'</h2>'+
       '<div class="phase-strip">'+dotsHtml+'</div>'+
+      '<details style="margin-top:12px"><summary style="cursor:pointer; font-size:13px; color:var(--ink-700)">התוכנית המלאה להיום</summary>'+
+        '<div style="margin-top:8px">'+agendaHtml+'</div>'+
+      '</details>'+
     '</div>'+
     '<div id="study-body"></div>';
   var body = container.querySelector("#study-body");
@@ -4507,6 +4519,8 @@ function shellHTML(){
     '<div class="hero-stats">'+
       '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+overallPct()+'%</span></div>'+
       '<div class="countdown"><span class="n">'+dl+'</span><span class="l">ימים למבחן</span></div>'+
+      '<button class="btn ghost sm" id="open-schedule" title="לוז הלימודים">📅 לו״ז</button>'+
+      '<button class="btn ghost sm" id="open-mistakes" title="הטעויות שלי">📝 טעויות'+(openMistakeCount()?' <span class="pill warn" style="padding:1px 7px; font-size:10.5px">'+openMistakeCount()+'</span>':'')+'</button>'+
       '<button class="btn ghost sm" id="open-settings" title="הגדרות">⚙️ הגדרות</button>'+
     '</div>'+
   '</div></div>'+
@@ -4515,25 +4529,48 @@ function shellHTML(){
 
 function wireShell(){
   var sg=document.getElementById("open-settings");
-  if(sg) sg.onclick=function(){ settingsOpen=!settingsOpen; renderTab(); };
+  if(sg) sg.onclick=function(){ secondaryView = secondaryView==="settings"?null:"settings"; renderTab(); };
+  var sc=document.getElementById("open-schedule");
+  if(sc) sc.onclick=function(){ secondaryView = secondaryView==="schedule"?null:"schedule"; renderTab(); };
+  var sm=document.getElementById("open-mistakes");
+  if(sm) sm.onclick=function(){ secondaryView = secondaryView==="mistakes"?null:"mistakes"; quiz=null; renderTab(); };
 }
 
-var settingsOpen = false;
+var secondaryView = null; // null | "settings" | "schedule" | "mistakes"
 
 function renderTab(){
   var c=document.getElementById("tabcontent");
   if(!c) return;
-  if(settingsOpen){
+  if(secondaryView==="settings"){
     settingsTab(c);
-    c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-settings" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
+    c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
     wireTab();
-    var cs=c.querySelector("#close-settings");
-    if(cs) cs.onclick=function(){ settingsOpen=false; renderTab(); };
+    wireSecondaryClose(c);
+    return;
+  }
+  if(secondaryView==="schedule"){
+    c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + timelineHTML();
+    wireTab();
+    wireSecondaryClose(c);
+    return;
+  }
+  if(secondaryView==="mistakes"){
+    if(quiz && quiz.kind==="practice" && quiz.qtype==="mistakes"){
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + quizHTML(quiz);
+    } else {
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + mistakesTab();
+    }
+    wireTab();
+    wireSecondaryClose(c);
     return;
   }
   ensureStudyFlow();
   renderStudyFlow(c);
   wireTab();
+}
+function wireSecondaryClose(c){
+  var cs=c.querySelector("#close-secondary");
+  if(cs) cs.onclick=function(){ secondaryView=null; quiz=null; renderTab(); };
 }
 
 /* ============================== ONBOARDING ============================== */
@@ -5440,7 +5477,7 @@ function wireTab(){
     renderTab();
   };
   var backP=c.querySelector("#back-practice");
-  if(backP) backP.onclick=function(){ advanceStudyStep(); };
+  if(backP) backP.onclick=function(){ if(secondaryView){ quiz=null; renderTab(); } else { advanceStudyStep(); } };
   var toSummary=c.querySelector("#to-summary");
   if(toSummary) toSummary.onclick=function(){ advanceStudyStep(); };
 
@@ -5496,7 +5533,7 @@ function wireTab(){
     S.startDate = todayStr();
     regeneratePlan();
     studyFlow = null;
-    settingsOpen = false;
+    secondaryView = null;
     toast("התוכנית עודכנה");
     render();
   };
