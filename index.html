@@ -6359,11 +6359,32 @@ function renderDecksList(container){
   });
 }
 
+/* Self-check on flashcards: answer "knew / didn't know" before flipping.
+   "Didn't know" puts the word on the manual weak list (Mistakes → words to learn). */
+function selfCheckMark(word){
+  var m = S.progress.selfCheck && S.progress.selfCheck[word];
+  return (m && m.date===todayStr()) ? m.knew : undefined;
+}
+function setSelfCheck(word, knew){
+  if(!S.progress.selfCheck) S.progress.selfCheck = {};
+  if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
+  var flags = S.progress.vocabManualFlags;
+  if(knew===undefined){
+    delete S.progress.selfCheck[word];
+    if(flags[word] && flags[word].self) delete flags[word];
+  } else {
+    S.progress.selfCheck[word] = {knew:knew, date:todayStr()};
+    if(!knew){ if(!flags[word]) flags[word] = {addedAt: todayStr(), self:true}; }
+    else if(flags[word] && flags[word].self) delete flags[word];
+  }
+  scheduleSave();
+}
 function renderBrowse(container){
   var deck = DECKS[vocabState.deckId];
   var card = deck.words[vocabState.browseIdx];
   markWordViewed(deck.id, card.w);
   var allViewed = deckRec(deck.id).viewed.length>=deck.words.length;
+  var selfMark = selfCheckMark(card.w);
 
   container.innerHTML = '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center">'+
@@ -6378,8 +6399,16 @@ function renderBrowse(container){
         '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">'+
         '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+
         (card.mn ? '<div class="mnemonic">💡 '+bidiText(card.mn)+'</div>' : '')
-      ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>')+
+      ) : (selfMark ? '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>' :
+        '<div class="hint" style="margin-top:14px">ידעת מה המילה אומרת? ענה לפני שהופכים</div>'))+
     '</div>'+
+    (selfMark===undefined ?
+      '<div class="vocab-actions" style="margin-top:10px">'+
+        '<button class="btn" id="self-no" style="border-color:var(--warn); color:var(--warn)">✗ לא ידעתי</button>'+
+        '<button class="btn" id="self-yes" style="border-color:var(--good); color:var(--good-ink)">✓ ידעתי</button>'+
+      '</div>' :
+      '<div style="text-align:center; margin-top:10px"><span class="pill '+(selfMark?'good':'warn')+'">'+(selfMark?'✓ ידעתי':'✗ לא ידעתי — נוסף לטעויות')+'</span> '+
+        '<button class="btn ghost sm" id="self-undo">שנה</button></div>')+
     (vocabState.flipped ? '<div style="text-align:center"><button class="btn-yg" id="browse-yg">🎬 ראו את המילה בהקשר (סרטון)</button></div>' : '')+
     '<div class="vocab-actions">'+
       '<button class="btn" id="v-prev">← קודם</button>'+
@@ -6391,7 +6420,15 @@ function renderBrowse(container){
   wireVocPhotoFallback(container);
 
   container.querySelector("#back-decks").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
-  container.querySelector("#flashcard").onclick=function(e){ if(e.target.id==="speak-card") return; vocabState.flipped=!vocabState.flipped; vocabTab(container); };
+  container.querySelector("#flashcard").onclick=function(e){
+    if(e.target.id==="speak-card") return;
+    if(selfMark===undefined){ toast("קודם סמן אם ידעת או לא ידעת"); return; }
+    vocabState.flipped=!vocabState.flipped; vocabTab(container);
+  };
+  var sy=container.querySelector("#self-yes"), sn=container.querySelector("#self-no"), su=container.querySelector("#self-undo");
+  if(sy) sy.onclick=function(){ setSelfCheck(card.w, true); vocabState.flipped=true; vocabTab(container); };
+  if(sn) sn.onclick=function(){ setSelfCheck(card.w, false); vocabState.flipped=true; vocabTab(container); };
+  if(su) su.onclick=function(){ setSelfCheck(card.w, undefined); vocabState.flipped=false; vocabTab(container); };
   var ygBtn=container.querySelector("#browse-yg");
   if(ygBtn) ygBtn.onclick=function(){ showYouglishFor(card.w); };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
