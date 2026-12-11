@@ -5177,6 +5177,29 @@ function avgQuizScore(){
 
 /* ============================== TIMELINE ============================== */
 
+function deckWordRange(id){
+  var start = id*DECK_SIZE+1;
+  var end = Math.min(start+DECK_SIZE-1, VOCAB.length);
+  return start===end ? String(start) : (start+'–'+end);
+}
+/* date -> deckIds completed that day, and the running total of words learned up to (incl.) each date */
+function wordsByDateInfo(){
+  var map = {};
+  Object.keys(S.progress.deckState).forEach(function(id){
+    var rec = S.progress.deckState[id];
+    if(rec.drilled && rec.date){
+      if(!map[rec.date]) map[rec.date] = [];
+      map[rec.date].push(+id);
+    }
+  });
+  var dates = Object.keys(map).sort();
+  var cum = 0, cumByDate = {};
+  dates.forEach(function(dt){
+    map[dt].sort(function(a,b){return a-b;}).forEach(function(id){ cum += DECKS[id].words.length; });
+    cumByDate[dt] = cum;
+  });
+  return {byDate:map, cumByDate:cumByDate};
+}
 function timelineHTML(){
   if(!S.plan.length) return '<div class="empty">אין תוכנית עדיין.</div>';
   var byWeek = {};
@@ -5184,15 +5207,21 @@ function timelineHTML(){
     var wk = Math.floor(dayDiff(S.plan[0].date, d.date)/7);
     byWeek[wk] = byWeek[wk]||[]; byWeek[wk].push(d);
   });
+  var wdi = wordsByDateInfo();
   var html = '<div class="card"><div class="section-title">לוז לימודים מלא · '+S.plan.length+' מפגשים · '+fmtDate(S.plan[0].date)+' עד '+fmtDate(S.examDate)+'</div></div>';
   Object.keys(byWeek).sort(function(a,b){return a-b;}).forEach(function(wk){
     html += '<div class="week-block"><div class="week-head"><h3 style="margin:0; font-size:15px">שבוע '+(parseInt(wk)+1)+'</h3>'+
       '<span class="w">'+fmtDate(byWeek[wk][0].date)+' – '+fmtDate(byWeek[wk][byWeek[wk].length-1].date)+'</span></div>';
     byWeek[wk].forEach(function(d){
       var isToday = d.date===todayStr() && !d.done;
+      var wordsInfo = '';
+      if(wdi.byDate[d.date]){
+        var ranges = wdi.byDate[d.date].map(deckWordRange).join(', ');
+        wordsInfo = '<div class="hint" style="margin-top:2px">מילים '+ranges+' · סה״כ עד כה: '+wdi.cumByDate[d.date]+'/'+VOCAB.length+'</div>';
+      }
       html += '<div class="day-row '+(d.done?'done':'')+' '+(isToday?'today':'')+'">'+
         '<div class="day-date mono">'+fmtDate(d.date)+'</div>'+
-        '<div class="day-info"><div class="t">'+esc(d.title)+'</div><div class="m">'+PHASE_META[d.phase].he+' · '+d.minutes+' דק׳</div></div>'+
+        '<div class="day-info"><div class="t">'+esc(d.title)+'</div><div class="m">'+PHASE_META[d.phase].he+' · '+d.minutes+' דק׳</div>'+wordsInfo+'</div>'+
         '<button class="check '+(d.done?'on':'')+'" data-toggle="'+d.id+'">'+(d.done?'✓':'')+'</button>'+
       '</div>';
     });
@@ -5415,18 +5444,23 @@ function speak(word){
 
 var VOCAB_SET = (function(){
   var s = {};
-  VOCAB.forEach(function(v){ s[v.w.toLowerCase()] = true; });
+  VOCAB.forEach(function(v){ s[v.w.toLowerCase()] = v.pos; });
   return s;
 })();
-var VOCAB_SUFFIXES = ["ing","edly","ed","es","s","ly"];
+var VOCAB_SUFFIXES = ["ing","edly","est","ed","es","er","s","ly"];
+/* "er"/"est" are comparative/superlative endings only on adjectives/adverbs —
+   stripping them from any word risks false hits (e.g. "mother" -> "moth"),
+   so only accept that match when the resulting base is actually adj/adv. */
+var COMPARATIVE_SUFFIXES = {er:1, est:1};
 function vocabLemma(tokenLower){
   if(VOCAB_SET[tokenLower]) return tokenLower;
   for(var i=0;i<VOCAB_SUFFIXES.length;i++){
     var suf = VOCAB_SUFFIXES[i];
     if(tokenLower.length > suf.length+2 && tokenLower.slice(-suf.length)===suf){
       var base = tokenLower.slice(0, -suf.length);
-      if(VOCAB_SET[base]) return base;
-      if(VOCAB_SET[base+"e"]) return base+"e";
+      var restricted = COMPARATIVE_SUFFIXES[suf];
+      if(VOCAB_SET[base] && (!restricted || /^adj|^adv/.test(VOCAB_SET[base]))) return base;
+      if(VOCAB_SET[base+"e"] && (!restricted || /^adj|^adv/.test(VOCAB_SET[base+"e"]))) return base+"e";
     }
   }
   return null;
@@ -5535,6 +5569,7 @@ function markWordViewed(deckId, word){
 function completeDeckDrill(deckId){
   var rec = deckRec(deckId);
   rec.drilled = true;
+  rec.date = todayStr();
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct"};
   });
@@ -5716,6 +5751,7 @@ function nextDeckQuizQuestion(){
 function finalizeDeckAfterRetest(deckId){
   var rec = deckRec(deckId);
   rec.drilled = true;
+  rec.date = todayStr();
   var stillWeak = {};
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
   DECKS[deckId].words.forEach(function(v){
