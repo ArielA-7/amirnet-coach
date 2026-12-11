@@ -17,9 +17,47 @@ self.addEventListener("activate", function(e){
           return caches.delete(k);
         }
       }));
-    }).then(function(){ return self.clients.claim(); })
+    }).then(function(){ return self.clients.claim(); }).then(precacheAllImages)
   );
 });
+
+async function notifyClients(msg){
+  var clients = await self.clients.matchAll();
+  clients.forEach(function(c){ c.postMessage(msg); });
+}
+
+async function precacheAllImages(){
+  try{
+    var res = await fetch("img-manifest.json", {cache:"no-store"});
+    if(!res.ok) return;
+    var urls = await res.json();
+    var cache = await caches.open(IMG_CACHE);
+    var total = urls.length, done = 0, downloaded = 0;
+    var CONCURRENCY = 6;
+    var idx = 0;
+    await notifyClients({type:"precache-start", total: total});
+    async function worker(){
+      while(idx < urls.length){
+        var url = urls[idx++];
+        try{
+          var hit = await cache.match(url);
+          if(!hit){
+            var r = await fetch(url);
+            if(r && r.ok){ await cache.put(url, r); downloaded++; }
+          }
+        }catch(e){}
+        done++;
+        if(done % 40 === 0 || done === total){
+          notifyClients({type:"precache-progress", done: done, total: total});
+        }
+      }
+    }
+    var workers = [];
+    for(var i=0;i<CONCURRENCY;i++) workers.push(worker());
+    await Promise.all(workers);
+    notifyClients({type:"precache-complete", total: total, downloaded: downloaded});
+  }catch(e){}
+}
 
 function isImageRequest(url){
   return url.pathname.indexOf("/img/") !== -1;
@@ -33,7 +71,7 @@ self.addEventListener("fetch", function(e){
   if(req.method !== "GET") return;
   var url = new URL(req.url);
 
-  // images: cache-first, cache forever once viewed
+  // images: cache-first, cache forever once viewed (and precached in bulk on activate)
   if(url.origin === self.location.origin && isImageRequest(url)){
     e.respondWith(
       caches.open(IMG_CACHE).then(function(cache){
