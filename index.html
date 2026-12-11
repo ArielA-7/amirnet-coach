@@ -4036,6 +4036,7 @@ PASSAGES.forEach(function(p){ p.qs.forEach(function(q){ ITEMS_BY_ID[q.id]={type:
 
 var S = null;           // app state
 var DB=null, USER=null, UID=null, DOCREF=null;
+var APP_VERSION = "1.1.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4456,7 +4457,7 @@ function shellHTML(){
   var dl = daysLeft();
   return ''+
   '<div class="topbar"><div class="topbar-inner">'+
-    '<div class="brand"><h1>מאמן אמירנט</h1><span class="tag">0% <span class="en">&rarr;</span> 100%</span></div>'+
+    '<div class="brand"><h1>מאמן אמירנט <span class="pill flat mono" style="font-size:10.5px; vertical-align:middle">גרסה '+APP_VERSION+'</span></h1><span class="tag">0% <span class="en">&rarr;</span> 100%</span></div>'+
     '<div class="hero-stats">'+
       '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+overallPct()+'%</span></div>'+
       '<div class="countdown"><span class="n">'+dl+'</span><span class="l">ימים למבחן</span></div>'+
@@ -4493,7 +4494,9 @@ function renderTab(){
 
 var onbStep = 1;
 function renderOnboarding(app){
-  var html = '<div class="onb-shell"><div class="onb-steps">'+
+  var html = '<div class="onb-shell">'+
+    '<div class="hint" style="text-align:center; margin-bottom:8px">גרסה '+APP_VERSION+'</div>'+
+    '<div class="onb-steps">'+
     [1,2,3].map(function(i){return '<div class="dot '+(i<=onbStep?'done':'')+'"></div>';}).join('')+
     '</div>';
 
