@@ -4089,7 +4089,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.7.0";
+var APP_VERSION = "1.8.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -5467,6 +5467,14 @@ function settingsTab(container){
     '</div>'+
   '</div>'+
   '<div class="card" style="margin-top:16px">'+
+    '<div class="section-title">תמונות לשימוש אופליין</div>'+
+    '<div id="offline-img-status" class="pill flat">בודק…</div>'+
+    '<div id="offline-img-bar" style="height:8px; border-radius:4px; background:var(--paper-sunk); margin-top:10px; overflow:hidden; display:none">'+
+      '<div id="offline-img-bar-fill" style="height:100%; width:0%; background:var(--accent); transition:width .2s ease"></div>'+
+    '</div>'+
+    '<p class="hint" style="margin-top:10px">כדי שכל 3601 המילים יעבדו עם תמונה אמיתית גם בלי רשת, צריך לפתוח את האפליקציה פעם אחת עם אינטרנט (עדיף Wi-Fi, כ-80MB) ולתת לה להוריד את כל התמונות ברקע.</p>'+
+  '</div>'+
+  '<div class="card" style="margin-top:16px">'+
     '<div class="section-title">טבלת רמות אמירנט</div>'+
     '<div class="table-wrap"><table class="levels-table"><tr><th>רמה</th><th>טווח ציון</th></tr>'+
     LEVELS.slice().reverse().map(function(L){return '<tr><td>'+L.he+'</td><td class="en">'+L.lo+' – '+L.hi+'</td></tr>';}).join('')+
@@ -5490,6 +5498,7 @@ function wireTab(){
   if(goMistakes) goMistakes.onclick=function(){ view.tab="mistakes"; render(); };
   var stSound=c.querySelector("#st-sound");
   if(stSound) stSound.onchange=function(){ S.soundOn=stSound.checked; scheduleSave(); if(S.soundOn) soundCorrect(); };
+  if(c.querySelector("#offline-img-status")) refreshOfflineImgStatus();
   var goToday=c.querySelector("#go-today");
   if(goToday) goToday.onclick=function(){
     var t = todaysSession();
@@ -5647,10 +5656,57 @@ if("serviceWorker" in navigator){
     var m = e.data || {};
     if(m.type === "precache-start"){
       toast("שומר את כל התמונות למכשיר לשימוש בלי רשת…");
+      renderOfflineImgStatus(0, m.total, false);
+    } else if(m.type === "precache-progress"){
+      renderOfflineImgStatus(m.done, m.total, false);
     } else if(m.type === "precache-complete"){
       toast("כל התמונות שמורות במכשיר ✓ זמינות גם בלי רשת");
+      renderOfflineImgStatus(m.total, m.total, true);
     }
   });
+}
+
+function renderOfflineImgStatus(done, total, complete){
+  var el = document.getElementById("offline-img-status");
+  if(!el) return;
+  var bar = document.getElementById("offline-img-bar");
+  var fill = document.getElementById("offline-img-bar-fill");
+  if(complete || (total && done>=total)){
+    el.className = "pill good";
+    el.textContent = "✓ כל "+total+" התמונות שמורות במכשיר — עובד גם בלי רשת";
+    if(bar) bar.style.display = "none";
+  } else if(total){
+    var pct = Math.round(done/total*100);
+    el.className = "pill accent";
+    el.textContent = "מוריד תמונות לשימוש אופליין… "+done+" / "+total+" ("+pct+"%)";
+    if(bar){ bar.style.display="block"; }
+    if(fill){ fill.style.width = pct+"%"; }
+  } else {
+    el.className = "pill flat";
+    el.textContent = "בודק…";
+    if(bar) bar.style.display = "none";
+  }
+}
+
+async function refreshOfflineImgStatus(){
+  var el = document.getElementById("offline-img-status");
+  if(!el || !("caches" in window)){ return; }
+  try{
+    var manifestRes = await fetch("img-manifest.json").catch(function(){ return null; });
+    var total = manifestRes && manifestRes.ok ? (await manifestRes.json()).length : null;
+    var cache = await caches.open("amirnet-img-v1");
+    var keys = await cache.keys();
+    if(!document.getElementById("offline-img-status")) return; // view changed meanwhile
+    if(total){
+      renderOfflineImgStatus(keys.length, total, keys.length >= total);
+    } else {
+      el.className = "pill flat";
+      el.textContent = keys.length ? (keys.length+" תמונות שמורות במכשיר") : "עדיין לא נשמרו תמונות — צריך להתחבר לרשת פעם אחת";
+    }
+  }catch(e){
+    el.className = "pill flat";
+    el.textContent = "לא ניתן לבדוק כרגע";
+  }
 }
 
 initPersistence(function(){
