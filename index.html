@@ -380,6 +380,8 @@
 .fit-in{background:transparent; color:inherit; border:1px solid rgba(127,127,127,.4); border-radius:8px; padding:7px 8px; font:inherit; font-size:14px}
 .fit-num{display:flex; flex-direction:column; font-size:10.5px; color:var(--ink-700); width:68px}
 .fit-num input{width:100%}
+.qty-box{display:flex; flex-direction:column; align-items:center; font-size:10px; color:var(--ink-700); width:58px}
+.qty-box input{width:100%; text-align:center; padding:6px 4px}
 .food-add{margin-top:10px; padding:10px; border:1px dashed var(--line-strong); border-radius:10px}
 .food-sug{display:flex; gap:8px; align-items:center; padding:8px; margin-top:6px; border:1px solid var(--line); border-radius:8px; cursor:pointer; color:var(--ink-900)}
 .food-sug:hover{border-color:var(--accent)}
@@ -4191,7 +4193,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211235311";
+var BUILD_ID = "20261211235819";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5971,8 +5973,9 @@ function foodHTML(){
           '<button class="btn ghost sm" data-item-del="'+i.id+'">🗑</button></div>';
       } else {
         html += '<div class="food-row'+(st==="v"?' v':(st==="x"?' x':''))+'">'+
-          '<div class="fr-main"><div class="fr-name">'+esc(i.name)+'</div>'+
+          '<div class="fr-main"><div class="fr-name">'+esc(i.name)+(itemQty(i).mult && (i.mult||1)!==1 ? ' ×'+r1(i.mult) : '')+'</div>'+
           '<div class="fr-mac">'+r1(i.kcal)+' קל׳ · חלבון '+r1(i.protein)+' · פחמ׳ '+r1(i.carbs)+' · שומן '+r1(i.fat)+'</div></div>'+
+          '<label class="qty-box"><span>'+(itemQty(i).mult?'×':'כמות')+'</span><input class="fit-in mono" type="number" inputmode="decimal" min="0" step="any" data-qty="'+i.id+'" value="'+r1(itemQty(i).q)+'"></label>'+
           '<button class="vx'+(st==="v"?' on-v':'')+'" data-food="'+i.id+'" data-st="v">✓</button>'+
           '<button class="vx'+(st==="x"?' on-x':'')+'" data-food="'+i.id+'" data-st="x">✗</button>'+
         '</div>';
@@ -6094,6 +6097,22 @@ function wireFoodAdd(app, f){
   app.querySelector('#food-add-cancel').onclick = function(){ foodAdd = null; fitRerender(); };
 }
 
+/* quantity of a menu item: the last number in its name ("אורז - 300 גרם" → 300),
+   or a × multiplier for items whose name has no number */
+function itemQty(i){
+  var m = String(i.name).match(/\d+(?:\.\d+)?/g);
+  if(m) return {q:+m[m.length-1], mult:false};
+  return {q:i.mult||1, mult:true};
+}
+function setItemQty(i, nq){
+  var cur = itemQty(i);
+  if(!(nq>0) || !(cur.q>0) || nq===cur.q) return false;
+  var k = nq/cur.q;
+  MACROS.forEach(function(m){ i[m.k] = Math.round((+i[m.k]||0)*k*1000)/1000; });
+  if(cur.mult) i.mult = nq;
+  else { var s = String(i.name), idx = s.lastIndexOf(String(s.match(/\d+(?:\.\d+)?/g).pop())); var old = s.match(/\d+(?:\.\d+)?/g).pop(); i.name = s.slice(0, idx)+r1(nq)+s.slice(idx+old.length); }
+  return true;
+}
 /* ---- workouts ---- */
 var sw = {running:false, startAt:0, acc:0, laps:[], tick:null};
 function swMs(){ return sw.acc + (sw.running ? Date.now()-sw.startAt : 0); }
@@ -6186,6 +6205,10 @@ function wireFitness(app){
     var log = f.foodLog[fitDate] = f.foodLog[fitDate] || {};
     if(log[id]===st) delete log[id]; else log[id] = st;
     scheduleSave(); fitRerender();
+  }; });
+  app.querySelectorAll('[data-qty]').forEach(function(inp){ inp.onchange=function(){
+    var r = findItem(inp.getAttribute('data-qty')); if(!r) return;
+    if(setItemQty(r.item, parseFloat(String(inp.value).replace(',', '.')))){ scheduleSave(); fitRerender(); }
   }; });
   app.querySelectorAll('[data-item]').forEach(function(inp){ inp.onchange=function(){
     var r = findItem(inp.getAttribute('data-item')); if(!r) return;
