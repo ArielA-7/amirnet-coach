@@ -4431,6 +4431,8 @@ function decksNeededToday(){
 function buildTodaySteps(){
   var steps = [];
   var info = computeTodayPlanInfo();
+  var yw = yesterdayProblemWords();
+  if(yw.length) steps.push({type:"yreview", words:yw});
   var due = dueWords();
   if(due.length) steps.push({type:"vocabreview", count:due.length});
   if(openMistakeCount()>0) steps.push({type:"mistakes", count:openMistakeCount()});
@@ -4585,6 +4587,7 @@ function renderStudyFlow(container){
   if(studyFlow.idx>=studyFlow.steps.length) studyFlow.idx = studyFlow.steps.length-1;
   var step = studyFlow.steps[studyFlow.idx];
   var titles = {
+    yreview: "חזרה על מילים בעייתיות מאתמול",
     vocabreview: "חזרה על מילים שצריך לחזק",
     mistakes: "תרגול ממוקד על טעויות קודמות",
     newdeck: "הכרת מילים חדשות",
@@ -4595,7 +4598,7 @@ function renderStudyFlow(container){
   var dotsHtml = studyFlow.steps.map(function(s,i){
     return '<div class="phase-seg '+(i<studyFlow.idx?'past':(i===studyFlow.idx?'active':''))+'"></div>';
   }).join('');
-  var agendaLabel = {vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
+  var agendaLabel = {yreview:"חזרה על מילים בעייתיות מאתמול", vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
     newdeck:"הכרת מילים חדשות", alldone:"סיימת להיום", summary:"סיכום היום"};
   var agendaHtml = studyFlow.steps.map(function(s,i){
     var label = s.type==="session" && s.session ? s.session.title :
@@ -4618,7 +4621,10 @@ function renderStudyFlow(container){
     '<div id="study-body"></div>';
   var body = container.querySelector("#study-body");
 
-  if(step.type==="vocabreview"){
+  if(step.type==="yreview"){
+    if(vocabState.mode!=="reviewQuiz" && vocabState.mode!=="reviewDone") startYesterdayReview(step.words);
+    vocabTab(body);
+  } else if(step.type==="vocabreview"){
     if(vocabState.mode!=="drill" && vocabState.mode!=="dailyDone") startDailyReview();
     vocabTab(body);
   } else if(step.type==="mistakes"){
@@ -4719,6 +4725,40 @@ function introducedWords(){
   }).filter(Boolean);
 }
 /* half the words come from ones you're shakiest on (low box / last answer wrong), rest are a random refresher */
+/* day number (1-based, since S.startDate) a word's deck was actually learned on,
+   or null if its deck hasn't been drilled yet / predates date-tracking. */
+/* Decks finished before completion dates were recorded have no rec.date, so
+   fall back to the day the schedule planned them for. */
+var _plannedDateCache = {key:null, map:null};
+function deckPlannedDate(deckId){
+  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length;
+  if(_plannedDateCache.key!==key){
+    var map = {}, info = wordsByDateInfo().byDate;
+    Object.keys(info).forEach(function(dt){ info[dt].forEach(function(id){ map[id]=dt; }); });
+    _plannedDateCache = {key:key, map:map};
+  }
+  return _plannedDateCache.map[deckId] || null;
+}
+function deckDayNumber(deckId){
+  var rec = S.progress.deckState[deckId];
+  var date = (rec && rec.date) || deckPlannedDate(deckId);
+  return date ? dayDiff(S.startDate, date)+1 : null;
+}
+var VOCAB_INDEX = (function(){ var m={}; VOCAB.forEach(function(v,i){ m[v.w]=i; }); return m; })();
+function wordLearnedDayNumber(word){
+  var idx = VOCAB_INDEX[word];
+  return idx===undefined ? null : deckDayNumber(Math.floor(idx/DECK_SIZE));
+}
+function learnedDayNumbers(){
+  var nums = {};
+  introducedWords().forEach(function(v){ var d = wordLearnedDayNumber(v.w); if(d!==null) nums[d]=true; });
+  return Object.keys(nums).map(Number).sort(function(a,b){return a-b;});
+}
+function wordsForDayNumber(n){
+  return introducedWords().filter(function(v){ return wordLearnedDayNumber(v.w)===n; });
+}
+/* null = random pool (default); a number = scope games to that study day's words only */
+var gamesDaySelection = null;
 function pickGameWords(n){
   var pool = introducedWords();
   if(gameWordOverride){
@@ -4731,6 +4771,15 @@ function pickGameWords(n){
       forced = forced.concat(shuffle(fillerPool).slice(0, need));
     }
     return shuffle(forced);
+  }
+  if(gamesDaySelection){
+    var dayPool = wordsForDayNumber(gamesDaySelection);
+    var need2 = Math.max(n, dayPool.length) - dayPool.length;
+    if(need2>0){
+      var filler2 = pool.filter(function(v){ return dayPool.indexOf(v)===-1; });
+      dayPool = dayPool.concat(shuffle(filler2).slice(0, need2));
+    }
+    return shuffle(dayPool);
   }
   if(pool.length<=n) return shuffle(pool.slice());
   var weak = pool.filter(function(v){ var r=S.progress.vocabSR[v.w]; return r.box<=2 || r.lastResult==="wrong"; });
@@ -4753,9 +4802,13 @@ function gamesMenuHTML(){
   if(count<6){
     return '<div class="card empty">למדו לפחות 6 מילים (דרך "הכרת מילים חדשות") כדי לפתוח את משחקי הזיכרון 🎮</div>';
   }
+  var days = learnedDayNumbers();
+  var daySelectHtml = '<option value="">🔀 רנדומלי (מכל המילים שנלמדו)</option>'+
+    days.map(function(d){ return '<option value="'+d+'" '+(gamesDaySelection===d?'selected':'')+'>יום '+d+'</option>'; }).join('');
   return '<div class="card">'+
     '<div class="section-title">משחקי זיכרון</div>'+
     '<div class="hint" style="margin-bottom:10px">כל המשחקים מתרגלים מילים שכבר פגשתם, עם דגש על המילים שקשה לכם איתן</div>'+
+    (days.length ? '<div class="field" style="margin-bottom:12px"><label>לתרגל מילים מיום מסוים?</label><select id="games-day-select">'+daySelectHtml+'</select></div>' : '')+
     '<div class="choice-grid">'+
       '<div class="choice" data-game="match"><div class="t">🧠 זיכרון קלפים</div><div class="d">למצוא זוגות מילה-תרגום</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
@@ -5002,6 +5055,7 @@ var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "game
 function renderTab(){
   var c=document.getElementById("tabcontent");
   if(!c) return;
+  if(secondaryView!=="mistakes") endStandaloneWordReview();
   if(secondaryView==="settings"){
     settingsTab(c);
     c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
@@ -5016,7 +5070,10 @@ function renderTab(){
     return;
   }
   if(secondaryView==="mistakes"){
-    if(quiz && quiz.kind==="practice" && quiz.qtype==="mistakes"){
+    if(wordReviewStandalone){
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button><div id="mistakes-review-body"></div>';
+      vocabTab(c.querySelector("#mistakes-review-body"));
+    } else if(quiz && quiz.kind==="practice" && quiz.qtype==="mistakes"){
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + quizHTML(quiz);
     } else {
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + mistakesTab();
@@ -5037,7 +5094,7 @@ function renderTab(){
 }
 function wireSecondaryClose(c){
   var cs=c.querySelector("#close-secondary");
-  if(cs) cs.onclick=function(){ secondaryView=null; exitGame(); renderTab(); };
+  if(cs) cs.onclick=function(){ secondaryView=null; exitGame(); endStandaloneWordReview(); renderTab(); };
 }
 
 /* ============================== ONBOARDING ============================== */
@@ -5388,16 +5445,28 @@ function optionsHTML(opts, ansIdx, answered, selectedIdx){
 
 var mistakesShowMastered = false;
 
+function weakVocabWords(){
+  var weak = Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].box<=2; });
+  Object.keys(S.progress.vocabManualFlags||{}).forEach(function(w){ if(weak.indexOf(w)===-1) weak.push(w); });
+  weak.sort(function(a,b){ return (S.progress.vocabSR[a]?S.progress.vocabSR[a].box:0)-(S.progress.vocabSR[b]?S.progress.vocabSR[b].box:0); });
+  return weak;
+}
 function mistakesTab(){
   var m = S.progress.mistakes;
   var ids = Object.keys(m).filter(function(id){ return mistakesShowMastered || !m[id].mastered; });
   ids.sort(function(a,b){ return (m[b].wrongCount||0)-(m[a].wrongCount||0); });
-  var weakWords = Object.keys(S.progress.vocabSR).filter(function(w){ var r=S.progress.vocabSR[w]; return r.box<=2; });
-  var flagged = Object.keys(S.progress.vocabManualFlags||{});
-  flagged.forEach(function(w){ if(weakWords.indexOf(w)===-1) weakWords.push(w); });
-  weakWords.sort(function(a,b){ return (S.progress.vocabSR[a]?S.progress.vocabSR[a].box:0)-(S.progress.vocabSR[b]?S.progress.vocabSR[b].box:0); });
-
-  var html = '<div class="card">'+
+  var weakWords = weakVocabWords();
+  var learnedWords = introducedWords().length;
+  var html = '<div class="card" style="margin-bottom:12px">'+
+    '<div class="section-title">מעקב התקדמות</div>'+
+    '<div class="stat-row">'+
+      '<div class="stat-box"><div class="n mono">'+learnedWords+'/'+VOCAB.length+'</div><div class="l">מילים שנלמדו</div></div>'+
+      '<div class="stat-box"><div class="n mono">'+weakWords.length+'</div><div class="l">מילים לחזק</div></div>'+
+      '<div class="stat-box"><div class="n mono">'+masteredLongTermCount()+'</div><div class="l">מילים שנשלטו</div></div>'+
+      '<div class="stat-box"><div class="n mono">'+(decksNeededToday()*DECK_SIZE)+'</div><div class="l">יעד מילים חדשות היום</div></div>'+
+    '</div>'+
+  '</div>';
+  html += '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px">'+
       '<div><div class="section-title" style="margin-bottom:2px">ניהול טעויות</div>'+
       '<div style="font-size:13px; color:var(--ink-700)">כל שאלה שטעית בה נשמרת כאן עם ההסבר המלא, וחוזרת אוטומטית בתרגולים הבאים עד שתשלוט בה (תשובה נכונה פעמיים ברצף).</div></div>'+
@@ -5426,18 +5495,33 @@ function mistakesTab(){
   }
 
   if(weakWords.length){
-    html += '<div class="card" style="margin-top:16px">'+
-      '<div class="section-title">מילים לחזק ('+weakWords.length+')</div>'+
-      '<div style="font-size:13px; color:var(--ink-700); margin-top:2px">ממוינות מהחלשה ביותר</div>'+
-      weakWords.map(function(w){
-        var v = VOCAB.find(function(x){return x.w===w;});
-        if(!v) return '';
-        return '<div class="day-row" style="margin-top:10px"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-          '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
-          '<div class="m">'+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
-          '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
-      }).join('')+
-    '</div>';
+    var groups = {};
+    weakWords.forEach(function(w){
+      var d = wordLearnedDayNumber(w);
+      var key = d===null ? "?" : d;
+      if(!groups[key]) groups[key]=[];
+      groups[key].push(w);
+    });
+    var dayKeys = Object.keys(groups).filter(function(k){return k!=="?";}).map(Number).sort(function(a,b){return a-b;});
+    if(groups["?"]) dayKeys.push("?");
+    html += '<div class="section-title" style="margin-top:20px">מילים לחזק ('+weakWords.length+') · לפי יום</div>';
+    dayKeys.forEach(function(key){
+      var words = groups[key];
+      html += '<div class="card" style="margin-top:10px">'+
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px">'+
+          '<div class="section-title" style="margin-bottom:0">'+(key==="?"?"ללא יום ידוע":"יום "+key)+' ('+words.length+')</div>'+
+          '<button class="btn ghost sm" data-testday="'+esc(String(key))+'">בדקו אותי →</button>'+
+        '</div>'+
+        words.map(function(w){
+          var v = VOCAB.find(function(x){return x.w===w;});
+          if(!v) return '';
+          return '<div class="day-row" style="margin-top:10px"><img class="voc-photo voc-thumb" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+            '<div class="day-info"><div class="t en">'+esc(v.w)+' <span style="color:var(--ink-400); font-weight:400">('+esc(v.pos)+')</span></div>'+
+            '<div class="m">'+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div></div>'+
+            '<button class="voc-pop-speak" data-unflag-word="'+esc(v.w)+'" title="הסר מהרשימה">✕</button></div>';
+        }).join('')+
+      '</div>';
+    });
   }
   return html;
 }
@@ -5607,7 +5691,7 @@ function completeDeckDrill(deckId){
   rec.drilled = true;
   rec.date = todayStr();
   DECKS[deckId].words.forEach(function(v){
-    S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct"};
+    S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct", lastSeen:todayStr()};
   });
   logActivity();
   soundMastered();
@@ -5618,8 +5702,19 @@ function reviewWord(word, correct){
   if(correct){ rec.box = Math.min(5, rec.box+1); rec.lastResult="correct"; }
   else { rec.box = 1; rec.lastResult="wrong"; }
   rec.nextReview = addDays(todayStr(), LEITNER_DAYS[rec.box]);
+  rec.lastSeen = todayStr();
   S.progress.vocabSR[word]=rec;
   scheduleSave();
+}
+/* Words answered wrong (or flagged) the last time they were actually practiced,
+   where that practice happened yesterday — used to open each day with a quick
+   "do you still remember these?" pass before anything new. */
+function yesterdayProblemWords(){
+  var y = addDays(todayStr(), -1);
+  return Object.keys(S.progress.vocabSR).filter(function(w){
+    var r = S.progress.vocabSR[w];
+    return r.lastResult==="wrong" && r.lastSeen===y;
+  });
 }
 function dueWords(){
   var t = todayStr();
@@ -5727,8 +5822,9 @@ function vocabTab(container){
   if(vocabState.mode==="deckDone") return renderDeckDone(container);
   if(vocabState.mode==="dailyDone") return renderDailyDone(container);
   if(vocabState.mode==="browse") return renderBrowse(container);
-  if(vocabState.mode==="deckQuiz" || vocabState.mode==="deckRetest") return renderDeckQuiz(container);
+  if(vocabState.mode==="deckQuiz" || vocabState.mode==="deckRetest" || vocabState.mode==="reviewQuiz") return renderDeckQuiz(container);
   if(vocabState.mode==="deckGames") return renderDeckGames(container);
+  if(vocabState.mode==="reviewDone") return renderReviewDone(container);
   return renderDecksList(container);
 }
 
@@ -5750,6 +5846,38 @@ function startDeckRetest(){
   vocabState.mode="deckRetest";
   vocabState.weakList = [];
   vocabState.deckQuiz = {deckId:vocabState.deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
+}
+function startYesterdayReview(words){
+  var queue = words.map(buildFillBlankItem).filter(Boolean);
+  var noSentence = words.filter(function(w){ return !queue.some(function(q){return q.word===w;}); });
+  queue = queue.concat(noSentence.map(buildDrillItem));
+  vocabState.mode = "reviewQuiz";
+  vocabState.weakList = [];
+  vocabState.deckQuiz = {deckId:null, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false,
+    total: words.length};
+}
+/* A review launched from the Mistakes tab ("בדקו אותי") runs on the same quiz
+   engine as the daily review, but must hand the daily flow's vocabState back
+   untouched when it ends or is closed. */
+var wordReviewStandalone = null;
+function startStandaloneWordReview(words){
+  if(!words.length) return;
+  wordReviewStandalone = {saved: JSON.parse(JSON.stringify(vocabState))};
+  startYesterdayReview(words);
+}
+function endStandaloneWordReview(){
+  if(!wordReviewStandalone) return;
+  vocabState = wordReviewStandalone.saved;
+  wordReviewStandalone = null;
+}
+function finalizeYesterdayReview(){
+  var dq = vocabState.deckQuiz;
+  var stillWrong = {};
+  vocabState.weakList.forEach(function(w){ stillWrong[w]=true; });
+  var allWords = {};
+  dq.queue.forEach(function(item){ allWords[item.word]=true; });
+  Object.keys(allWords).forEach(function(w){ reviewWord(w, !stillWrong[w]); });
+  vocabState.weakList = [];
 }
 function answerDeckQuiz(optIdx){
   var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
@@ -5778,9 +5906,12 @@ function nextDeckQuizQuestion(){
         completeDeckDrill(dq.deckId);
         vocabState.mode="deckDone";
       }
-    } else { /* deckRetest finished */
+    } else if(vocabState.mode==="deckRetest"){
       finalizeDeckAfterRetest(dq.deckId);
       vocabState.mode="deckDone";
+    } else if(vocabState.mode==="reviewQuiz"){
+      finalizeYesterdayReview();
+      vocabState.mode="reviewDone";
     }
   }
 }
@@ -5792,8 +5923,8 @@ function finalizeDeckAfterRetest(deckId){
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = stillWeak[v.w]
-      ? {box:1, nextReview:addDays(todayStr(),1), lastResult:"wrong"}
-      : {box:2, nextReview:addDays(todayStr(),2), lastResult:"correct"};
+      ? {box:1, nextReview:addDays(todayStr(),1), lastResult:"wrong", lastSeen:todayStr()}
+      : {box:2, nextReview:addDays(todayStr(),2), lastResult:"correct", lastSeen:todayStr()};
   });
   logActivity();
   soundMastered();
@@ -5801,7 +5932,8 @@ function finalizeDeckAfterRetest(deckId){
 }
 function renderDeckQuiz(container){
   var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
-  var label = vocabState.mode==="deckRetest" ? "בדיקה חוזרת" : "בדיקת מילים חדשות";
+  var label = vocabState.mode==="deckRetest" ? "בדיקה חוזרת" :
+    (vocabState.mode==="reviewQuiz" ? (wordReviewStandalone ? "בדיקה על מילים לחזק" : "חזרה על מילים מאתמול") : "בדיקת מילים חדשות");
   var isSentence = !!item.sentence;
   var html = '<div class="card">'+
     '<div class="section-title">'+label+' · שאלה '+(dq.idx+1)+' מתוך '+dq.queue.length+'</div>'+
@@ -5967,6 +6099,18 @@ function renderDeckDone(container){
   '</div>';
   container.querySelector("#back-decks2").onclick=function(){ advanceStudyStep(); };
 }
+function renderReviewDone(container){
+  container.innerHTML = '<div class="card score-banner">'+
+    '<div class="big mono">✅</div>'+
+    '<h2 style="margin:10px 0 6px">'+(wordReviewStandalone?'סיימת את הבדיקה!':'סיימת את החזרה על מילים מאתמול!')+'</h2>'+
+    '<p style="color:var(--ink-700)">מילים שעניתם עליהן נכון יוצאות בהדרגה מהרשימה; מה שעדיין לא יושב טוב יחזור שוב בקרוב.</p>'+
+    '<button class="btn primary" id="back-decks4">'+(wordReviewStandalone?'חזרה לטעויות':'המשך לשלב הבא →')+'</button>'+
+  '</div>';
+  container.querySelector("#back-decks4").onclick=function(){
+    if(wordReviewStandalone){ endStandaloneWordReview(); renderTab(); }
+    else advanceStudyStep();
+  };
+}
 function renderDailyDone(container){
   var d = vocabState.drill;
   container.innerHTML = '<div class="card score-banner">'+
@@ -6127,6 +6271,20 @@ function wireTab(){
   var c=document.getElementById("tabcontent");
   if(!c) return;
   wireVocPhotoFallback(c);
+
+  var gds = c.querySelector("#games-day-select");
+  if(gds) gds.onchange=function(){ gamesDaySelection = gds.value ? +gds.value : null; };
+  c.querySelectorAll("[data-testday]").forEach(function(el){
+    el.onclick=function(){
+      var key = el.getAttribute("data-testday");
+      var words = weakVocabWords().filter(function(w){
+        var d = wordLearnedDayNumber(w);
+        return key==="?" ? d===null : d===+key;
+      });
+      startStandaloneWordReview(words);
+      renderTab();
+    };
+  });
 
   c.querySelectorAll("[data-game]").forEach(function(el){
     el.onclick=function(){
