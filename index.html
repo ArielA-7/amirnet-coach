@@ -5592,6 +5592,29 @@ function quizHTML(qz){
   html += '</div>';
   return html;
 }
+/* After answering, show the Hebrew meaning under each English option: list words
+   from the vocab list, anything else (other words, whole sentences) via auto-translation. */
+function optTranslationHTML(o){
+  var s = String(o||'').trim();
+  if(!s || /[\u0590-\u05FF]/.test(s)) return '';
+  var style = 'display:block; font-size:13px; font-weight:400; color:var(--ink-700); margin-top:4px; direction:rtl; text-align:right';
+  if(/^[A-Za-z'-]+$/.test(s)){
+    var lem = vocabLemma(s.toLowerCase());
+    if(lem && VOCAB_INDEX[lem]!==undefined) return '<span class="opt-tr" style="'+style+'">'+bidiText(VOCAB[VOCAB_INDEX[lem]].he)+'</span>';
+  }
+  if(extraTranslationCache[s]) return '<span class="opt-tr" style="'+style+'">'+esc(extraTranslationCache[s])+' <small>(תרגום אוטומטי)</small></span>';
+  return '<span class="opt-tr" data-opt-tr="'+esc(s)+'" style="'+style+'">מתרגם…</span>';
+}
+if(window.MutationObserver){
+  new MutationObserver(function(){
+    document.querySelectorAll('[data-opt-tr]').forEach(function(el){
+      var s = el.getAttribute('data-opt-tr');
+      el.removeAttribute('data-opt-tr');
+      fetchExtraTranslation(s).then(function(t){ el.innerHTML = esc(t)+' <small>(תרגום אוטומטי)</small>'; })
+        .catch(function(){ el.textContent = 'אין תרגום זמין'; });
+    });
+  }).observe(document.documentElement, {childList:true, subtree:true});
+}
 function optionsHTML(opts, ansIdx, answered, selectedIdx){
   return opts.map(function(o,i){
     var cls="opt", dis="";
@@ -5600,7 +5623,7 @@ function optionsHTML(opts, ansIdx, answered, selectedIdx){
       if(i===ansIdx) cls+=" correct";
       else if(i===selectedIdx) cls+=" wrong";
     }
-    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+'</button>';
+    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
   }).join('');
 }
 
@@ -6216,7 +6239,7 @@ function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
       if(o===answer) cls+=" correct";
       else if(i===selectedIdx) cls+=" wrong";
     }
-    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+'</button>';
+    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
   }).join('');
 }
 
