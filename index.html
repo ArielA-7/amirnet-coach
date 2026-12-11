@@ -4249,8 +4249,7 @@ function startLiveSync(){
     if(remote && (remote.updatedAt||0) > (S.updatedAt||0)){
       S = remote;
       saveLocal();
-      studyFlow = null;
-      secondaryView = null;
+      refreshStudyFlowKeepPosition();
       render();
     }
   }, function(){ syncStatus = "local-only"; });
@@ -4434,6 +4433,26 @@ function ensureStudyFlow(){
   if(!studyFlow || studyFlow.day !== today){
     studyFlow = {day: today, steps: buildTodaySteps(), idx:0};
   }
+}
+
+/* Rebuild today's step list (e.g. after a cross-device sync update changed
+   progress) without throwing the user back to step 1 if they're mid-session
+   on another tab/device: try to keep pointing at the same step. */
+function refreshStudyFlowKeepPosition(){
+  var today = todayStr();
+  var oldStep = (studyFlow && studyFlow.day===today && studyFlow.idx < studyFlow.steps.length) ? studyFlow.steps[studyFlow.idx] : null;
+  var newSteps = buildTodaySteps();
+  var newIdx = 0;
+  if(oldStep){
+    for(var i=0;i<newSteps.length;i++){
+      var s = newSteps[i];
+      if(s.type!==oldStep.type) continue;
+      if(s.type==="newdeck"){ if(s.deckId===oldStep.deckId){ newIdx=i; break; } continue; }
+      if(s.type==="session"){ if(oldStep.session && s.session && s.session.id===oldStep.session.id){ newIdx=i; break; } continue; }
+      newIdx=i; break; /* vocabreview/mistakes/summary/alldone: at most one of each, match by type */
+    }
+  }
+  studyFlow = {day: today, steps: newSteps, idx: newIdx};
 }
 
 function advanceStudyStep(){
