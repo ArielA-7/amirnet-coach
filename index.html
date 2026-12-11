@@ -4153,7 +4153,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211232111";
+var BUILD_ID = "20261211232306";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4484,12 +4484,14 @@ function decksLearnedTodayIds(){
 /* Today's new-deck target, fixed for the whole day: computed from what was left
    at the start of today (decks finished today are added back), so finishing
    decks doesn't move the goalposts. */
+/* all the words are learned a full week before the exam; that last week is for review and simulations */
+var WORDS_DONE_DAYS_BEFORE = 7;
 function decksNeededToday(){
   var learned = 0;
   for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)==="learned") learned++; }
   var remainingAtStart = DECKS.length - learned + decksLearnedTodayIds().length;
   if(remainingAtStart<=0) return 0;
-  return Math.max(1, Math.ceil(remainingAtStart / Math.max(1, daysLeft()-2)));
+  return Math.max(1, Math.ceil(remainingAtStart / Math.max(1, daysLeft()-WORDS_DONE_DAYS_BEFORE)));
 }
 /* Review-type steps leave no trace once done (their word lists empty out), so
    record which ones were completed today to keep them listed as done. */
@@ -4858,7 +4860,7 @@ function introducedWords(){
    "round" (סבב). So "יום 3 סבב 4" is always the same 8 words, whenever you study them. */
 var _roundCache = {key:null, val:null};
 function roundMap(){
-  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length;
+  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE;
   if(_roundCache.key===key) return _roundCache.val;
   var byDate = wordsByDateInfo().byDate;
   var dates = [];
@@ -5884,7 +5886,8 @@ function wordsByDateInfo(){
   if(!S.plan.length) return {byDate:{}, cumByDate:{}};
   var days = [];
   var cur = S.plan[0].date;
-  while(dayDiff(cur, S.examDate) > 2){ days.push(cur); cur = addDays(cur,1); }
+  while(dayDiff(cur, S.examDate) > WORDS_DONE_DAYS_BEFORE){ days.push(cur); cur = addDays(cur,1); }
+  if(!days.length) days.push(S.plan[0].date);
   var totalDecks = DECKS.length;
   var n = days.length || 1;
   var dayDeckIds = {};
