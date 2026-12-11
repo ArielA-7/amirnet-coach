@@ -4153,7 +4153,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211220017";
+var BUILD_ID = "20261211221528";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5690,8 +5690,13 @@ function recoveredWords(){
   var st = S.progress.struggled || {}, weak = weakVocabWords();
   return Object.keys(st).filter(function(w){ return VOCAB_INDEX[w]!==undefined && weak.indexOf(w)===-1; });
 }
+/* "Words to learn" = words you flagged, or whose last answer was wrong — and that you
+   haven't removed (✕) since. Not every new word (low SRS box) — only real trouble. */
 function weakVocabWords(){
-  var weak = Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].box<=2; });
+  var dis = S.progress.weakDismissed || {};
+  var weak = Object.keys(S.progress.vocabSR).filter(function(w){
+    return S.progress.vocabSR[w].lastResult==="wrong" && !dis[w];
+  });
   weak.forEach(function(w){ if(S.progress.vocabSR[w].lastResult==="wrong") markStruggled(w); });
   Object.keys(S.progress.vocabManualFlags||{}).forEach(markStruggled);
   Object.keys(S.progress.vocabManualFlags||{}).forEach(function(w){ if(weak.indexOf(w)===-1) weak.push(w); });
@@ -6064,6 +6069,14 @@ function ensurePopover(){
   if(!p){ p=document.createElement("div"); p.id="voc-pop"; p.className="voc-pop"; document.body.appendChild(p); }
   return p;
 }
+/* ✕ in Mistakes: take a word off "words to learn" (unflag + dismiss) until it's answered wrong again. */
+function removeFromWeak(word){
+  if(S.progress.vocabManualFlags) delete S.progress.vocabManualFlags[word];
+  if(!S.progress.weakDismissed) S.progress.weakDismissed = {};
+  S.progress.weakDismissed[word] = todayStr();
+  scheduleSave();
+  toast("הוסרה מהרשימה — תחזור רק אם תטעה בה שוב");
+}
 function isVocabFlagged(word){ return !!(S.progress.vocabManualFlags && S.progress.vocabManualFlags[word]); }
 function toggleVocabFlag(word){
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
@@ -6127,7 +6140,7 @@ document.addEventListener("click", function(e){
     return;
   }
   var unflag = e.target.closest ? e.target.closest("[data-unflag-word]") : null;
-  if(unflag){ e.preventDefault(); e.stopPropagation(); toggleVocabFlag(unflag.getAttribute("data-unflag-word")); render(); return; }
+  if(unflag){ e.preventDefault(); e.stopPropagation(); removeFromWeak(unflag.getAttribute("data-unflag-word")); render(); return; }
   var unextra = e.target.closest ? e.target.closest("[data-unextra]") : null;
   if(unextra){ e.preventDefault(); e.stopPropagation(); toggleExtraWord(unextra.getAttribute("data-unextra")); render(); return; }
   var t = e.target.closest ? e.target.closest(".voc") : null;
@@ -6184,7 +6197,7 @@ function completeDeckDrill(deckId){
 function reviewWord(word, correct){
   var rec = S.progress.vocabSR[word] || {box:0, nextReview:todayStr(), lastResult:null};
   if(correct){ rec.box = Math.min(5, rec.box+1); rec.lastResult="correct"; }
-  else { rec.box = 1; rec.lastResult="wrong"; markStruggled(word); }
+  else { rec.box = 1; rec.lastResult="wrong"; markStruggled(word); if(S.progress.weakDismissed) delete S.progress.weakDismissed[word]; }
   rec.nextReview = addDays(todayStr(), LEITNER_DAYS[rec.box]);
   rec.lastSeen = todayStr();
   S.progress.vocabSR[word]=rec;
