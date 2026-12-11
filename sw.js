@@ -116,7 +116,7 @@ self.addEventListener("fetch", function(e){
   // app shell (HTML / manifest): network-first, fall back to cache when offline
   if(url.origin === self.location.origin){
     e.respondWith(
-      fetch(req).then(function(res){
+      fetch(req, {cache:"no-cache"}).then(function(res){
         if(res && res.ok){
           var copy = res.clone();
           caches.open(SHELL_CACHE).then(function(cache){ cache.put(req, copy); });

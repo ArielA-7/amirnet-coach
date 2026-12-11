@@ -4152,7 +4152,27 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.12.0";
+var APP_VERSION = "1.13.0";
+var BUILD_ID = "20261211213458";
+/* Detect a newer deployed build (the page may be served from cache, or an app
+   tab may stay open for days) and offer a one-tap reload. */
+function checkForUpdate(){
+  if(BUILD_ID==="dev" || location.protocol.indexOf("http")!==0) return;
+  fetch("./index.html?v="+Date.now(), {cache:"no-store"}).then(function(r){ return r.text(); }).then(function(t){
+    var m = t.match(/var BUILD_ID = "([^"]+)"/);
+    if(m && m[1]!==BUILD_ID && !document.getElementById("update-bar")){
+      var b = document.createElement("button");
+      b.id = "update-bar";
+      b.textContent = "🔄 יש גרסה חדשה — לחץ לרענון";
+      b.style.cssText = "position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:9999; padding:12px 18px; border-radius:100px; border:none; background:var(--accent); color:#1a1a1a; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.4); cursor:pointer";
+      b.onclick = function(){ location.reload(); };
+      document.body.appendChild(b);
+    }
+  }).catch(function(){});
+}
+setTimeout(checkForUpdate, 3000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) checkForUpdate(); });
+setInterval(checkForUpdate, 10*60*1000);
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
