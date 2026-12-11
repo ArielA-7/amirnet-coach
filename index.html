@@ -5615,6 +5615,24 @@ if(window.MutationObserver){
     });
   }).observe(document.documentElement, {childList:true, subtree:true});
 }
+/* "Didn't know this word" chips under answered options → into my mistakes
+   (list words → words to learn; other words → out-of-list words). */
+function optFlagKey(o){
+  var s = String(o||'').trim();
+  if(!/^[A-Za-z'-]+$/.test(s)) return null;
+  var low = s.toLowerCase(), lem = vocabLemma(low);
+  return (lem && VOCAB_INDEX[lem]!==undefined) ? {w:lem, list:true, shown:s} : {w:low, list:false, shown:s};
+}
+function optFlagOn(k){ return k.list ? isVocabFlagged(k.w) : !!extraWords()[k.w]; }
+function optFlagChipInner(k){ return (optFlagOn(k)?'✓ ':'🚩 ')+'<span class="en">'+esc(k.shown)+'</span>'+(optFlagOn(k)?' — בטעויות שלי':''); }
+function optFlagsHTML(opts){
+  var keys = opts.map(optFlagKey).filter(Boolean);
+  if(!keys.length) return '';
+  return '<div style="margin-top:10px; font-size:12px; color:var(--ink-700)">לא הכרת מילה? סמן אותה לתרגול:</div>'+
+    '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px">'+keys.map(function(k){
+      return '<button class="wb-flag'+(optFlagOn(k)?' on':'')+'" data-flagopt="'+esc(k.w)+'" data-flaglist="'+(k.list?1:0)+'" data-flagshown="'+esc(k.shown)+'">'+optFlagChipInner(k)+'</button>';
+    }).join('')+'</div>';
+}
 function optionsHTML(opts, ansIdx, answered, selectedIdx){
   return opts.map(function(o,i){
     var cls="opt", dis="";
@@ -5624,7 +5642,7 @@ function optionsHTML(opts, ansIdx, answered, selectedIdx){
       else if(i===selectedIdx) cls+=" wrong";
     }
     return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
-  }).join('');
+  }).join('') + (answered ? optFlagsHTML(opts) : '');
 }
 
 /* ============================== MY MISTAKES ============================== */
@@ -6065,6 +6083,20 @@ function wireVocPhotoFallback(scope){
   });
 }
 document.addEventListener("click", function(e){
+  var fo = e.target.closest ? e.target.closest("[data-flagopt]") : null;
+  if(fo){
+    e.preventDefault(); e.stopPropagation();
+    var k = {w:fo.getAttribute("data-flagopt"), list:fo.getAttribute("data-flaglist")==="1", shown:fo.getAttribute("data-flagshown")};
+    if(k.list) toggleVocabFlag(k.w);
+    else {
+      var qt = document.querySelector(".q-text");
+      toggleExtraWord(k.w, qt ? qt.textContent.trim().slice(0,220) : "");
+      if(extraWords()[k.w]) fetchExtraTranslation(k.w).catch(function(){});
+    }
+    fo.className = "wb-flag"+(optFlagOn(k)?" on":"");
+    fo.innerHTML = optFlagChipInner(k);
+    return;
+  }
   var unflag = e.target.closest ? e.target.closest("[data-unflag-word]") : null;
   if(unflag){ e.preventDefault(); e.stopPropagation(); toggleVocabFlag(unflag.getAttribute("data-unflag-word")); render(); return; }
   var unextra = e.target.closest ? e.target.closest("[data-unextra]") : null;
@@ -6240,7 +6272,7 @@ function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
       else if(i===selectedIdx) cls+=" wrong";
     }
     return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
-  }).join('');
+  }).join('') + (answered ? optFlagsHTML(opts) : '');
 }
 
 /* ============================== VOCAB UI ============================== */
@@ -6469,7 +6501,6 @@ function renderBrowse(container){
   var card = deck.words[vocabState.browseIdx];
   markWordViewed(deck.id, card.w);
   var allViewed = deckRec(deck.id).viewed.length>=deck.words.length;
-  var selfMark = selfCheckMark(card.w);
 
   container.innerHTML = '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center">'+
@@ -6478,22 +6509,16 @@ function renderBrowse(container){
     '</div>'+
     '<div class="flashcard" id="flashcard" style="margin-top:14px">'+
       '<div style="display:flex; align-items:center; gap:10px"><div class="w">'+esc(card.w)+'</div>'+
-      '<button class="voc-pop-speak" id="speak-card" style="position:static">🔊</button></div>'+
+      '<button class="voc-pop-speak" id="speak-card" style="position:static">🔊</button>'+
+      '<button class="voc-pop-speak" id="flag-card" style="position:static; '+(isVocabFlagged(card.w)?'background:var(--warn-soft)':'')+'" title="לתרגל עוד">'+(isVocabFlagged(card.w)?'🚩✓':'🚩')+'</button></div>'+
+      (isVocabFlagged(card.w)?'<div style="font-size:11px; color:var(--warn-ink)">מסומנת לתרגול נוסף (בטעויות)</div>':'')+
       '<div class="pos">'+esc(card.pos)+'</div>'+
       (vocabState.flipped ? (
         '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">'+
         '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+
         (card.mn ? '<div class="mnemonic">💡 '+bidiText(card.mn)+'</div>' : '')
-      ) : (selfMark ? '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה</div>' :
-        '<div class="hint" style="margin-top:14px">ידעת מה המילה אומרת? ענה לפני שהופכים</div>'))+
+      ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה · 🚩 כדי לסמן לתרגול נוסף</div>')+
     '</div>'+
-    (selfMark===undefined ?
-      '<div class="vocab-actions" style="margin-top:10px">'+
-        '<button class="btn" id="self-no" style="border-color:var(--warn); color:var(--warn)">✗ לא ידעתי</button>'+
-        '<button class="btn" id="self-yes" style="border-color:var(--good); color:var(--good-ink)">✓ ידעתי</button>'+
-      '</div>' :
-      '<div style="text-align:center; margin-top:10px"><span class="pill '+(selfMark?'good':'warn')+'">'+(selfMark?'✓ ידעתי':'✗ לא ידעתי — נוסף לטעויות')+'</span> '+
-        '<button class="btn ghost sm" id="self-undo">שנה</button></div>')+
     (vocabState.flipped ? '<div style="text-align:center"><button class="btn-yg" id="browse-yg">🎬 ראו את המילה בהקשר (סרטון)</button></div>' : '')+
     '<div class="vocab-actions">'+
       '<button class="btn" id="v-prev">← קודם</button>'+
@@ -6506,14 +6531,15 @@ function renderBrowse(container){
 
   container.querySelector("#back-decks").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
   container.querySelector("#flashcard").onclick=function(e){
-    if(e.target.id==="speak-card") return;
-    if(selfMark===undefined){ toast("קודם סמן אם ידעת או לא ידעת"); return; }
+    if(e.target.id==="speak-card" || e.target.id==="flag-card") return;
     vocabState.flipped=!vocabState.flipped; vocabTab(container);
   };
-  var sy=container.querySelector("#self-yes"), sn=container.querySelector("#self-no"), su=container.querySelector("#self-undo");
-  if(sy) sy.onclick=function(){ setSelfCheck(card.w, true); vocabState.flipped=true; vocabTab(container); };
-  if(sn) sn.onclick=function(){ setSelfCheck(card.w, false); vocabState.flipped=true; vocabTab(container); };
-  if(su) su.onclick=function(){ setSelfCheck(card.w, undefined); vocabState.flipped=false; vocabTab(container); };
+  container.querySelector("#flag-card").onclick=function(e){
+    e.stopPropagation();
+    toggleVocabFlag(card.w);
+    toast(isVocabFlagged(card.w) ? "סומנה לתרגול — תופיע בטעויות" : "הסימון הוסר");
+    vocabTab(container);
+  };
   var ygBtn=container.querySelector("#browse-yg");
   if(ygBtn) ygBtn.onclick=function(){ showYouglishFor(card.w); };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
