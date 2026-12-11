@@ -4117,7 +4117,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.10.0";
+var APP_VERSION = "1.11.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4850,8 +4850,21 @@ function practiceCard(kind,title,desc){
   return '<div class="choice" data-practice="'+kind+'" style="cursor:pointer"><div class="t">'+title+'</div><div class="d">'+desc+'</div></div>';
 }
 
+/* caps practice difficulty by the hardest vocab deck actually viewed so far,
+   so sentence/restatement/reading questions never reach ahead of words not yet taught */
+function maxViewedVocabTier(){
+  var maxT = 0;
+  DECKS.forEach(function(d){
+    var rec = deckRec(d.id);
+    if(rec.viewed.length >= d.words.length && d.tier > maxT) maxT = d.tier;
+  });
+  return maxT;
+}
 function startPractice(kind){
-  var tier = Math.max(1, Math.min(3, Math.round((S.startLevelIdx+S.targetLevelIdx)/2/5*3) || 2));
+  var levelTier = Math.max(1, Math.min(3, Math.round((S.startLevelIdx+S.targetLevelIdx)/2/5*3) || 2));
+  var seenTier = maxViewedVocabTier();
+  var progressTier = seenTier ? Math.max(1, Math.min(3, Math.ceil(seenTier/10*3))) : 1;
+  var tier = Math.min(levelTier, progressTier);
   var items=[];
   if(kind==="mistakes"){
     var ids = Object.keys(S.progress.mistakes).filter(function(id){return !S.progress.mistakes[id].mastered;});
