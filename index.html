@@ -4410,6 +4410,23 @@ function nextUnlearnedDeckId(){
   for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)!=="learned") return i; }
   return null;
 }
+function nextUnlearnedDeckIds(n){
+  var ids = [];
+  for(var i=0;i<DECKS.length && ids.length<n;i++){ if(deckStatus(i)!=="learned") ids.push(i); }
+  return ids;
+}
+/* How many new decks must be introduced today to finish ALL decks before the
+   exam's taper window. Recomputed daily from what's actually left, so it ramps
+   up automatically if the user falls behind and eases off if they're ahead —
+   same idea as computeTodayPlanInfo()'s session catch-up logic. */
+function decksNeededToday(){
+  var learned = 0;
+  for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)==="learned") learned++; }
+  var remainingDecks = DECKS.length - learned;
+  if(remainingDecks<=0) return 0;
+  var nonTaperLeft = Math.max(1, daysLeft()-2);
+  return Math.max(1, Math.ceil(remainingDecks / nonTaperLeft));
+}
 
 function buildTodaySteps(){
   var steps = [];
@@ -4418,8 +4435,9 @@ function buildTodaySteps(){
   if(due.length) steps.push({type:"vocabreview", count:due.length});
   if(openMistakeCount()>0) steps.push({type:"mistakes", count:openMistakeCount()});
   if(!info.taper){
-    var nd = nextUnlearnedDeckId();
-    if(nd!==null) steps.push({type:"newdeck", deckId:nd});
+    nextUnlearnedDeckIds(decksNeededToday()).forEach(function(id){
+      steps.push({type:"newdeck", deckId:id});
+    });
   }
   var todoSessions = S.plan.filter(function(d){return !d.done;}).slice(0, info.sessionsToday);
   todoSessions.forEach(function(d){ steps.push({type:"session", session:d}); });
@@ -4580,7 +4598,9 @@ function renderStudyFlow(container){
   var agendaLabel = {vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
     newdeck:"הכרת מילים חדשות", alldone:"סיימת להיום", summary:"סיכום היום"};
   var agendaHtml = studyFlow.steps.map(function(s,i){
-    var label = s.type==="session" && s.session ? s.session.title : (agendaLabel[s.type]||"תרגול");
+    var label = s.type==="session" && s.session ? s.session.title :
+      (s.type==="newdeck" ? "הכרת מילים חדשות ("+(s.deckId*DECK_SIZE+1)+"–"+Math.min(s.deckId*DECK_SIZE+DECK_SIZE,VOCAB.length)+")" :
+      (agendaLabel[s.type]||"תרגול"));
     var state = i<studyFlow.idx ? "done" : (i===studyFlow.idx ? "today" : "");
     var mark = i<studyFlow.idx ? "✓" : (i===studyFlow.idx ? "▶" : (i+1));
     return '<div class="day-row '+state+'"><div class="day-info"><div class="t" style="font-size:13px">'+esc(label)+'</div></div>'+
@@ -5177,26 +5197,39 @@ function avgQuizScore(){
 
 /* ============================== TIMELINE ============================== */
 
-function deckWordRange(id){
-  var start = id*DECK_SIZE+1;
-  var end = Math.min(start+DECK_SIZE-1, VOCAB.length);
-  return start===end ? String(start) : (start+'–'+end);
-}
-/* Assigns one deck (8 new words) to each non-taper plan day, in order — so every
-   day (past, today, or future) always shows a planned word range, not just days
-   where a deck actually got completed. Taper days (last 2 days before the exam)
-   get no new words, matching buildTodaySteps()'s own taper rule. */
+/* Spreads ALL decks evenly across every non-taper CALENDAR day from the plan's
+   start to the exam (minus the 2-day taper window) — not just 1 deck/day, since
+   that pace would leave most of the 3601-word curriculum uncovered by the exam.
+   Matches decksNeededToday()'s "finish everything in time" goal. Days where
+   S.plan has no session (e.g. a day off) have their decks folded into the next
+   visible plan row, so nothing is lost from the display. */
 function wordsByDateInfo(){
-  var sorted = S.plan.slice().sort(function(a,b){ return a.date<b.date?-1:(a.date>b.date?1:0); });
-  var byDate = {}, cumByDate = {}, cum = 0, di = 0;
-  sorted.forEach(function(d){
-    var isTaper = dayDiff(d.date, S.examDate) <= 2;
-    if(!isTaper && di < DECKS.length){
-      byDate[d.date] = [di];
-      cum += DECKS[di].words.length;
-      di++;
+  if(!S.plan.length) return {byDate:{}, cumByDate:{}};
+  var days = [];
+  var cur = S.plan[0].date;
+  while(dayDiff(cur, S.examDate) > 2){ days.push(cur); cur = addDays(cur,1); }
+  var totalDecks = DECKS.length;
+  var n = days.length || 1;
+  var dayDeckIds = {};
+  var assigned = 0;
+  days.forEach(function(dt, i){
+    var targetCum = Math.min(totalDecks, Math.round(totalDecks*(i+1)/n));
+    var ids = [];
+    for(var id=assigned; id<targetCum; id++) ids.push(id);
+    assigned = targetCum;
+    dayDeckIds[dt] = ids;
+  });
+  var planDates = S.plan.map(function(d){return d.date;}).sort();
+  var byDate = {}, cumByDate = {}, wordCum = 0, dayIdx = 0;
+  planDates.forEach(function(pd){
+    var ids = [];
+    while(dayIdx < days.length && days[dayIdx] <= pd){
+      ids = ids.concat(dayDeckIds[days[dayIdx]]);
+      dayIdx++;
     }
-    cumByDate[d.date] = cum;
+    if(ids.length) byDate[pd] = ids;
+    ids.forEach(function(id){ wordCum += DECKS[id].words.length; });
+    cumByDate[pd] = wordCum;
   });
   return {byDate:byDate, cumByDate:cumByDate};
 }
@@ -5215,9 +5248,12 @@ function timelineHTML(){
     byWeek[wk].forEach(function(d){
       var isToday = d.date===todayStr() && !d.done;
       var wordsInfo = '';
-      if(wdi.byDate[d.date]){
-        var ranges = wdi.byDate[d.date].map(deckWordRange).join(', ');
-        wordsInfo = '<div class="hint" style="margin-top:2px">מילים '+ranges+' · סה״כ עד כה: '+wdi.cumByDate[d.date]+'/'+VOCAB.length+'</div>';
+      if(wdi.byDate[d.date] && wdi.byDate[d.date].length){
+        var ids = wdi.byDate[d.date];
+        var startW = ids[0]*DECK_SIZE+1;
+        var endW = Math.min(ids[ids.length-1]*DECK_SIZE+DECK_SIZE, VOCAB.length);
+        var range = startW===endW ? String(startW) : (startW+'–'+endW);
+        wordsInfo = '<div class="hint" style="margin-top:2px">מילים '+range+' ('+(endW-startW+1)+' מילים) · סה״כ עד כה: '+wdi.cumByDate[d.date]+'/'+VOCAB.length+'</div>';
       }
       html += '<div class="day-row '+(d.done?'done':'')+' '+(isToday?'today':'')+'">'+
         '<div class="day-date mono">'+fmtDate(d.date)+'</div>'+
