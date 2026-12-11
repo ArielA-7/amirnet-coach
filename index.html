@@ -4153,7 +4153,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211221949";
+var BUILD_ID = "20261211231159";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4914,9 +4914,13 @@ function gamesHTML(){
   if(game.type==="match") return matchGameHTML();
   if(game.type==="speed") return speedGameHTML();
   if(game.type==="spell") return spellGameHTML();
+  if(game.type==="tf") return tfGameHTML();
+  if(game.type==="syn") return synGameHTML();
+  if(game.type==="survival") return survivalGameHTML();
   return gamesMenuHTML();
 }
 
+function bestTxt(type){ var b = gameBest(type); return b ? ' · שיא: '+b.score : ''; }
 function gamesMenuHTML(){
   var count = introducedWords().length;
   if(count<6){
@@ -4941,6 +4945,9 @@ function gamesMenuHTML(){
       '<div class="choice" data-game="match"><div class="t">🧠 זיכרון קלפים</div><div class="d">למצוא זוגות מילה-תרגום</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
       '<div class="choice" data-game="spell"><div class="t">⌨️ השלמת אותיות</div><div class="d">לכתוב את המילה באנגלית</div></div>'+
+      '<div class="choice" data-game="tf"><div class="t">✅ אמת או שקר</div><div class="d">60 שניות: מילה + תרגום — נכון או לא?'+bestTxt('tf')+'</div></div>'+
+      '<div class="choice" data-game="syn"><div class="t">🔁 נרדפות והפכים</div><div class="d">מילה נרדפת, הפך ויוצא דופן</div></div>'+
+      '<div class="choice" data-game="survival"><div class="t">❤️ הישרדות</div><div class="d">שאלות מעורבות עד 3 טעויות, השעון מתקצר'+bestTxt('survival')+'</div></div>'+
     '</div>'+
   '</div>';
 }
@@ -5140,6 +5147,415 @@ function spellGameHTML(){
   return html;
 }
 
+
+/* ============== NEWER GAMES: true/false sprint, synonyms & opposites, survival ============== */
+var STOP_HE = {"של":1,"את":1,"על":1,"עם":1,"לא":1,"או":1,"גם":1,"אל":1,"מן":1,"כמו":1,"דבר":1,"משהו":1,"אדם":1,"מישהו":1,"יותר":1,"מאוד":1,"כל":1,"זה":1,"הוא":1,"היא":1,"ידי":1};
+function heTokenSet(he){
+  var o = {};
+  String(he||'').split(/[\s,\/;()\-–.'"]+/).forEach(function(t){ if(t.length>=2 && !STOP_HE[t]) o[t]=1; });
+  return o;
+}
+function heOverlap(a, b){ var A = heTokenSet(a), B = heTokenSet(b); for(var k in A){ if(B[k]) return true; } return false; }
+/* synonyms / opposites parsed from each word's memory hint ("נרדפת: …", "= …", "הפך: …") */
+var _synCache = {};
+function synData(v){
+  if(_synCache[v.w]) return _synCache[v.w];
+  var mn = v.mn || '', self = v.w.toLowerCase();
+  function grab(re){
+    var out = [], m;
+    while((m = re.exec(mn))){
+      m[1].split(/[,\/]/).forEach(function(t){
+        t = t.trim().toLowerCase();
+        if(t && t!==self && t.length>=2 && t.length<=24 && t.split(/\s+/).length<=3 && out.indexOf(t)<0) out.push(t);
+      });
+    }
+    return out;
+  }
+  var syn = grab(/נרדפ(?:ת|ות|ים|ה)?\s*:\s*([A-Za-z][A-Za-z '\-,\/]*)/g);
+  grab(/(?:^|[;.]\s*)=\s*([A-Za-z][A-Za-z '\-]*)/g).forEach(function(t){ if(syn.indexOf(t)<0) syn.push(t); });
+  var ant = grab(/הפך\s*:\s*([A-Za-z][A-Za-z '\-,\/]*)/g);
+  return (_synCache[v.w] = {syn:syn, ant:ant});
+}
+function hasSynData(v){ var s = synData(v); return s.syn.length>0 || s.ant.length>0; }
+function posKey(v){ return String(v.pos||'').split(/[ ,\/]/)[0]; }
+/* two list words are "related" (so one can't be a wrong option for the other) if their
+   Hebrew meanings share a word, or one's hint lists the other as a synonym/opposite */
+function wordsRelated(v, d){
+  if(v.w===d.w) return true;
+  if(heOverlap(v.he, d.he)) return true;
+  var a = synData(v), b = synData(d), dw = d.w.toLowerCase(), vw = v.w.toLowerCase();
+  if(a.syn.indexOf(dw)>=0 || a.ant.indexOf(dw)>=0 || b.syn.indexOf(vw)>=0 || b.ant.indexOf(vw)>=0) return true;
+  for(var i=0;i<a.syn.length;i++){ if(b.syn.indexOf(a.syn[i])>=0) return true; }
+  return false;
+}
+/* wrong options that are safely wrong: same part of speech, unrelated in meaning */
+function safeDistractors(v, n, avoid){
+  avoid = (avoid||[]).map(function(s){ return String(s).toLowerCase(); });
+  var avoidEntries = avoid.map(function(s){ var i = VOCAB_INDEX[s]; return i===undefined ? null : VOCAB[i]; }).filter(Boolean);
+  var pk = posKey(v), out = [], cands = shuffle(VOCAB);
+  function ok(d){
+    /* skip entries like "blow, blew" / "1st - first" / "knife (knives)" — they look odd as wrong options */
+    if(!/^[A-Za-z][A-Za-z '\-]*$/.test(d.w)) return false;
+    if(out.indexOf(d)>=0 || avoid.indexOf(d.w.toLowerCase())>=0 || wordsRelated(v, d)) return false;
+    for(var i=0;i<avoidEntries.length;i++){ if(wordsRelated(avoidEntries[i], d)) return false; }
+    return true;
+  }
+  for(var i=0;i<cands.length && out.length<n;i++){ if(posKey(cands[i])===pk && ok(cands[i])) out.push(cands[i]); }
+  for(var j=0;j<cands.length && out.length<n;j++){ if(ok(cands[j])) out.push(cands[j]); }
+  return out;
+}
+/* the word pool for the newer games, honoring the menu's day / round / mistakes choice */
+function scopedGamePool(){
+  var p;
+  if(gameWordOverride) p = pickGameWords(gameWordOverride.length);
+  else if(gamesDaySelection==="mistakes") p = weakVocabWords().map(function(w){ return VOCAB[VOCAB_INDEX[w]]; }).filter(Boolean);
+  else if(gamesDaySelection) p = wordsForDayNumber(gamesDaySelection, gamesRoundSelection);
+  else p = pickGameWords(60);
+  if(p.length<4) p = p.concat(shuffle(introducedWords().filter(function(v){ return p.indexOf(v)<0; })).slice(0, 4-p.length));
+  return p;
+}
+function takeFromQueue(g){
+  if(!g.queue.length) g.queue = shuffle(g.pool.slice());
+  var v = g.queue.shift();
+  if(v===g.lastWord && g.queue.length){ g.queue.push(v); v = g.queue.shift(); }
+  g.lastWord = v;
+  return v;
+}
+function gameReviewWrong(g, v){ reviewWord(v.w, false); if(g.missed.indexOf(v)<0) g.missed.push(v); }
+/* promote a word at most once per game, and never one that was missed earlier in the same game */
+function gameReviewRight(g, v){
+  if(g.missed.indexOf(v)>=0 || g.promoted[v.w]) return;
+  g.promoted[v.w] = 1; reviewWord(v.w, true);
+}
+function gameBest(type){ return (S.progress.gameBest||{})[type] || null; }
+function finishGame(g, score, recordable){
+  if(g.timerId){ clearInterval(g.timerId); g.timerId = null; }
+  g.done = true; g.finalScore = score; g.recordable = !!recordable;
+  var best = gameBest(g.type);
+  if(recordable && score>0 && (!best || score>best.score)){
+    g.newRecord = true; g.prevBest = best ? best.score : null;
+    (S.progress.gameBest = S.progress.gameBest || {})[g.type] = {score:score, date:todayStr()};
+    soundMastered();
+    scheduleSave();
+  }
+  renderTab();
+}
+function missedListHTML(missed){
+  if(!missed || !missed.length) return '';
+  var weak = weakVocabWords();
+  return '<div style="text-align:right; margin-top:14px"><div class="section-title" style="font-size:14px">מילים לחזרה ('+missed.length+')</div>'+
+    missed.map(function(v){
+      var inList = weak.indexOf(v.w)>=0;
+      return '<div class="day-row" style="margin-top:6px"><div class="day-info" style="flex:1"><div class="t en">'+esc(v.w)+'</div><div class="m">'+bidiText(v.he)+'</div></div>'+
+        (inList ? '<span class="pill warn">בטעויות שלך</span>' : '<button class="wb-flag" data-flagword="'+esc(v.w)+'">🚩 לתרגול</button>')+'</div>';
+    }).join('')+'</div>';
+}
+function gameEndHTML(g, big, lines){
+  var best = gameBest(g.type);
+  return '<div class="card score-banner">'+
+    (g.newRecord ? '<div class="pill accent" style="margin-bottom:8px">🏆 שיא אישי חדש!'+(g.prevBest!==null ? ' (הקודם: '+g.prevBest+')' : '')+'</div>' : '')+
+    '<div class="big mono">'+big+'</div>'+
+    lines.map(function(l){ return '<p style="color:var(--ink-700); margin:4px 0">'+l+'</p>'; }).join('')+
+    (g.recordable && best && !g.newRecord ? '<p class="hint">השיא שלך: '+best.score+'</p>' : '')+
+    missedListHTML(g.missed)+
+    '<div style="margin-top:14px"><button class="btn primary" id="game-again">שחקו שוב</button> <button class="btn ghost" id="game-exit">חזרה לתפריט</button></div>'+
+  '</div>';
+}
+function gameHeaderHTML(mid, right){
+  return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px">'+
+    '<button class="btn ghost sm" id="game-exit">✕ יציאה</button>'+
+    '<span class="pill flat">'+mid+'</span>'+(right ? '<span class="pill accent">'+right+'</span>' : '')+
+  '</div>';
+}
+function timerBarHTML(g){
+  return '<div class="speed-bar"><div class="speed-bar-fill" id="g-bar-fill" style="width:'+Math.max(0, g.timeLeftMs/(g.limitMs||1)*100)+'%"></div></div>';
+}
+/* per-question countdown (survival) */
+function startQuestionTimer(g, onTimeout){
+  if(g.timerId) clearInterval(g.timerId);
+  g.timerId = setInterval(function(){
+    if(game!==g || g.answered || g.done){ clearInterval(g.timerId); g.timerId = null; return; }
+    g.timeLeftMs -= 100;
+    var bar = document.getElementById("g-bar-fill");
+    if(bar) bar.style.width = Math.max(0, g.timeLeftMs/g.limitMs*100)+"%";
+    if(g.timeLeftMs<=0){ clearInterval(g.timerId); g.timerId = null; onTimeout(); }
+  }, 100);
+}
+function fmtClock(ms){ var s = Math.max(0, Math.ceil(ms/1000)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
+function tfButtonsHTML(yesId, noId){
+  return '<div class="vocab-actions" style="margin-top:12px">'+
+    '<button class="btn" id="'+noId+'" style="flex:1; font-size:18px; border-color:var(--warn); color:var(--warn)">✗ לא נכון</button>'+
+    '<button class="btn" id="'+yesId+'" style="flex:1; font-size:18px; border-color:var(--good); color:var(--good-ink)">✓ נכון</button>'+
+  '</div>';
+}
+function tfPairHTML(v, shown){
+  return '<div class="q-card" style="text-align:center">'+
+    '<div class="q-text en" style="font-size:28px; margin-bottom:2px; text-align:center">'+esc(v.w)+'</div>'+
+    '<div style="font-size:20px; color:var(--ink-400); margin:2px 0">=</div>'+
+    '<div class="q-text he" style="font-size:22px; text-align:center">'+bidiText(shown)+'</div>'+
+  '</div>';
+}
+function tfExplainHTML(ok, choice, it){
+  return '<div class="explain">'+(ok ? '✓ נכון! ' : (choice===null ? '⏱ נגמר הזמן. ' : '✗ '))+
+    (it.isTrue ? 'זה התרגום הנכון: ' : 'זה לא התרגום. ')+'<b class="en">'+esc(it.v.w)+'</b> = '+bidiText(it.v.he)+
+    (!it.isTrue && it.from ? '<div style="color:var(--ink-400); margin-top:4px">"'+bidiText(it.shown)+'" זה בעצם <b class="en">'+esc(it.from)+'</b></div>' : '')+
+  '</div>';
+}
+function buildTFItem(v){
+  if(Math.random()<0.5) return {v:v, shown:v.he, isTrue:true};
+  var d = safeDistractors(v, 1)[0];
+  return d ? {v:v, shown:d.he, isTrue:false, from:d.w} : {v:v, shown:v.he, isTrue:true};
+}
+
+/* ---- ✅ true / false sprint: as many right answers as possible in 60 seconds.
+   A wrong answer pauses the clock so the correction can actually be read. ---- */
+var TF_SPRINT_MS = 60000;
+function startTFGame(){
+  var pool = scopedGamePool();
+  if(pool.length<4) return;
+  var g = game = {type:"tf", pool:pool, queue:[], lastWord:null, item:null, correct:0, count:0, streak:0, bestStreak:0,
+    answered:false, choice:null, paused:false, timeLeftMs:TF_SPRINT_MS, limitMs:TF_SPRINT_MS, timerId:null,
+    done:false, missed:[], promoted:{}};
+  g.item = buildTFItem(takeFromQueue(g));
+  g.timerId = setInterval(function(){
+    if(game!==g || g.done){ clearInterval(g.timerId); g.timerId = null; return; }
+    if(g.paused) return;
+    g.timeLeftMs -= 100;
+    var bar = document.getElementById("g-bar-fill"), t = document.getElementById("g-clock");
+    if(bar) bar.style.width = Math.max(0, g.timeLeftMs/g.limitMs*100)+"%";
+    if(t) t.textContent = fmtClock(g.timeLeftMs);
+    if(g.timeLeftMs<=0) finishGame(g, g.correct, true);
+  }, 100);
+}
+function answerTF(saidTrue){
+  var g = game;
+  if(!g || g.type!=="tf" || g.answered || g.done) return;
+  var it = g.item, ok = saidTrue===it.isTrue;
+  g.answered = true; g.choice = saidTrue; g.count++; it.ok = ok;
+  if(ok){
+    /* a 50/50 guess is too weak a signal to promote a word in the review schedule */
+    g.correct++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak); soundCorrect();
+    renderTab();
+    var n = g.count;
+    setTimeout(function(){ if(game===g && g.count===n && !g.done) nextTF(); }, 350);
+  } else {
+    g.streak = 0; g.paused = true; soundWrong(); gameReviewWrong(g, it.v);
+    renderTab();
+  }
+}
+function nextTF(){
+  var g = game;
+  if(!g || g.type!=="tf" || g.done) return;
+  g.item = buildTFItem(takeFromQueue(g));
+  g.answered = false; g.choice = null; g.paused = false;
+  renderTab();
+}
+function tfGameHTML(){
+  var g = game;
+  if(g.done) return gameEndHTML(g, g.correct, ['תשובות נכונות ב-60 שניות', 'דיוק: '+(g.count ? Math.round(100*g.correct/g.count) : 0)+'% · הרצף הכי ארוך: '+g.bestStreak+' 🔥']);
+  var it = g.item;
+  var html = '<div class="card">'+gameHeaderHTML('⏱ <span id="g-clock" class="mono">'+fmtClock(g.timeLeftMs)+'</span> · ✓ '+g.correct, g.streak>=2 ? '🔥 '+g.streak : '')+
+    timerBarHTML(g)+tfPairHTML(it.v, it.shown);
+  if(!g.answered) html += tfButtonsHTML("tf-yes", "tf-no");
+  else {
+    html += tfExplainHTML(it.ok, g.choice, it);
+    if(!it.ok) html += '<div class="hint" style="text-align:center; margin-top:6px">⏸ השעון עצר — קרא את התיקון</div>'+
+      '<div style="margin-top:10px; text-align:left"><button class="btn primary" id="tf-next">המשך →</button></div>';
+  }
+  return html+'</div>';
+}
+
+/* ---- 🔁 synonyms, opposites & odd-one-out (deep meaning work — like the restatement questions) ---- */
+var SYN_ROUNDS = 10;
+function buildSynQuestion(v){
+  var sd = synData(v), types = [];
+  if(sd.syn.length) types.push("syn", "syn");
+  if(sd.syn.length>=2) types.push("odd");
+  if(sd.ant.length) types.push("ant");
+  if(!types.length) return null;
+  var t = types[Math.floor(Math.random()*types.length)];
+  var avoid = [v.w].concat(sd.syn, sd.ant), answer, opts, prompt;
+  if(t==="syn"){
+    answer = sd.syn[Math.floor(Math.random()*sd.syn.length)];
+    opts = safeDistractors(v, 3, avoid).map(function(d){ return d.w; });
+    if(sd.ant.length && Math.random()<0.5) opts[0] = sd.ant[0];   /* the opposite is a tempting trap */
+    prompt = 'איזו מילה הכי קרובה במשמעות ל־';
+  } else if(t==="ant"){
+    answer = sd.ant[Math.floor(Math.random()*sd.ant.length)];
+    opts = safeDistractors(v, 3, avoid).map(function(d){ return d.w; });
+    if(sd.syn.length) opts[0] = sd.syn[0];                        /* a synonym is the classic wrong pick */
+    prompt = 'מה ההפך של ';
+  } else {
+    var two = shuffle(sd.syn.slice()).slice(0,2), odd = safeDistractors(v, 1, avoid)[0];
+    if(!odd) return null;
+    answer = odd.w;
+    opts = [v.w, two[0], two[1]];
+    prompt = 'איזו מילה לא שייכת לקבוצה?';
+  }
+  var seen = {}; seen[answer.toLowerCase()] = 1;
+  opts = opts.filter(function(o){ var k = String(o||'').toLowerCase(); if(!o || seen[k]) return false; seen[k] = 1; return true; });
+  if(opts.length<3){
+    safeDistractors(v, 6, avoid.concat(opts, [answer])).forEach(function(d){ var k = d.w.toLowerCase(); if(opts.length<3 && !seen[k]){ seen[k] = 1; opts.push(d.w); } });
+  }
+  if(opts.length<3) return null;
+  return {v:v, type:t, prompt:prompt, options:shuffle(opts.slice(0,3).concat([answer])), answer:answer};
+}
+function synPickWords(n){
+  var primary, scoped = !!(gamesDaySelection || gameWordOverride), note = '';
+  if(gameWordOverride) primary = pickGameWords(n);
+  else if(gamesDaySelection==="mistakes") primary = weakVocabWords().map(function(w){ return VOCAB[VOCAB_INDEX[w]]; }).filter(Boolean);
+  else if(gamesDaySelection) primary = wordsForDayNumber(gamesDaySelection, gamesRoundSelection);
+  else primary = pickGameWords(n*4);
+  var picked = shuffle(primary.filter(hasSynData)).slice(0, n);
+  if(picked.length<n){
+    var more = shuffle(introducedWords().filter(function(v){ return hasSynData(v) && picked.indexOf(v)<0; })).slice(0, n-picked.length);
+    if(more.length && scoped) note = 'רק ל־'+picked.length+' מהמילים שבחרת יש נרדפות/הפכים — השלמתי ממילים אחרות שלמדת.';
+    picked = picked.concat(more);
+  }
+  if(picked.length<n){
+    var upcoming = [];
+    nextUnlearnedDeckIds(12).forEach(function(id){ DECKS[id].words.forEach(function(v){ if(hasSynData(v) && picked.indexOf(v)<0) upcoming.push(v); }); });
+    if(upcoming.length) note = 'חלק מהמילים עוד לא נלמדו — הצצה למה שמגיע.';
+    picked = picked.concat(shuffle(upcoming).slice(0, n-picked.length));
+  }
+  return {words:picked, note:note};
+}
+function startSynGame(){
+  var pk = synPickWords(SYN_ROUNDS);
+  var qs = pk.words.map(buildSynQuestion).filter(Boolean);
+  if(qs.length<3){ toast("אין עדיין מספיק מילים עם מילים נרדפות"); return; }
+  game = {type:"syn", qs:qs, idx:0, correct:0, streak:0, bestStreak:0, answered:false, selected:null, done:false, missed:[], promoted:{}, note:pk.note};
+}
+function answerSyn(i){
+  var g = game;
+  if(!g || g.type!=="syn" || g.answered || g.done) return;
+  var q = g.qs[g.idx], ok = q.options[i]===q.answer;
+  g.answered = true; g.selected = i; q.ok = ok;
+  /* a miss here may be about the synonym rather than the word itself, so the review schedule
+     isn't touched — missed words are offered for flagging on the results screen instead */
+  if(ok){ g.correct++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak); soundCorrect(); }
+  else { g.streak = 0; soundWrong(); if(g.missed.indexOf(q.v)<0) g.missed.push(q.v); }
+  renderTab();
+}
+function nextSyn(){
+  var g = game;
+  if(!g || g.type!=="syn" || g.done) return;
+  g.idx++; g.answered = false; g.selected = null;
+  if(g.idx>=g.qs.length){ finishGame(g, g.correct, false); return; }
+  renderTab();
+}
+var SYN_TYPE_HE = {syn:"🔁 מילה נרדפת", ant:"↔️ הפך", odd:"🧩 יוצא דופן"};
+function synQuestionHTML(q, answered, selected){
+  var sd = synData(q.v);
+  var head = q.type==="odd"
+    ? '<div class="q-text" style="text-align:center">'+q.prompt+'</div>'
+    : '<div class="q-text" style="text-align:center">'+q.prompt+'<b class="en" style="font-size:22px">'+esc(q.v.w)+'</b>?</div>';
+  var html = '<div class="q-card"><div class="hint" style="text-align:center">'+SYN_TYPE_HE[q.type]+'</div>'+head+
+    optionsHTMLGeneric(q.options, q.answer, answered, selected, false)+'</div>';
+  if(answered){
+    html += '<div class="explain">'+(q.ok ? '✓ נכון! ' : (selected===null ? '⏱ נגמר הזמן. ' : '✗ '))+
+      (q.type==="odd" ? 'המילה שלא שייכת: <b class="en">'+esc(q.answer)+'</b>. השאר קרובות במשמעות ל־' : '')+
+      '<b class="en">'+esc(q.v.w)+'</b> = '+bidiText(q.v.he)+
+      (sd.syn.length ? '<div style="margin-top:4px">נרדפות: <span class="en">'+esc(sd.syn.join(', '))+'</span></div>' : '')+
+      (sd.ant.length ? '<div>הפך: <span class="en">'+esc(sd.ant.join(', '))+'</span></div>' : '')+
+    '</div>';
+  }
+  return html;
+}
+function synGameHTML(){
+  var g = game;
+  if(g.done) return gameEndHTML(g, g.correct+'/'+g.qs.length, ['דיוק: '+Math.round(100*g.correct/g.qs.length)+'%', 'הרצף הכי ארוך: '+g.bestStreak+' 🔥']);
+  var q = g.qs[g.idx];
+  var html = '<div class="card">'+gameHeaderHTML('שאלה '+(g.idx+1)+'/'+g.qs.length, g.streak>=2 ? '🔥 '+g.streak : '')+
+    (g.note && g.idx===0 ? '<div class="hint" style="margin-top:8px">'+g.note+'</div>' : '')+
+    synQuestionHTML(q, g.answered, g.selected);
+  if(g.answered) html += '<div style="margin-top:12px; text-align:left"><button class="btn primary" id="syn-next">'+(g.idx+1<g.qs.length?'המשך →':'סיום')+'</button></div>';
+  return html+'</div>';
+}
+
+/* ---- ❤️ survival: mixed questions until 3 mistakes; the clock gets shorter as the streak grows ---- */
+function startSurvivalGame(){
+  var pool = scopedGamePool();
+  if(pool.length<4) return;
+  game = {type:"survival", pool:pool, queue:[], lastWord:null, lives:3, score:0, correct:0, streak:0, bestStreak:0, count:0,
+    q:null, answered:false, choice:null, timeLeftMs:0, limitMs:1, timerId:null, done:false, missed:[], promoted:{}};
+  nextSurvivalQ(true);
+}
+function buildSurvivalQ(v){
+  var kinds = ["enhe", "heen", "tf"];
+  if(hasSynData(v)) kinds.push("syn");
+  var k = kinds[Math.floor(Math.random()*kinds.length)];
+  if(k==="tf"){ var it = buildTFItem(v); it.kind = "tf"; return it; }
+  if(k==="syn"){ var sq = buildSynQuestion(v); if(sq){ sq.kind = "syn"; return sq; } k = "enhe"; }
+  var ds = safeDistractors(v, 3);
+  if(k==="enhe") return {kind:"enhe", v:v, options:shuffle(ds.map(function(d){ return d.he; }).concat([v.he])), answer:v.he};
+  return {kind:"heen", v:v, options:shuffle(ds.map(function(d){ return d.w; }).concat([v.w])), answer:v.w};
+}
+function survivalLimit(g, kind){
+  var base = kind==="tf" ? 6000 : (kind==="syn" ? 12000 : 9000), min = kind==="tf" ? 2500 : 4000;
+  return Math.max(min, base - g.streak*250);
+}
+function nextSurvivalQ(first){
+  var g = game;
+  if(!g || g.type!=="survival" || g.done) return;
+  g.q = buildSurvivalQ(takeFromQueue(g));
+  g.answered = false; g.choice = null;
+  g.limitMs = survivalLimit(g, g.q.kind); g.timeLeftMs = g.limitMs;
+  startQuestionTimer(g, function(){ answerSurvival(null); });
+  if(!first) renderTab();
+}
+function answerSurvival(choice){
+  var g = game;
+  if(!g || g.type!=="survival" || g.answered || g.done) return;
+  if(g.timerId){ clearInterval(g.timerId); g.timerId = null; }
+  var q = g.q;
+  var ok = choice!==null && (q.kind==="tf" ? choice===q.isTrue : q.options[choice]===q.answer);
+  g.answered = true; g.choice = choice; g.count++; q.ok = ok;
+  if(ok){
+    g.correct++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak);
+    g.score += 10 + 5*Math.floor((g.streak-1)/5);
+    soundCorrect();
+    if(q.kind==="enhe" || q.kind==="heen") gameReviewRight(g, q.v);
+  } else {
+    g.streak = 0; g.lives--; soundWrong();
+    if(q.kind==="syn"){ if(g.missed.indexOf(q.v)<0) g.missed.push(q.v); }
+    else gameReviewWrong(g, q.v);
+  }
+  renderTab();
+  if(ok){ var n = g.count; setTimeout(function(){ if(game===g && g.count===n && g.answered && !g.done) nextSurvivalQ(); }, 600); }
+}
+function continueSurvival(){
+  var g = game;
+  if(!g || g.type!=="survival" || g.done) return;
+  if(g.lives<=0){ finishGame(g, g.score, true); return; }
+  nextSurvivalQ();
+}
+function survivalGameHTML(){
+  var g = game;
+  if(g.done) return gameEndHTML(g, g.score, ['נקודות · '+g.correct+' תשובות נכונות', 'הרצף הכי ארוך: '+g.bestStreak+' 🔥']);
+  var q = g.q, hearts = '';
+  for(var i=0;i<3;i++) hearts += i<g.lives ? '❤️' : '🤍';
+  var html = '<div class="card">'+gameHeaderHTML(hearts+' · '+g.score+' נק׳', g.streak>=2 ? '🔥 '+g.streak : '')+timerBarHTML(g);
+  if(q.kind==="tf"){
+    html += tfPairHTML(q.v, q.shown);
+    if(!g.answered) html += tfButtonsHTML("sv-yes", "sv-no");
+    else html += tfExplainHTML(q.ok, g.choice, q);
+  } else if(q.kind==="syn"){
+    html += synQuestionHTML(q, g.answered, g.choice);
+  } else {
+    var toHe = q.kind==="enhe";
+    html += '<div class="q-card">'+
+      (toHe ? '<div class="q-text en" style="text-align:center; font-size:24px">'+esc(q.v.w)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">מה הפירוש?</div>'
+            : '<div class="q-text he" style="text-align:center; font-size:20px">'+bidiText(q.v.he)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">איזו מילה מתאימה?</div>')+
+      optionsHTMLGeneric(q.options, q.answer, g.answered, g.choice, toHe)+'</div>';
+    if(g.answered) html += '<div class="explain">'+(q.ok ? '✓ נכון! ' : (g.choice===null ? '⏱ נגמר הזמן. ' : '✗ '))+'<b class="en">'+esc(q.v.w)+'</b> = '+bidiText(q.v.he)+'</div>';
+  }
+  if(g.answered && !q.ok){
+    html += '<div style="margin-top:12px; text-align:left"><button class="btn primary" id="sv-next">'+(g.lives>0 ? 'המשך →' : 'לתוצאות →')+'</button></div>';
+  }
+  return html+'</div>';
+}
+
 /* ============================== RENDER SHELL ============================== */
 
 function render(){
@@ -5196,6 +5612,7 @@ function renderTab(){
   if(!c) return;
   if(secondaryView!=="mistakes"){ endStandaloneWordReview(); extraPractice = null; }
   if(secondaryView!=="schedule") endScheduleRun();
+  if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival")) exitGame();
   if(secondaryView==="settings"){
     settingsTab(c);
     c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
@@ -7136,6 +7553,9 @@ function wireTab(){
       if(t==="match") startMatchGame();
       else if(t==="speed") startSpeedGame();
       else if(t==="spell") startSpellGame();
+      else if(t==="tf") startTFGame();
+      else if(t==="syn") startSynGame();
+      else if(t==="survival") startSurvivalGame();
       renderTab();
     };
   });
@@ -7150,8 +7570,32 @@ function wireTab(){
     if(t==="match") startMatchGame();
     else if(t==="speed") startSpeedGame();
     else if(t==="spell") startSpellGame();
+    else if(t==="tf") startTFGame();
+    else if(t==="syn") startSynGame();
+    else if(t==="survival") startSurvivalGame();
     renderTab();
   };
+  if(game && game.type==="tf" && !game.done){
+    var tfy=c.querySelector("#tf-yes"), tfn=c.querySelector("#tf-no"), tfx=c.querySelector("#tf-next");
+    if(tfy) tfy.onclick=function(){ answerTF(true); };
+    if(tfn) tfn.onclick=function(){ answerTF(false); };
+    if(tfx) tfx.onclick=function(){ nextTF(); };
+  }
+  if(game && game.type==="syn" && !game.done){
+    if(!game.answered) c.querySelectorAll(".opt[data-opt]").forEach(function(btn){ btn.onclick=function(){ answerSyn(+btn.getAttribute("data-opt")); }; });
+    var synx=c.querySelector("#syn-next");
+    if(synx) synx.onclick=function(){ nextSyn(); };
+  }
+  if(game && game.type==="survival" && !game.done){
+    if(!game.answered){
+      c.querySelectorAll(".opt[data-opt]").forEach(function(btn){ btn.onclick=function(){ answerSurvival(+btn.getAttribute("data-opt")); }; });
+      var svy=c.querySelector("#sv-yes"), svn=c.querySelector("#sv-no");
+      if(svy) svy.onclick=function(){ answerSurvival(true); };
+      if(svn) svn.onclick=function(){ answerSurvival(false); };
+    }
+    var svx=c.querySelector("#sv-next");
+    if(svx) svx.onclick=function(){ continueSurvival(); };
+  }
   if(game && game.type==="speed" && !game.done){
     c.querySelectorAll(".opt").forEach(function(btn,i){
       btn.onclick=function(){ answerSpeed(i); };
@@ -7293,6 +7737,7 @@ function currentQuizItem(){
   return null;
 }
 function wireQuizOptions(c, isMock){
+  if(secondaryView==="games" || secondaryView==="sims") return;
   var active = isMock ? (quiz && quiz.kind==="mock" && !quiz.done) : (quiz && quiz.kind==="practice" && !quiz.done);
   if(!active) return;
   c.querySelectorAll(".opt").forEach(function(btn){
