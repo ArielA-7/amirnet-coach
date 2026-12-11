@@ -4153,7 +4153,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211231159";
+var BUILD_ID = "20261211232111";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4233,6 +4233,42 @@ function defaultState(){
 
 /* ============================== PERSISTENCE ============================== */
 
+/* Where the user is inside today's flow (card number, flipped side, quiz progress…) is kept
+   on this device only, so a reload — the phone dropping the tab in the background, the update
+   banner, reopening the app — continues from the same spot. */
+var UI_KEY = LS_KEY + "_ui";
+function flowVocabState(){
+  if(scheduleRun && !scheduleRun.suspended) return scheduleRun.saved.vs;
+  if(wordReviewStandalone) return wordReviewStandalone.saved;
+  return vocabState;
+}
+function saveUiSnapshot(){
+  try{
+    if(!studyFlow || !S.onboarded) return;
+    var snap = {day: todayStr(), at: Date.now(), marker: stepMarker(studyFlow.steps[studyFlow.idx]), vs: flowVocabState(),
+      sv: (secondaryView==="sims" ? null : secondaryView), mk: mistakesSection, sd: scheduleOpenDay, gd: gamesDaySelection, gr: gamesRoundSelection};
+    localStorage.setItem(UI_KEY, JSON.stringify(snap));
+  }catch(e){}
+}
+function restoreUiSnapshot(){
+  try{
+    var snap = JSON.parse(localStorage.getItem(UI_KEY) || "null");
+    if(!snap || snap.day!==todayStr()) return;
+    ensureStudyFlow();
+    var cur = stepMarker(studyFlow.steps[studyFlow.idx]);
+    if(snap.vs && JSON.stringify(cur)===JSON.stringify(snap.marker)){
+      if(snap.marker && snap.marker.type==="newdeck" && snap.vs.deckId!==snap.marker.deckId){} else vocabState = snap.vs;
+    }
+    if(Date.now()-(snap.at||0) < 30*60*1000){
+      if(snap.sv) secondaryView = snap.sv;
+      if(snap.mk) mistakesSection = snap.mk;
+      if(snap.sd!==undefined) scheduleOpenDay = snap.sd;
+      if(snap.gd!==undefined){ gamesDaySelection = snap.gd; gamesRoundSelection = snap.gr; }
+    }
+  }catch(e){}
+}
+window.addEventListener("pagehide", saveUiSnapshot);
+document.addEventListener("visibilitychange", function(){ if(document.hidden) saveUiSnapshot(); });
 function loadLocal(){ try{ var raw=localStorage.getItem(LS_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 
@@ -4966,7 +5002,9 @@ function startMatchGame(){
 }
 function flipMatchCard(i){
   var g = game;
-  if(!g || g.done || g.flipped.length>=2) return;
+  if(!g || g.done) return;
+  if(g.wrongFlash.length){ g.wrongFlash=[]; g.flipped=[]; }
+  if(g.flipped.length>=2) return;
   if(g.cards[i].matched || g.flipped.indexOf(i)>=0) return;
   g.flipped.push(i);
   if(g.flipped.length<2){ renderTab(); return; }
@@ -4981,7 +5019,8 @@ function flipMatchCard(i){
   } else {
     g.wrongFlash=g.flipped.slice();
     renderTab();
-    setTimeout(function(){ if(game===g){ g.wrongFlash=[]; g.flipped=[]; renderTab(); } }, 700);
+    var wf = g.wrongFlash;
+    setTimeout(function(){ if(game===g && g.wrongFlash===wf){ g.wrongFlash=[]; g.flipped=[]; renderTab(); } }, GAME_READ_MS);
   }
 }
 function matchGameHTML(){
@@ -5310,6 +5349,7 @@ function buildTFItem(v){
 /* ---- ✅ true / false sprint: as many right answers as possible in 60 seconds.
    A wrong answer pauses the clock so the correction can actually be read. ---- */
 var TF_SPRINT_MS = 60000;
+var GAME_READ_MS = 5000;
 function startTFGame(){
   var pool = scopedGamePool();
   if(pool.length<4) return;
@@ -5332,16 +5372,18 @@ function answerTF(saidTrue){
   if(!g || g.type!=="tf" || g.answered || g.done) return;
   var it = g.item, ok = saidTrue===it.isTrue;
   g.answered = true; g.choice = saidTrue; g.count++; it.ok = ok;
+  /* the clock pauses after every answer so the translation can be read; it moves on by
+     itself after GAME_READ_MS, or right away with the continue button */
+  g.paused = true;
   if(ok){
     /* a 50/50 guess is too weak a signal to promote a word in the review schedule */
     g.correct++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak); soundCorrect();
-    renderTab();
     var n = g.count;
-    setTimeout(function(){ if(game===g && g.count===n && !g.done) nextTF(); }, 350);
+    setTimeout(function(){ if(game===g && g.count===n && g.answered && !g.done) nextTF(); }, GAME_READ_MS);
   } else {
-    g.streak = 0; g.paused = true; soundWrong(); gameReviewWrong(g, it.v);
-    renderTab();
+    g.streak = 0; soundWrong(); gameReviewWrong(g, it.v);
   }
+  renderTab();
 }
 function nextTF(){
   var g = game;
@@ -5358,8 +5400,8 @@ function tfGameHTML(){
     timerBarHTML(g)+tfPairHTML(it.v, it.shown);
   if(!g.answered) html += tfButtonsHTML("tf-yes", "tf-no");
   else {
-    html += tfExplainHTML(it.ok, g.choice, it);
-    if(!it.ok) html += '<div class="hint" style="text-align:center; margin-top:6px">⏸ השעון עצר — קרא את התיקון</div>'+
+    html += tfExplainHTML(it.ok, g.choice, it)+
+      '<div class="hint" style="text-align:center; margin-top:6px">⏸ השעון עצר'+(it.ok ? ' — ממשיך לבד בעוד 5 שניות' : ' — קרא את התיקון')+'</div>'+
       '<div style="margin-top:10px; text-align:left"><button class="btn primary" id="tf-next">המשך →</button></div>';
   }
   return html+'</div>';
@@ -5522,7 +5564,7 @@ function answerSurvival(choice){
     else gameReviewWrong(g, q.v);
   }
   renderTab();
-  if(ok){ var n = g.count; setTimeout(function(){ if(game===g && g.count===n && g.answered && !g.done) nextSurvivalQ(); }, 600); }
+  if(ok){ var n = g.count; setTimeout(function(){ if(game===g && g.count===n && g.answered && !g.done) continueSurvival(); }, GAME_READ_MS); }
 }
 function continueSurvival(){
   var g = game;
@@ -5550,8 +5592,9 @@ function survivalGameHTML(){
       optionsHTMLGeneric(q.options, q.answer, g.answered, g.choice, toHe)+'</div>';
     if(g.answered) html += '<div class="explain">'+(q.ok ? '✓ נכון! ' : (g.choice===null ? '⏱ נגמר הזמן. ' : '✗ '))+'<b class="en">'+esc(q.v.w)+'</b> = '+bidiText(q.v.he)+'</div>';
   }
-  if(g.answered && !q.ok){
-    html += '<div style="margin-top:12px; text-align:left"><button class="btn primary" id="sv-next">'+(g.lives>0 ? 'המשך →' : 'לתוצאות →')+'</button></div>';
+  if(g.answered){
+    html += (q.ok ? '<div class="hint" style="text-align:center; margin-top:6px">ממשיך לבד בעוד 5 שניות</div>' : '')+
+      '<div style="margin-top:12px; text-align:left"><button class="btn primary" id="sv-next">'+(g.lives>0 ? 'המשך →' : 'לתוצאות →')+'</button></div>';
   }
   return html+'</div>';
 }
@@ -5611,7 +5654,9 @@ function renderTab(){
   var c=document.getElementById("tabcontent");
   if(!c) return;
   if(secondaryView!=="mistakes"){ endStandaloneWordReview(); extraPractice = null; }
-  if(secondaryView!=="schedule") endScheduleRun();
+  if(secondaryView!=="schedule") suspendScheduleRun();
+  else resumeScheduleRun();
+  saveUiSnapshot();
   if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival")) exitGame();
   if(secondaryView==="settings"){
     settingsTab(c);
@@ -5669,7 +5714,7 @@ function renderTab(){
 }
 function wireSecondaryClose(c){
   var cs=c.querySelector("#close-secondary");
-  if(cs) cs.onclick=function(){ stopSim(); simShowResult=null; secondaryView=null; exitGame(); endStandaloneWordReview(); extraPractice=null; endScheduleRun(); renderTab(); };
+  if(cs) cs.onclick=function(){ stopSim(); simShowResult=null; secondaryView=null; exitGame(); endStandaloneWordReview(); extraPractice=null; suspendScheduleRun(); renderTab(); };
 }
 
 /* ============================== ONBOARDING ============================== */
@@ -5937,8 +5982,27 @@ function startScheduleRun(type, id){
   quiz = null; pendingDoneId = null; game = null; gameWordOverride = null;
   if(type==="deck") vocabState = {mode:"browse", deckId:id, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
 }
+function suspendScheduleRun(){
+  if(!scheduleRun || scheduleRun.suspended) return;
+  if(game && game.timerId) clearInterval(game.timerId);
+  scheduleRun.runState = {vs:vocabState, quiz:quiz, pend:pendingDoneId, gwo:gameWordOverride};
+  var s = scheduleRun.saved;
+  vocabState = s.vs; quiz = s.quiz; pendingDoneId = s.pend;
+  S.progress.activeQuiz = s.aq; S.progress.activePendingDoneId = s.ap;
+  game = s.game; gameWordOverride = s.gwo;
+  scheduleRun.suspended = true;
+}
+function resumeScheduleRun(){
+  if(!scheduleRun || !scheduleRun.suspended) return;
+  scheduleRun.saved = {vs: JSON.parse(JSON.stringify(vocabState)), quiz: quiz, pend: pendingDoneId,
+    aq: S.progress.activeQuiz, ap: S.progress.activePendingDoneId, game: game, gwo: gameWordOverride};
+  var r = scheduleRun.runState;
+  vocabState = r.vs; quiz = r.quiz; pendingDoneId = r.pend; game = null; gameWordOverride = r.gwo;
+  scheduleRun.suspended = false;
+}
 function endScheduleRun(){
   if(!scheduleRun) return;
+  if(scheduleRun.suspended){ scheduleRun = null; return; }
   var s = scheduleRun.saved;
   vocabState = s.vs; quiz = s.quiz; pendingDoneId = s.pend;
   S.progress.activeQuiz = s.aq; S.progress.activePendingDoneId = s.ap;
@@ -6903,6 +6967,7 @@ function renderDeckQuiz(container){
   if(nb) nb.onclick=function(){ nextDeckQuizQuestion(); renderTab(); };
 }
 function renderDeckGames(container){
+  if(!gameWordOverride && vocabState.weakList && vocabState.weakList.length) gameWordOverride = vocabState.weakList.slice();
   container.innerHTML = '<div class="card" style="margin-bottom:14px">'+
     '<div class="section-title">תרגול ממוקד על מילים שסימנתם ('+vocabState.weakList.length+')</div>'+
     '<div class="hint">שחקו כמה שתרצו באחד מהמשחקים למטה. כשתרגישו מוכנים — לחצו "בדקו אותי שוב" כדי להמשיך.</div>'+
@@ -7893,7 +7958,7 @@ initPersistence(function(){
       if(!imported) toast("קוד הסנכרון לא תקין");
     }
   }
-  if(!imported) render();
+  if(!imported){ restoreUiSnapshot(); render(); }
 });
 
 })();
