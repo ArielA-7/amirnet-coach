@@ -259,6 +259,8 @@
 <div id="app"></div>
 <div class="toast" id="toast"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 (function(){
 document.documentElement.setAttribute("dir","rtl");
@@ -4036,7 +4038,16 @@ PASSAGES.forEach(function(p){ p.qs.forEach(function(q){ ITEMS_BY_ID[q.id]={type:
 
 var S = null;           // app state
 var DB=null, USER=null, UID=null, DOCREF=null;
-var APP_VERSION = "1.2.0";
+var FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC3cjU_280ktvXP-mp9ED72qSf3-lo-OdU",
+  authDomain: "amirnet-coach.firebaseapp.com",
+  projectId: "amirnet-coach",
+  storageBucket: "amirnet-coach.firebasestorage.app",
+  messagingSenderId: "300972107327",
+  appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
+};
+var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
+var APP_VERSION = "1.3.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4074,6 +4085,7 @@ function defaultState(){
     dailyMinutes:30, daysPerWeek:5,
     startLevelIdx:2, targetLevelIdx:5,
     soundOn:true,
+    updatedAt:0,
     plan:[],
     progress:{ completedIds:[], vocabKnown:{}, quizHistory:[], mockHistory:[], mistakes:{},
       vocabSR:{}, deckState:{}, reviewLog:{} },
@@ -4106,32 +4118,49 @@ function importSyncCode(code){
 function scheduleSave(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){
+    S.updatedAt = Date.now();
     saveLocal();
     if(DOCREF){ DOCREF.set(S).catch(function(){}); }
   }, 450);
 }
 
+function startLiveSync(){
+  if(!DOCREF) return;
+  DOCREF.onSnapshot(function(snap){
+    if(snap.metadata.hasPendingWrites) return;
+    var remote = snap.data();
+    if(remote && (remote.updatedAt||0) > (S.updatedAt||0)){
+      S = remote;
+      saveLocal();
+      studyFlow = null;
+      settingsOpen = false;
+      render();
+    }
+  }, function(){ syncStatus = "local-only"; });
+}
+
 function initPersistence(cb){
   var fallback = loadLocal() || defaultState();
-  if(typeof claude === "undefined" || !claude.use){ S=fallback; cb(); return; }
+  if(typeof firebase === "undefined"){ syncStatus="local-only"; S=fallback; cb(); return; }
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    DB = firebase.firestore();
+    DOCREF = DB.collection("amirnet").doc("state");
+  }catch(e){ syncStatus="local-only"; S=fallback; cb(); return; }
   var settled=false;
-  var timer=setTimeout(function(){ if(!settled){ settled=true; S=fallback; cb(); } }, 4000);
-  Promise.all([claude.use("db"), claude.use("user")]).then(function(res){
-    DB=res[0]; USER=res[1];
-    if(!DB || !USER){ if(!settled){ settled=true; clearTimeout(timer); S=fallback; cb(); } return; }
-    return USER.id().then(function(id){
-      if(!id){ if(!settled){ settled=true; clearTimeout(timer); S=fallback; cb(); } return; }
-      UID=id;
-      DOCREF = DB.collection("data/users/"+UID).doc("state");
-      return DOCREF.get().then(function(snap){
-        if(settled) return;
-        settled=true; clearTimeout(timer);
-        S = (snap.exists && snap.data()) ? snap.data() : fallback;
-        cb();
-      });
-    });
+  var timer=setTimeout(function(){
+    if(!settled){ settled=true; syncStatus="local-only"; S=fallback; startLiveSync(); cb(); }
+  }, 6000);
+  DOCREF.get().then(function(snap){
+    if(settled) return;
+    settled=true; clearTimeout(timer);
+    var remote = snap.exists ? snap.data() : null;
+    S = (remote && (remote.updatedAt||0) >= (fallback.updatedAt||0)) ? remote : fallback;
+    syncStatus = "connected";
+    startLiveSync();
+    cb();
   }).catch(function(){
-    if(!settled){ settled=true; clearTimeout(timer); S=fallback; cb(); }
+    if(!settled){ settled=true; clearTimeout(timer); syncStatus="local-only"; S=fallback; startLiveSync(); cb(); }
   });
 }
 
@@ -5337,8 +5366,13 @@ function settingsTab(container){
   '</div>'+
   '<div class="card" style="margin-top:16px">'+
     '<div class="section-title">סנכרון בין מכשירים</div>'+
-    '<p class="hint" style="margin-top:0">הנתונים (התוכנית, ההתקדמות, המילים שנלמדו) נשמרים במכשיר הזה בלבד. כדי להעביר את ההתקדמות למכשיר אחר (למשל מהמחשב לפלאפון), לחץ על "ייצוא", ואז פתח את הקישור או הדבק את הקוד במכשיר השני, בהגדרות → ייבוא.</p>'+
-    '<button class="btn primary" id="sync-export">ייצוא קוד סנכרון</button>'+
+    (syncStatus==="connected" ?
+      '<div class="pill good" style="margin-bottom:10px">מחובר לענן ✓ — הנתונים מסתנכרנים אוטומטית בין כל המכשירים</div>' :
+      syncStatus==="connecting" ?
+      '<div class="pill flat" style="margin-bottom:10px">מתחבר לענן…</div>' :
+      '<div class="pill warn" style="margin-bottom:10px">לא מחובר לענן כרגע — הנתונים נשמרים רק במכשיר הזה</div>')+
+    '<p class="hint" style="margin-top:0">כשהסנכרון מחובר (✓ בירוק), אין צורך לעשות כלום — כל שינוי במחשב או בפלאפון מופיע אוטומטית בשני המכשירים תוך שניות. אם אינך מחובר, אפשר להשתמש בייצוא/ייבוא ידני כגיבוי.</p>'+
+    '<button class="btn primary" id="sync-export">ייצוא קוד סנכרון (גיבוי ידני)</button>'+
     '<div id="sync-export-box" style="display:none; margin-top:12px">'+
       '<label>קישור לפתיחה במכשיר השני</label>'+
       '<input type="text" id="sync-link" readonly style="width:100%; margin-bottom:8px">'+
