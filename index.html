@@ -4036,7 +4036,7 @@ PASSAGES.forEach(function(p){ p.qs.forEach(function(q){ ITEMS_BY_ID[q.id]={type:
 
 var S = null;           // app state
 var DB=null, USER=null, UID=null, DOCREF=null;
-var APP_VERSION = "1.1.0";
+var APP_VERSION = "1.2.0";
 var LS_KEY = "amirnet_coach_state_v1";
 var saveTimer = null;
 var view = {tab:"dash"};
@@ -4085,6 +4085,23 @@ function defaultState(){
 
 function loadLocal(){ try{ var raw=localStorage.getItem(LS_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
 function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+
+function exportSyncCode(){
+  return btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+}
+function importSyncCode(code){
+  try{
+    var json = decodeURIComponent(escape(atob(code.trim())));
+    var obj = JSON.parse(json);
+    if(!obj || typeof obj!=="object" || !("plan" in obj)) return false;
+    S = obj;
+    saveLocal();
+    studyFlow = null;
+    settingsOpen = false;
+    render();
+    return true;
+  }catch(e){ return false; }
+}
 
 function scheduleSave(){
   clearTimeout(saveTimer);
@@ -5319,6 +5336,23 @@ function settingsTab(container){
     '</label>'+
   '</div>'+
   '<div class="card" style="margin-top:16px">'+
+    '<div class="section-title">סנכרון בין מכשירים</div>'+
+    '<p class="hint" style="margin-top:0">הנתונים (התוכנית, ההתקדמות, המילים שנלמדו) נשמרים במכשיר הזה בלבד. כדי להעביר את ההתקדמות למכשיר אחר (למשל מהמחשב לפלאפון), לחץ על "ייצוא", ואז פתח את הקישור או הדבק את הקוד במכשיר השני, בהגדרות → ייבוא.</p>'+
+    '<button class="btn primary" id="sync-export">ייצוא קוד סנכרון</button>'+
+    '<div id="sync-export-box" style="display:none; margin-top:12px">'+
+      '<label>קישור לפתיחה במכשיר השני</label>'+
+      '<input type="text" id="sync-link" readonly style="width:100%; margin-bottom:8px">'+
+      '<button class="btn sm" id="sync-copy-link">העתק קישור</button>'+
+      '<label style="margin-top:12px; display:block">או קוד טקסט לייבוא ידני</label>'+
+      '<textarea id="sync-code-out" readonly style="width:100%; height:70px"></textarea>'+
+    '</div>'+
+    '<div style="margin-top:18px; border-top:1px solid var(--line); padding-top:14px">'+
+      '<label>ייבוא קוד סנכרון</label>'+
+      '<textarea id="sync-code-in" style="width:100%; height:70px" placeholder="הדבק כאן את קוד הסנכרון מהמכשיר האחר"></textarea>'+
+      '<div style="margin-top:8px"><button class="btn" id="sync-import">ייבוא (ידרוס את הנתונים במכשיר הזה)</button></div>'+
+    '</div>'+
+  '</div>'+
+  '<div class="card" style="margin-top:16px">'+
     '<div class="section-title">טבלת רמות אמירנט</div>'+
     '<div class="table-wrap"><table class="levels-table"><tr><th>רמה</th><th>טווח ציון</th></tr>'+
     LEVELS.slice().reverse().map(function(L){return '<tr><td>'+L.he+'</td><td class="en">'+L.lo+' – '+L.hi+'</td></tr>';}).join('')+
@@ -5392,6 +5426,30 @@ function wireTab(){
       markDone(md.id,true);
     }
     advanceStudyStep();
+  };
+
+  var syncExport=c.querySelector("#sync-export");
+  if(syncExport) syncExport.onclick=function(){
+    var code = exportSyncCode();
+    var box=c.querySelector("#sync-export-box");
+    box.style.display="block";
+    c.querySelector("#sync-code-out").value = code;
+    c.querySelector("#sync-link").value = location.origin+location.pathname+'#sync='+encodeURIComponent(code);
+  };
+  var syncCopyLink=c.querySelector("#sync-copy-link");
+  if(syncCopyLink) syncCopyLink.onclick=function(){
+    var inp=c.querySelector("#sync-link");
+    inp.select();
+    if(navigator.clipboard) navigator.clipboard.writeText(inp.value).then(function(){ toast("הקישור הועתק"); }).catch(function(){ toast("סמן והעתק ידנית"); });
+    else toast("סמן והעתק ידנית");
+  };
+  var syncImport=c.querySelector("#sync-import");
+  if(syncImport) syncImport.onclick=function(){
+    var code = c.querySelector("#sync-code-in").value;
+    if(!code.trim()){ toast("הדבק קוד קודם"); return; }
+    if(!confirm("פעולה זו תחליף את כל הנתונים במכשיר הזה בנתונים מהקוד. להמשיך?")) return;
+    var ok = importSyncCode(code);
+    toast(ok ? "הנתונים יובאו בהצלחה" : "קוד לא תקין");
   };
 
   var stSave=c.querySelector("#st-save");
@@ -5477,7 +5535,16 @@ initPersistence(function(){
   if(S.soundOn===undefined) S.soundOn = true;
   if(!S.rot) S.rot = {sentence:0, restatement:0, reading:0, vocab:0};
   migrateVocabKnownToSR();
-  render();
+  var imported=false;
+  if(location.hash.indexOf('#sync=')===0){
+    var syncCode = decodeURIComponent(location.hash.slice(6));
+    history.replaceState(null, '', location.pathname+location.search);
+    if(confirm("זוהה קוד סנכרון בקישור. לייבא את הנתונים ולהחליף את הנתונים הקיימים במכשיר הזה?")){
+      imported = importSyncCode(syncCode);
+      if(!imported) toast("קוד הסנכרון לא תקין");
+    }
+  }
+  if(!imported) render();
 });
 
 })();
