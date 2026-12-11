@@ -5745,9 +5745,9 @@ function distractorsHe(correctWord, n){
 function distractorsEn(correctWord, n){
   return shuffle(VOCAB.filter(function(v){return v.w!==correctWord;})).slice(0,n).map(function(v){return v.w;});
 }
-function buildDrillItem(word){
+function buildDrillItem(word, forceToHebrew){
   var v = VOCAB.find(function(x){return x.w===word;});
-  var toHebrew = Math.random()<0.5;
+  var toHebrew = forceToHebrew===true || Math.random()<0.5;
   if(toHebrew){
     return {word:word, toHebrew:true, prompt:v.w, options:shuffle(distractorsHe(word,3).concat([v.he])), answer:v.he};
   }
@@ -5832,13 +5832,13 @@ function vocabTab(container){
    scoped games on just those words, then a short retest ---- */
 function startDeckQuiz(deckId){
   var words = DECKS[deckId].words.map(function(v){return v.w;});
-  var queue = words.map(buildDrillItem);
+  var queue = words.map(function(w){ return buildDrillItem(w, true); });
   vocabState.mode="deckQuiz";
   vocabState.weakList = [];
   vocabState.deckQuiz = {deckId:deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
 }
 function startDeckRetest(){
-  var queue = vocabState.weakList.map(buildDrillItem);
+  var queue = vocabState.weakList.map(function(w){ return buildDrillItem(w, true); });
   vocabState.mode="deckRetest";
   vocabState.weakList = [];
   vocabState.deckQuiz = {deckId:vocabState.deckId, queue:shuffle(queue), idx:0, answered:false, selected:null, flaggedThis:false};
