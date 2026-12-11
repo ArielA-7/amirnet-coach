@@ -4153,7 +4153,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261211221528";
+var BUILD_ID = "20261211221949";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4884,6 +4884,14 @@ function pickGameWords(n){
     }
     return shuffle(forced);
   }
+  if(gamesDaySelection==="mistakes"){
+    /* only my mistakes (words to learn); padded with other learned words if there are too few for a full game */
+    var mPool = weakVocabWords().map(function(w){ return VOCAB[VOCAB_INDEX[w]]; }).filter(Boolean);
+    mPool = shuffle(mPool).slice(0, Math.max(n, 0) || mPool.length);
+    var need3 = n - mPool.length;
+    if(need3>0) mPool = mPool.concat(shuffle(pool.filter(function(v){ return mPool.indexOf(v)===-1; })).slice(0, need3));
+    return shuffle(mPool);
+  }
   if(gamesDaySelection){
     var dayPool = wordsForDayNumber(gamesDaySelection, gamesRoundSelection);
     var need2 = Math.max(n, dayPool.length) - dayPool.length;
@@ -4915,16 +4923,20 @@ function gamesMenuHTML(){
     return '<div class="card empty">למדו לפחות 6 מילים (דרך "הכרת מילים חדשות") כדי לפתוח את משחקי הזיכרון 🎮</div>';
   }
   var days = learnedDayNumbers();
+  var mCount = weakVocabWords().length;
   var daySelectHtml = '<option value="">🔀 רנדומלי (מכל המילים שנלמדו)</option>'+
+    '<option value="mistakes" '+(gamesDaySelection==="mistakes"?'selected':'')+(mCount?'':' disabled')+'>📝 רק הטעויות שלי ('+(mCount||'אין כרגע')+')</option>'+
     days.map(function(d){ return '<option value="'+d+'" '+(gamesDaySelection===d?'selected':'')+'>יום '+d+'</option>'; }).join('');
-  var rounds = gamesDaySelection ? learnedRoundsForDay(gamesDaySelection) : [];
+  var byDay = gamesDaySelection && gamesDaySelection!=="mistakes";
+  var rounds = byDay ? learnedRoundsForDay(gamesDaySelection) : [];
   var roundSelectHtml = '<option value="">כל הסבבים של היום</option>'+
     rounds.map(function(r){ return '<option value="'+r+'" '+(gamesRoundSelection===r?'selected':'')+'>סבב '+r+'</option>'; }).join('');
   return '<div class="card">'+
     '<div class="section-title">משחקי זיכרון</div>'+
     '<div class="hint" style="margin-bottom:10px">כל המשחקים מתרגלים מילים שכבר פגשתם, עם דגש על המילים שקשה לכם איתן</div>'+
-    (days.length ? '<div class="field" style="margin-bottom:12px"><label>לתרגל לפי יום / יום וסבב / רנדומלי</label><select id="games-day-select">'+daySelectHtml+'</select>'+
-      (gamesDaySelection ? '<select id="games-round-select" style="margin-top:8px">'+roundSelectHtml+'</select>' : '')+'</div>' : '')+
+    (days.length ? '<div class="field" style="margin-bottom:12px"><label>לתרגל לפי יום / יום וסבב / רק טעויות / רנדומלי</label><select id="games-day-select">'+daySelectHtml+'</select>'+
+      (byDay ? '<select id="games-round-select" style="margin-top:8px">'+roundSelectHtml+'</select>' : '')+
+      (gamesDaySelection==="mistakes" && mCount<6 ? '<div class="hint" style="margin-top:6px">יש רק '+mCount+' מילים בטעויות — המשחק ישלים במילים אחרות שלמדת.</div>' : '')+'</div>' : '')+
     '<div class="choice-grid">'+
       '<div class="choice" data-game="match"><div class="t">🧠 זיכרון קלפים</div><div class="d">למצוא זוגות מילה-תרגום</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
@@ -7081,7 +7093,7 @@ function wireTab(){
   var xpd = c.querySelector("#xp-done");
   if(xpd) xpd.onclick=function(){ extraPractice=null; renderTab(); };
   var gds = c.querySelector("#games-day-select");
-  if(gds) gds.onchange=function(){ gamesDaySelection = gds.value ? +gds.value : null; gamesRoundSelection = null; renderTab(); };
+  if(gds) gds.onchange=function(){ gamesDaySelection = gds.value==="mistakes" ? "mistakes" : (gds.value ? +gds.value : null); gamesRoundSelection = null; renderTab(); };
   var grs = c.querySelector("#games-round-select");
   if(grs) grs.onchange=function(){ gamesRoundSelection = grs.value ? +grs.value : null; };
   c.querySelectorAll("details[data-mkey]").forEach(function(d){
