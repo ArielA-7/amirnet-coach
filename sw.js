@@ -2,6 +2,8 @@ var SHELL_CACHE = "amirnet-shell-v1";
 var IMG_CACHE = "amirnet-img-v1";
 var FONT_CACHE = "amirnet-fonts-v1";
 
+var COURSE_CACHE = "hw-courses-v1";
+
 var SHELL_URLS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", function(e){
@@ -13,7 +15,7 @@ self.addEventListener("activate", function(e){
   e.waitUntil(
     caches.keys().then(function(keys){
       return Promise.all(keys.map(function(k){
-        if(k !== SHELL_CACHE && k !== IMG_CACHE && k !== FONT_CACHE){
+        if(k !== SHELL_CACHE && k !== IMG_CACHE && k !== FONT_CACHE && k !== COURSE_CACHE){
           return caches.delete(k);
         }
       }));
@@ -23,7 +25,7 @@ self.addEventListener("activate", function(e){
 
 self.addEventListener("message", function(e){
   if(e.data && e.data.type === "start-precache"){
-    e.waitUntil ? e.waitUntil(precacheAllImages()) : precacheAllImages();
+    e.waitUntil ? e.waitUntil(precacheAll(e.data.modes)) : precacheAll(e.data.modes);
   }
 });
 
@@ -33,44 +35,46 @@ async function notifyClients(msg){
 }
 
 var precaching = false;
-async function precacheAllImages(){
+/* Saves every word photo and every course file (their drawings are inside them) for the modes this user has.
+   Only what is missing or changed is fetched, and the page hears about it only when there is something to fetch. */
+var COURSE_OF = {psycho:"psycho", hebnum:"psycho", market:"market", devops:"devops", lab:"devops", speech:"speech", calm:"calm"};
+async function precacheAll(modes){
   if(precaching) return;
   precaching = true;
   try{
-    var res = await fetch("img-manifest.json", {cache:"no-store"});
-    if(!res.ok) return;
-    var urls = await res.json();
-    var cache = await caches.open(IMG_CACHE);
+    var can = function(m){ return !modes || modes.indexOf(m) !== -1; };
+    var got = await Promise.all(["img-manifest.json", "courses-manifest.json"].map(function(f){ return fetch(f, {cache:"no-store"}).then(function(r){ if(!r.ok) throw 0; return r.json(); }); }));
+    var urls = got[0], files = got[1];
+    var imgs = await caches.open(IMG_CACHE), courses = await caches.open(COURSE_CACHE);
+    var full = function(u){ return new URL(u, self.registration.scope).href; };
+    var have = {}, wanted = {}; (await imgs.keys()).forEach(function(rq){ have[rq.url] = 1; });
+    urls.forEach(function(u){ wanted[full(u)] = 1; });
     // Hebrew word photos that were withdrawn or replaced: remove them from the device too
-    try{
-      var wanted = {}; urls.forEach(function(u){ wanted[new URL(u, self.registration.scope).href] = 1; });
-      var cached = await cache.keys();
-      await Promise.all(cached.map(function(rq){ if(rq.url.indexOf("/img/heb/") !== -1 && !wanted[rq.url]) return cache.delete(rq); }));
-    }catch(e){}
-    var total = urls.length, done = 0, downloaded = 0;
-    var CONCURRENCY = 3;
-    var idx = 0;
-    await notifyClients({type:"precache-start", total: total});
+    await Promise.all(Object.keys(have).filter(function(u){ return u.indexOf("/img/heb/") !== -1 && !wanted[u]; }).map(function(u){ return imgs.delete(u); }));
+    var jobs = [], total = 0;
+    Object.keys(files).forEach(function(f){ /* courses first: they are small and matter most */
+      if(!can(COURSE_OF[f.split(/[._]/)[0]] || "")) return;
+      total++; jobs.push({u:"courses/"+f, v:files[f]});
+    });
+    jobs = (await Promise.all(jobs.map(function(j){ return courses.match(j.u).then(function(h){ return h && h.headers.get("x-hw-ver") === j.v ? null : j; }); }))).filter(Boolean);
+    urls.forEach(function(u){ if(!can(u.indexOf("img/heb/") === 0 ? "psycho" : "amirnet")) return; total++; if(!have[full(u)]) jobs.push({u:u}); });
+    var failed = 0, n = 0, done = total - jobs.length, idx = 0;
+    if(jobs.length) await notifyClients({type:"precache-start", total:total, done:done, missing:jobs.length});
     async function worker(){
-      while(idx < urls.length){
-        var url = urls[idx++];
+      while(idx < jobs.length){
+        var j = jobs[idx++];
         try{
-          var hit = await cache.match(url);
-          if(!hit){
-            var r = await fetch(url);
-            if(r && r.ok){ await cache.put(url, r); downloaded++; }
-          }
-        }catch(e){}
-        done++;
-        if(done % 40 === 0 || done === total){
-          notifyClients({type:"precache-progress", done: done, total: total});
-        }
+          var r = await fetch(j.u, j.v ? {cache:"no-cache"} : {});
+          if(!r.ok) throw 0;
+          if(j.v) await courses.put(j.u, new Response(await r.arrayBuffer(), {headers:{"content-type":r.headers.get("content-type") || "text/plain", "x-hw-ver":j.v}}));
+          else await imgs.put(j.u, r);
+          done++; n++;
+        }catch(e){ failed++; }
+        if((n + failed) % 40 === 0) notifyClients({type:"precache-progress", done:done, total:total});
       }
     }
-    var workers = [];
-    for(var i=0;i<CONCURRENCY;i++) workers.push(worker());
-    await Promise.all(workers);
-    notifyClients({type:"precache-complete", total: total, downloaded: downloaded});
+    await Promise.all([worker(), worker(), worker()]);
+    await notifyClients({type:"precache-complete", total:total, done:done, downloaded:n, failed:failed});
   }catch(e){}
   finally{ precaching = false; }
 }
@@ -123,7 +127,8 @@ self.addEventListener("fetch", function(e){
   if(url.origin === self.location.origin){
     var nav = req.mode === "navigate";
     var saved = function(){
-      return caches.match(req, {ignoreSearch: nav}).then(function(hit){ return hit || (nav ? caches.match("./index.html") : undefined); });
+      var any = function(){ return caches.match(req, {ignoreSearch: nav}); };
+      return (url.pathname.indexOf("/courses/") !== -1 ? caches.open(COURSE_CACHE).then(function(c){ return c.match(url.origin + url.pathname); }).then(function(h){ return h || any(); }) : any()).then(function(hit){ return hit || (nav ? caches.match("./index.html") : undefined); });
     };
     var net = fetch(req, {cache:"no-cache"}).then(function(res){
       if(res && res.ok && !/[?&](v|nc)=/.test(url.search)){

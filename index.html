@@ -4371,8 +4371,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.16";
-var BUILD_ID = "20261212222317";
+var APP_VERSION = "1.17";
+var BUILD_ID = "20261212222804";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -9806,6 +9806,7 @@ function migrateVocabKnownToSR(){
 
 /* ============================== BOOT ============================== */
 
+var offlineSt = null;
 if("serviceWorker" in navigator){
   window.addEventListener("load", function(){
     navigator.serviceWorker.register("sw.js").catch(function(){});
@@ -9814,16 +9815,17 @@ if("serviceWorker" in navigator){
     if(WHO && !c.saveData && c.type!=="cellular") setTimeout(requestPrecacheResume, 25000);
   });
   navigator.serviceWorker.addEventListener("message", function(e){
-    var m = e.data || {};
+    var m = e.data || {}, told = false; try{ told = !!localStorage.getItem("hw_offline_ok"); }catch(x){}
     if(m.type === "precache-start"){
-      toast("שומר את כל התמונות למכשיר לשימוש בלי רשת…");
-      renderOfflineImgStatus(0, m.total, false);
+      if(!told) toast("שומר את התמונות והקורסים למכשיר, לשימוש בלי רשת…"); /* said once, on the first download only */
+      offlineSt = [m.done||0, m.total, false];
     } else if(m.type === "precache-progress"){
-      renderOfflineImgStatus(m.done, m.total, false);
+      offlineSt = [m.done, m.total, false];
     } else if(m.type === "precache-complete"){
-      toast("כל התמונות שמורות במכשיר ✓ זמינות גם בלי רשת");
-      renderOfflineImgStatus(m.total, m.total, true);
-    }
+      offlineSt = [m.done===undefined ? m.total : m.done, m.total, !m.failed];
+      if(!m.failed){ try{ localStorage.setItem("hw_offline_ok", "1"); }catch(x){} if(!told && m.downloaded) toast("הכול שמור במכשיר ✓ זמין גם בלי רשת"); }
+    } else return;
+    renderOfflineImgStatus.apply(null, offlineSt);
   });
 }
 
@@ -9848,7 +9850,9 @@ document.getElementById("yg-modal-close").addEventListener("click", hideYouglish
 function requestPrecacheResume(){
   if(!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.ready.then(function(reg){
-    if(reg.active) reg.active.postMessage({type:"start-precache"});
+    /* ask the browser not to clear the saved files when the phone is short of space */
+    if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+    if(reg.active) reg.active.postMessage({type:"start-precache", modes:MODES.map(function(m){ return m.k; }).filter(userCan)});
   }).catch(function(){});
 }
 
@@ -9857,14 +9861,14 @@ function renderOfflineImgStatus(done, total, complete){
   if(!el) return;
   var bar = document.getElementById("offline-img-bar");
   var fill = document.getElementById("offline-img-bar-fill");
-  if(complete || (total && done>=total)){
+  if(complete){
     el.className = "pill good";
-    el.textContent = "✓ כל "+total+" התמונות שמורות במכשיר — עובד גם בלי רשת";
+    el.textContent = "✓ כל התמונות והקורסים שמורים במכשיר ("+total+" קבצים). עובד גם בלי רשת";
     if(bar) bar.style.display = "none";
   } else if(total){
     var pct = Math.round(done/total*100);
     el.className = "pill accent";
-    el.textContent = "מוריד תמונות לשימוש אופליין… "+done+" / "+total+" ("+pct+"%)";
+    el.textContent = "מוריד לשימוש בלי רשת… "+done+" / "+total+" ("+pct+"%)";
     if(bar){ bar.style.display="block"; }
     if(fill){ fill.style.width = pct+"%"; }
   } else {
