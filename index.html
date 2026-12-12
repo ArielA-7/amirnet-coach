@@ -4294,7 +4294,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212144117";
+var BUILD_ID = "20261212144529";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -6259,18 +6259,10 @@ function wireCourse(root, cid){
   };
 }
 /* ---------------- read aloud ----------------
-   Reads a whole lesson with the device's own voice, marks the sentence and the word being read, and shows it as a
-   caption. Sentences are sent one at a time: long texts are cut off on some phones, and pause() does not work on Android. */
-var rd_ = {on:false, play:false, id:null, i:0, u:[], tok:0, utt:null, end:false, touch:0, msg:""};
+   Reads a whole lesson in one natural voice, marks the sentence being read and shows it as a caption. */
+var rd_ = {on:false, play:false, id:null, i:0, u:[], tok:0, end:false, touch:0, msg:""};
 var rdPref = (function(){ try{ return JSON.parse(localStorage.getItem("hw_read")||"null") || {}; }catch(e){ return {}; } })();
 function rdSavePref(){ try{ localStorage.setItem("hw_read", JSON.stringify(rdPref)); }catch(e){} }
-var RD_OK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-if(RD_OK){ try{ speechSynthesis.getVoices(); speechSynthesis.addEventListener("voiceschanged", function(){ if(rd_.on) rdBar(); }); }catch(e){} }
-function rdVoices(){ return RD_OK ? speechSynthesis.getVoices().filter(function(v){ return /^(he|iw)/i.test(v.lang); }) : []; }
-function rdVoice(){
-  var vs = rdVoices(), p = vs.filter(function(v){ return v.voiceURI===rdPref.voice; })[0];
-  return p || vs.filter(function(v){ return /natural|enhanced|premium/i.test(v.name); })[0] || vs.filter(function(v){ return /google/i.test(v.name); })[0] || vs[0] || null;
-}
 var RD_SAY = {"÷":" חלקי ", "×":" כפול ", "=":" שווה ", "≈":" בערך ", "~":" בערך ", "→":", ", "←":", ", "↔":" ", "•":", ", "✓":" ", "✗":" ", "|":", "};
 function rdCollect(root){
   var blocks = [], BL = /^(P|LI|DIV|H[1-6]|UL|OL|TABLE|TBODY|THEAD|TR|BLOCKQUOTE|DETAILS|SUMMARY|SECTION|FIGURE|FIGCAPTION|PRE|DL|DT|DD|HR)$/i, cur = null;
@@ -6344,48 +6336,23 @@ function rdMark(){
   var b = (r || u.el).getBoundingClientRect(), bar = document.querySelector(".modebar"), top = bar ? bar.getBoundingClientRect().bottom : 0;
   if(b.height && (b.top<top+10 || b.bottom>window.innerHeight-230)) window.scrollTo({top:window.scrollY+b.top-top-90, behavior:"smooth"});
 }
-function rdWord(u, at){
-  var m = u.t.slice(at).match(/^[^\s,.!?:;]+/); if(!m) return;
-  var c = document.querySelector("#rd .rd-cap"); if(c) c.innerHTML = esc(u.t.slice(0, at))+"<mark>"+esc(m[0])+"</mark>"+esc(u.t.slice(at+m[0].length));
-  if(RD_HL){ var r = rdRange(u, at, at+m[0].length); if(r) CSS.highlights.set("rdw", new Highlight(r)); }
-}
 var rdLock = null;
 function rdWake(on){ try{ if(on && navigator.wakeLock && !rdLock) navigator.wakeLock.request("screen").then(function(l){ if(rd_.play) rdLock = l; else l.release(); }, function(){}); else if(!on && rdLock){ rdLock.release(); rdLock = null; } }catch(e){} }
-/* Device voice. The next sentence is queued while the current one is spoken, so there is no gap between them. */
 function rdSay(){
   if(!rd_.u[rd_.i]){ rdEnd(); return; }
-  if(rdNatural()){ rdNat(); return; }
-  var tok = ++rd_.tok, started = false;
-  rdAudioOff(); if(!RD_OK){ rd_.msg = "voice"; rd_.play = false; rdBar(); return; }
-  speechSynthesis.cancel();
-  rd_.play = true; rd_.end = false; rd_.load = false; rdWake(true); rdMark(); rdBar();
-  var sent = -1, v = rdVoice(); rd_.utts = [];
-  function queue(k){
-    if(k<=sent || k>=rd_.u.length) return; sent = k;
-    var u = rd_.u[k], s = new SpeechSynthesisUtterance(u.t); rd_.utts.push(s); if(rd_.utts.length>4) rd_.utts.shift(); /* kept, or Chrome may drop the events */
-    s.lang = u.en ? "en-US" : "he-IL"; if(v && !u.en){ s.voice = v; s.lang = v.lang; } s.rate = rdPref.rate || 1;
-    s.onstart = function(){ if(tok!==rd_.tok) return; started = true; rd_.msg = ""; if(rd_.i!==k){ rd_.i = k; rdMark(); } rdBar(); queue(k+1); };
-    s.onboundary = function(e){ if(tok===rd_.tok && rd_.i===k && (!e.name || e.name==="word")) rdWord(u, e.charIndex); };
-    s.onend = function(){ if(tok!==rd_.tok) return; if(k+1>=rd_.u.length){ rd_.i = k+1; rdEnd(); } else queue(k+1); };
-    s.onerror = function(e){ if(tok!==rd_.tok) return; rd_.tok++; rd_.play = false; rdWake(false);
-      if(e.error!=="interrupted" && e.error!=="canceled") rd_.msg = "voice"; /* interrupted: another sound in the app took over */
-      rdBar(); };
-    speechSynthesis.speak(s);
-  }
-  setTimeout(function(){ if(tok===rd_.tok && rd_.on) queue(rd_.i); }, 60); /* some phones drop a speak() that comes right after cancel() */
-  setTimeout(function(){ if(tok===rd_.tok && rd_.play && !started){ rd_.msg = "voice"; rdBar(); } }, 6000);
+  if(!rdKey()){ rd_.set = true; rdBar(); return; }
+  rdNat();
 }
 function rdEnd(){ rd_.tok++; rd_.play = false; rd_.load = false; rd_.end = true; rd_.i = rd_.u.length; rdWake(false); rdClear(); rdBar(); }
 /* Natural voice: Gemini text-to-speech with the person's own key, kept only on this device. Several sentences go together so
    the intonation flows, the next part is fetched while this one plays, and finished parts are kept for listening again. */
-var RD_KEY = "hw_gkey", RD_VOICES = [["Sulafat","חם"],["Achird","ידידותי"],["Charon","רגוע, מסביר"],["Aoede","קליל"],["Kore","ברור"]];
+var RD_KEY = "hw_gkey", RD_VOICE = "Sulafat";
 function rdKey(){ try{ return localStorage.getItem(RD_KEY) || ""; }catch(e){ return ""; } }
-function rdNatural(){ return !!rdKey() && rdPref.mode!=="device" && !rd_.fall; }
 var rdA = null, rdFly = {}, rdTick = 0;
 function rdAudio(){ if(!rdA){ rdA = new Audio(); rdA.preload = "auto"; } return rdA; }
 function rdAudioOff(){ clearInterval(rdTick); if(rdA){ rdA.onended = rdA.onerror = null; rdA.pause(); } }
 function rdUnlock(){ /* phones allow sound only from a tap, and the audio itself arrives later */
-  var a = rdAudio(); if(a._ok || !rdNatural()) return; a._ok = true;
+  var a = rdAudio(); if(a._ok || !rdKey()) return; a._ok = true;
   a.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="; var p = a.play(); if(p) p.catch(function(){ a._ok = false; });
 }
 function rdParts(){ var out = [], a = 0, n = 0; rd_.u.forEach(function(u, k){ if(k>a && n+u.t.length>(out.length ? 650 : 220)){ out.push([a,k]); a = k; n = 0; } n += u.t.length; }); out.push([a, rd_.u.length]); return out; }
@@ -6407,7 +6374,7 @@ function rdAsk(model, text, voice){
   }).finally(function(){ clearTimeout(tm); });
 }
 function rdFetch(p){
-  var text = rdText(p), voice = rdPref.gvoice || "Sulafat", id = voice+"|"+text;
+  var text = rdText(p), voice = RD_VOICE, id = voice+"|"+text;
   if(rdFly[id]) return rdFly[id];
   var job = crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)).then(function(h){
     var url = "./voice-cache/"+[].map.call(new Uint8Array(h), function(n){ return (n<16?"0":"")+n.toString(16); }).join(""), store = window.caches ? caches.open("hw-voice-v1").catch(function(){ return null; }) : Promise.resolve(null);
@@ -6440,7 +6407,7 @@ function rdTimes(buf, p){
 }
 function rdNat(){
   var tok = ++rd_.tok, p = rdPart(rd_.i), a = rdAudio();
-  if(RD_OK) speechSynthesis.cancel(); rdAudioOff();
+  try{ speechSynthesis.cancel(); }catch(e){} rdAudioOff();
   rd_.play = true; rd_.end = false; rd_.load = true; rd_.msg = ""; rdWake(true); rdMark(); rdBar(); rd_.p = p;
   rdFetch(p).then(function(b){ return b.arrayBuffer().then(function(buf){ return [b, buf]; }); }).then(function(x){
     if(tok!==rd_.tok) return;
@@ -6459,37 +6426,25 @@ function rdNat(){
 }
 function rdTrouble(kind){
   if(kind==="key"){ rdPause(); rd_.set = true; rd_.kerr = "Google לא קיבל את המפתח. בדוק שהעתקת את כולו."; rdBar(); return; }
-  rd_.fall = true; /* until the player is closed */
-  toast({quota:"נגמרה המכסה לקול הטבעי כרגע. ממשיך בקול המכשיר", net:"אין חיבור לקול הטבעי. ממשיך בקול המכשיר"}[kind] || "הקול הטבעי לא ענה. ממשיך בקול המכשיר"); rdSay();
+  rdPause(); rd_.msg = {quota:"נגמרה מכסת ההקראה של Google להיום. נסה שוב מאוחר יותר, ההקראה תמשיך מאותו מקום.", net:"אין חיבור לאינטרנט. לחץ ▶ כשיחזור, ונמשיך מאותו מקום."}[kind] || "הקול לא נטען. לחץ ▶ כדי לנסות שוב."; rdBar();
 }
 function rdSetHTML(){
-  var vs = rdVoices(), cur = rdVoice(), nat = !!rdKey() && rdPref.mode!=="device";
-  return '<div class="rd-set"><div class="rd-sh"><b>🎙 איזה קול להקריא?</b><button data-rd="setx" aria-label="חזרה">✕</button></div>'+
-    '<label><input type="radio" name="rdm" value="nat"'+(nat||rd_.want?' checked':'')+'> <b>קול טבעי</b> · נשמע כמו אדם, צריך אינטרנט</label>'+
-    '<div class="rd-nat"'+(nat||rd_.want?'':' hidden')+'>'+(rdKey() ? '<div class="rd-row"><select data-rdg aria-label="סגנון הקול">'+RD_VOICES.map(function(v){ return '<option value="'+v[0]+'"'+(v[0]===(rdPref.gvoice||"Sulafat")?' selected':'')+'>'+v[1]+'</option>'; }).join('')+'</select><button data-rd="keyrm">מחק מפתח</button></div>' : '')+
-      (!rdKey() || rd_.kerr ? '<ol><li>נכנסים ל־<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> עם חשבון Google.</li><li>לוחצים <bdi dir="ltr">Create API key</bdi> ומעתיקים.</li><li>מדביקים כאן:</li></ol><div class="rd-row"><input id="rd-key" type="password" dir="ltr" autocomplete="off" placeholder="API key"><button class="rd-play" data-rd="keysv">שמור</button></div>'+(rd_.kerr?'<div class="rd-err" role="alert">'+rd_.kerr+'</div>':'')+
-      '<div class="rd-sm">המפתח נשמר רק במכשיר הזה. טקסט השיעור נשלח ל־Google, ובמסלול החינמי היא רשאית להשתמש בו לשיפור השירות. יש מכסה יומית.</div>' : '')+'</div>'+
-    '<label><input type="radio" name="rdm" value="dev"'+(nat||rd_.want?'':' checked')+'> <b>קול המכשיר</b> · חינם, נשמע פחות טבעי</label>'+
-    (vs.length>1 ? '<select data-rdv aria-label="קול המכשיר">'+vs.map(function(v,k){ return '<option value="'+esc(v.voiceURI)+'"'+(v===cur?' selected':'')+'>קול '+(k+1)+' · '+esc(v.name)+'</option>'; }).join('')+'</select>' : '')+'</div>';
+  return '<div class="rd-set"><div class="rd-sh"><b>'+(rdKey() && !rd_.kerr ? '🔑 מפתח ההקראה' : '🔊 חיבור חד־פעמי להקראה')+'</b><button data-rd="setx" aria-label="סגור">✕</button></div>'+
+    (rdKey() && !rd_.kerr ? '<div class="rd-row"><button data-rd="keyrm">מחק את המפתח מהמכשיר</button></div>' :
+      '<ol><li>נכנסים ל־<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> עם חשבון Google.</li><li>לוחצים <bdi dir="ltr">Create API key</bdi> ומעתיקים.</li><li>מדביקים כאן:</li></ol><div class="rd-row"><input id="rd-key" type="password" dir="ltr" autocomplete="off" placeholder="API key"><button class="rd-play" data-rd="keysv">שמור והקרא</button></div>'+(rd_.kerr?'<div class="rd-err" role="alert">'+rd_.kerr+'</div>':'')+
+      '<div class="rd-sm">המפתח נשמר רק במכשיר הזה. טקסט השיעור נשלח ל־Google, ובמסלול החינמי היא רשאית להשתמש בו לשיפור השירות.</div>')+'</div>';
 }
 function rdSetWire(p){
   var $ = function(s){ return p.querySelector(s); };
-  function close(){ rd_.set = rd_.want = false; rd_.kerr = ""; rd_.fall = false; rdUnlock(); rdSay(); }
-  $('[data-rd="setx"]').onclick = function(){ rd_.set = rd_.want = false; rd_.kerr = ""; rdBar(); };
-  p.querySelectorAll("[name=rdm]").forEach(function(r){ r.onchange = function(){
-    if(r.value==="dev"){ rdPref.mode = "device"; rdSavePref(); if(rdVoices().length>1){ rd_.want = false; rdPause(); } else close(); } else if(rdKey()){ rdPref.mode = "nat"; rdSavePref(); close(); } else { rd_.want = true; rdPause(); } }; });
-  if($('[data-rd="keysv"]')) $('[data-rd="keysv"]').onclick = function(){ var v = $("#rd-key").value.trim(); if(v.length<20 || /\s/.test(v)){ rd_.kerr = "זה לא נראה כמו מפתח מלא."; rd_.want = true; rdBar(); return; } try{ localStorage.setItem(RD_KEY, v); }catch(e){} rdPref.mode = "nat"; rdSavePref(); close(); };
-  if($('[data-rd="keyrm"]')) $('[data-rd="keyrm"]').onclick = function(){ try{ localStorage.removeItem(RD_KEY); }catch(e){} rd_.kerr = ""; rdPause(); toast("המפתח נמחק מהמכשיר"); };
-  if($("[data-rdg]")) $("[data-rdg]").onchange = function(){ rdPref.gvoice = this.value; rdSavePref(); close(); };
-  if($("[data-rdv]")) $("[data-rdv]").onchange = function(){ rdPref.voice = this.value; rdPref.mode = "device"; rdSavePref(); close(); };
+  $('[data-rd="setx"]').onclick = function(){ if(!rdKey()){ rdStop(); return; } rd_.set = false; rd_.kerr = ""; rdBar(); };
+  if($('[data-rd="keysv"]')) $('[data-rd="keysv"]').onclick = function(){ var v = $("#rd-key").value.trim(); if(v.length<20 || /\s/.test(v)){ rd_.kerr = "זה לא נראה כמו מפתח מלא."; $("#rd-key").value = ""; rdBar(); return; } try{ localStorage.setItem(RD_KEY, v); }catch(e){} rd_.set = false; rd_.kerr = ""; rdUnlock(); rdSay(); };
+  if($('[data-rd="keyrm"]')) $('[data-rd="keyrm"]').onclick = function(){ try{ localStorage.removeItem(RD_KEY); }catch(e){} rdStop(); toast("המפתח נמחק מהמכשיר"); };
 }
-function rdPause(){ rd_.tok++; rd_.play = rd_.load = false; rdAudioOff(); try{ speechSynthesis.cancel(); }catch(e){} rdWake(false); rdBar(); }
-function rdStop(){ if(!rd_.on) return; rd_.tok++; rd_.on = rd_.play = rd_.end = rd_.load = rd_.set = rd_.want = rd_.fall = false; rd_.msg = rd_.kerr = ""; rdAudioOff(); try{ speechSynthesis.cancel(); }catch(e){} rdWake(false); rdClear(); rdBar(); }
+function rdPause(){ rd_.tok++; rd_.play = rd_.load = false; rdAudioOff(); rdWake(false); rdBar(); }
+function rdStop(){ if(!rd_.on) return; rd_.tok++; rd_.on = rd_.play = rd_.end = rd_.load = rd_.set = false; rd_.msg = rd_.kerr = ""; rdAudioOff(); rdWake(false); rdClear(); rdBar(); }
 function rdStart(cid, id, at){
   rdStop(); rd_.on = true; rd_.cid = cid; rd_.id = id; rd_.touch = 0; rd_.u = rdCollect(document); rd_.i = at||0;
-  if(!rdKey() && !rdPref.mode){ rd_.set = rd_.want = true; rdBar(); return; } /* first time: choose a voice, the natural one first */
-  rdUnlock(); var all = RD_OK ? speechSynthesis.getVoices() : [];
-  if(!rdNatural() && all.length && !rdVoices().length){ rd_.msg = "voice"; rd_.play = false; rdMark(); rdBar(); return; }
+  rdUnlock();
   rdSay();
 }
 function rdGo(i){ rd_.i = Math.max(0, Math.min(rd_.u.length-1, i)); rd_.end = false; rd_.touch = 0; rdSay(); }
@@ -6498,21 +6453,21 @@ function rdBar(){
   document.body.classList.toggle("rd-open", rd_.on); document.body.classList.toggle("rd-setting", !!(rd_.on && rd_.set));
   if(!rd_.on){ if(p) p.remove(); return; }
   if(!p){ p = document.createElement("div"); p.id = "rd"; p.setAttribute("role","region"); p.setAttribute("aria-label","הקראת השיעור"); document.body.appendChild(p); }
-  var typed = document.getElementById("rd-key"); if(typed && typed.value && rd_.set && !rd_.kerr && rdPref.mode!=="device" && document.activeElement===typed) return;
+  var typed = document.getElementById("rd-key"); if(typed && typed.value && rd_.set && !rd_.kerr && document.activeElement===typed) return;
   var u = rd_.u[rd_.i], left = rd_.u.slice(rd_.i).reduce(function(a,x){ return a+x.t.length; }, 0), min = Math.max(1, Math.round(left/(13*60*(rdPref.rate||1))));
   var d = courseData[rd_.cid], nx = d && d.lessons && d.lessons[d.lessons.indexOf(d.byId[rd_.id])+1], foc = document.activeElement && p.contains(document.activeElement) && document.activeElement.getAttribute("data-rd");
   p.innerHTML = '<div class="rd-pr"><i style="width:'+Math.round(100*(rd_.end ? 1 : rd_.i/Math.max(1,rd_.u.length)))+'%"></i></div>'+
-    (rd_.set ? rdSetHTML() : rd_.msg ? '<div class="rd-help"><b>לא נמצא במכשיר קול בעברית.</b><br>באנדרואיד: הגדרות ← חיפוש "המרת טקסט לדיבור" ← לבחור במנוע של Google ← התקנת נתוני קול ← עברית. באייפון: הגדרות ← נגישות ← הקראת תוכן ← קולות ← עברית. אחר כך לסגור ולפתוח את האפליקציה. או לעבור לקול טבעי ב־🎙.</div>'
+    (rd_.set ? rdSetHTML() : rd_.msg ? '<div class="rd-help" role="alert">'+rd_.msg+'</div>'
       : '<div class="rd-cap" dir="'+(u && u.en ? 'ltr' : 'rtl')+'">'+(rd_.end ? '🎉 סוף השיעור' : esc(u ? u.t : ''))+'</div>')+
     '<div class="rd-ct"><button data-rd="back" aria-label="משפט קודם">⏮</button><button class="rd-play" data-rd="play" aria-label="'+(rd_.play?'השהה':'המשך')+'">'+(rd_.play?'⏸':'▶')+'</button><button data-rd="fwd" aria-label="משפט הבא">⏭</button>'+
     '<button data-rd="rate" aria-label="מהירות"><bdi>×'+(rdPref.rate||1)+'</bdi></button>'+
-    '<button data-rd="set" aria-label="בחירת קול">🎙</button>'+
+    '<button data-rd="set" aria-label="מפתח ההקראה">🔑</button>'+
     '<span class="rd-left" dir="rtl">'+(rd_.end ? '' : rd_.load ? 'מכין קול…' : 'עוד כ־'+min+' דק׳')+'</span><button data-rd="stop" aria-label="סגור הקראה">✕</button></div>'+
     (rd_.end && nx ? '<button class="btn primary" style="width:100%;margin-top:8px" data-rd="next">להקריא את השיעור הבא ←</button>' : '');
   var act = {
     back:function(){ rdGo(rd_.i-1); }, fwd:function(){ rdGo(rd_.i+1); }, stop:rdStop,
     play:function(){ if(rd_.play) rdPause(); else { rd_.touch = 0; if(rd_.end) rd_.i = 0; rdUnlock(); rdSay(); } },
-    rate:function(){ var R = [1,1.25,1.5,0.75,0.9]; rdPref.rate = R[(R.indexOf(rdPref.rate||1)+1)%R.length]; rdSavePref(); if(rd_.play && rdNatural() && rdA && !rd_.load){ rdA.playbackRate = rdPref.rate; rdBar(); } else if(rd_.play) rdSay(); else rdBar(); },
+    rate:function(){ var R = [1,1.25,1.5,0.75,0.9]; rdPref.rate = R[(R.indexOf(rdPref.rate||1)+1)%R.length]; rdSavePref(); if(rd_.play && rdA && !rd_.load){ rdA.playbackRate = rdPref.rate; rdBar(); } else rdBar(); },
     set:function(){ rd_.set = !rd_.set; rd_.kerr = ""; rdBar(); },
     next:function(){ var cid = rd_.cid, id = nx.id; rdStop(); courseUi[cid].lesson = id; saveCourseUi(); courseRerender(true); rdStart(cid, id); }
   };
