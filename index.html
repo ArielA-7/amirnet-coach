@@ -51,11 +51,14 @@
   }
   :root[data-theme="dark"]{color-scheme:dark} :root[data-theme="light"]{color-scheme:light}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{margin:0; overflow-x:hidden;}
+  /* only <html> may carry overflow and overscroll: on <body> they make it a second scroll box, and newer
+     Chromium browsers (Samsung Internet too) then swallow every swipe instead of scrolling the page */
+  html,body{margin:0;}
+  html{overflow-x:hidden; overscroll-behavior-y:none;}
   body{
     background:var(--paper); color:var(--ink-900); font-family:var(--font-body);
     font-size:15.5px; line-height:1.55; min-height:100vh;
-    -webkit-font-smoothing:antialiased; overscroll-behavior-y:none;
+    -webkit-font-smoothing:antialiased;
   }
   h1,h2,h3,.disp{font-family:var(--font-display); text-wrap:balance; font-weight:700; letter-spacing:.2px;}
   .en{direction:ltr; unicode-bidi:isolate; font-family:var(--font-body);}
@@ -449,7 +452,7 @@
 .course-mod summary::-webkit-details-marker{display:none}
 
 .user-chip{flex:none;border:1px dashed var(--line-strong);background:none;color:var(--ink-700);border-radius:100px;padding:0 12px;min-height:34px;font:600 13px var(--font-body, inherit);cursor:pointer;white-space:nowrap}
-#user-pick{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;direction:rtl}
+#user-pick{position:fixed;inset:0;overflow-y:auto;z-index:10050;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;direction:rtl}
 #user-pick .up-card{width:min(340px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
 #user-pick form{display:flex;flex-direction:column;gap:8px}#user-pick input{height:50px;text-align:center;font-size:22px;letter-spacing:.2em;border:1px solid var(--line-strong);border-radius:12px;background:var(--paper);color:var(--ink-900)}#user-pick .up-err{color:var(--bad-ink,#c0392b);min-height:20px;font-size:14px}#user-pick .btn{justify-content:center;min-height:48px;font-size:16px}
 #app{padding-bottom:76px}
@@ -4276,7 +4279,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212142026";
+var BUILD_ID = "20261212142215";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
