@@ -212,6 +212,29 @@
   .phase-seg.active{background:var(--accent);}
   .phase-seg.past{background:var(--good);}
 
+  /* ---------- calendar ---------- */
+  .cal{padding:14px 10px;}
+  .cal-top{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;}
+  .cal-top h2{margin:0; font-size:19px;}
+  .cal-nav{direction:ltr; user-select:none; width:44px; height:44px; flex:none; border-radius:50%; border:1px solid var(--line-strong); background:transparent; color:var(--ink-900); font-size:22px; line-height:1; cursor:pointer;}
+  .cal-nav:disabled{opacity:.25; cursor:default;}
+  .cal-g{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px 2px;}
+  .cal-h{font-size:12.5px; color:var(--ink-400); text-align:center; margin-bottom:6px;}
+  .cal-d{user-select:none; -webkit-user-select:none; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0 4px; min-height:62px; border:1.5px solid transparent; border-radius:12px; background:none; color:var(--ink-900); font:inherit; cursor:pointer;}
+  .cal-d.off{cursor:default; color:var(--ink-400);}
+  .cal-d.today{border-color:var(--accent); background:var(--accent-soft);}
+  .cal-r{position:relative; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:conic-gradient(var(--accent) var(--p), var(--line-strong) 0);}
+  .cal-r::before{content:""; position:absolute; inset:3.5px; border-radius:50%; background:var(--paper-raised);}
+  .cal-r b{position:relative; font-size:14px; font-weight:700;}
+  .cal-d.off .cal-r{background:none;} .cal-d.off .cal-r::before{background:none;} .cal-d.off b{font-weight:400;} .cal-d.exam b{font-size:20px;}
+  .cal-d small{font-size:11.5px; line-height:1.2; color:var(--ink-700); min-height:14px;}
+  .cal-d.full .cal-r{background:var(--good);} .cal-d.full .cal-r::before{background:var(--good-soft);} .cal-d.full b{color:var(--good-ink);}
+  .cal-d.late .cal-r{background:conic-gradient(var(--accent) var(--p), var(--warn) 0);}
+  .cal-key{display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin-top:12px; font-size:12.5px; color:var(--ink-700);}
+  .cal-key span{display:flex; align-items:center; gap:5px;} .cal-key i{width:11px; height:11px; border-radius:50%; border:2.5px solid var(--line-strong);}
+  .cal-key i.full{border-color:var(--good); background:var(--good-soft);} .cal-key i.part{border-color:var(--accent);} .cal-key i.late{border-color:var(--warn);}
+  .cal-sum{grid-template-columns:repeat(4,1fr); gap:6px;} .cal-sum .stat-box{padding:10px 2px;} .cal-sum .stat-box .l{color:var(--ink-700);}
+
   /* ---------- timeline ---------- */
   .week-block{margin-bottom:22px;}
   .week-head{display:flex; align-items:baseline; gap:10px; margin-bottom:8px;}
@@ -4337,8 +4360,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212-194637";
+var APP_VERSION = "1.14";
+var BUILD_ID = "20261212215804";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -7123,10 +7146,7 @@ function wireShell(){
   if(sc) sc.onclick=function(){
     if(!confirmLeaveSim()) return;
     secondaryView = secondaryView==="schedule"?null:"schedule";
-    if(secondaryView==="schedule" && !scheduleOpenDay){
-      var td = roundMap().days.filter(function(d){ return d.date<=todayStr(); }).pop();
-      if(td) scheduleOpenDay = td.date;
-    }
+    if(secondaryView==="schedule"){ scheduleOpenDay = null; scheduleMonth = null; } /* always opens on this month's calendar */
     renderTab();
   };
   var sm=document.getElementById("open-mistakes");
@@ -7400,39 +7420,61 @@ function wordsByDateInfo(){
 }
 var scheduleOpenDay = null;
 var MONTHS_HE = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
-/* a day's decks each count fully once their quiz is passed ("learned"); that's
-   the only thing "% of the schedule" means here now */
-function dayWordStats(d){
-  var n = 0, done = 0;
-  d.decks.forEach(function(id){ var c = DECKS[id].words.length; n += c; if(deckStatus(id)==="learned") done += c; });
-  return {n:n, done:done, pct:n ? Math.round(100*done/n) : 100};
+/* The schedule is a month calendar; a tapped day opens alone: its circle of rounds and one summary. */
+var scheduleMonth = null;
+function todayDecks(){
+  var t = todayStr(), steps = studyFlow && studyFlow.day===t ? studyFlow.steps : buildTodaySteps();
+  var ids = steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
+  decksLearnedTodayIds().forEach(function(id){ if(ids.indexOf(id)<0) ids.push(id); });
+  return ids.sort(function(a,b){ return a-b; });
 }
+/* today shows what the daily screen shows; a later day leaves out what was already moved up to today */
+function schedDay(dt, mine){
+  var t = todayStr(), p = roundMap().days.filter(function(d){ return d.date===dt; })[0], td = mine || todayDecks();
+  var decks = dt===t ? td : (p ? p.decks : []);
+  if(dt>t) decks = decks.filter(function(id){ return td.indexOf(id)<0; });
+  var n = 0, done = 0, r = 0;
+  decks.forEach(function(id){ var c = DECKS[id].words.length; n += c; if(deckStatus(id)==="learned"){ done += c; r++; } });
+  return {date:dt, day:p ? p.day : null, decks:decks, words:n, learned:done, rounds:r, pct:n ? Math.floor(100*done/n) : 0};
+}
+function schedDates(){ /* every day that has rounds */
+  var td = todayDecks(), ds = roundMap().days.map(function(d){ return d.date; });
+  if(ds.indexOf(todayStr())<0) ds.push(todayStr());
+  return ds.sort().filter(function(dt){ return schedDay(dt, td).decks.length; });
+}
+function monthAdd(m, n){ var y = +m.slice(0,4), k = +m.slice(5,7)-1+n; y += Math.floor(k/12); k = (k%12+12)%12; return y+"-"+("0"+(k+1)).slice(-2); }
 function timelineHTML(){
-  var all = roundMap().days;
-  if(!all.length) return '<div class="empty">אין תוכנית עדיין.</div>';
-  var totalN = 0, totalDone = 0;
-  all.forEach(function(d){ var u = dayWordStats(d); totalN += u.n; totalDone += u.done; });
-  var totalPct = totalN ? Math.round(100*totalDone/totalN) : 100;
-  var html = '<div class="card"><div class="section-title">הלו״ז שלי</div>'+
-    '<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px"><span>'+totalDone+' מתוך '+totalN+' מילים</span><b class="mono">'+totalPct+'%</b></div>'+
-    progressBarHTML(totalPct)+
-    '<div class="hint" style="margin-top:8px">לחץ על יום כדי לראות את הסבבים שלו.</div></div>';
-  var byMonth = {};
-  all.forEach(function(d){ var k = d.date.slice(0,7); (byMonth[k] = byMonth[k]||[]).push(d); });
-  Object.keys(byMonth).sort().forEach(function(mk){
-    var ds = byMonth[mk];
-    html += '<div class="week-block"><div class="week-head"><h3 style="margin:0; font-size:15px">'+MONTHS_HE[+mk.slice(5,7)-1]+' '+mk.slice(0,4)+'</h3></div>';
-    ds.forEach(function(d){
-      var u = dayWordStats(d), isToday = d.date===todayStr();
-      html += '<div class="day-row '+(u.pct>=100?'done':'')+' '+(isToday?'today':'')+'" data-sched-day="'+d.date+'" style="cursor:pointer">'+
-        '<div class="day-date mono">יום '+d.day+'<br><span style="font-size:11px">'+fmtDate(d.date)+'</span></div>'+
-        '<div class="day-info" style="flex:1; min-width:0"><div class="t">'+(d.decks.length===1?'סבב אחד':d.decks.length+' סבבים')+' · '+u.n+' מילים</div>'+progressBarHTML(u.pct)+'</div>'+
-        '<span class="pill '+(u.pct>=100?'good':(u.pct>0?'accent':'flat'))+'" style="min-width:44px; text-align:center">'+u.pct+'%</span></div>';
-      if(scheduleOpenDay===d.date) html += scheduleDayDetailHTML(d);
-    });
-    html += '</div>';
-  });
-  return html;
+  if(!roundMap().days.length) return '<div class="empty">אין תוכנית עדיין.</div>';
+  return scheduleOpenDay ? scheduleDayHTML(scheduleOpenDay) : calendarHTML();
+}
+function calendarHTML(){
+  var t = todayStr(), all = roundMap().days, first = (all[0].date<t?all[0].date:t).slice(0,7), last = (S.examDate>t?S.examDate:t).slice(0,7);
+  var m = scheduleMonth || t.slice(0,7); if(m<first) m = first; if(m>last) m = last; scheduleMonth = m;
+  var y = +m.slice(0,4), k = +m.slice(5,7), lead = new Date(y, k-1, 1).getDay(), len = new Date(y, k, 0).getDate(), td = todayDecks();
+  var learned = DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned" ? d.words.length : 0); }, 0), pct = Math.floor(1000*learned/VOCAB.length)/10;
+  var cells = ''; for(var i=0;i<lead;i++) cells += '<span></span>';
+  for(var d=1; d<=len; d++){
+    var dt = m+"-"+("0"+d).slice(-2), u = schedDay(dt, td), exam = dt===S.examDate;
+    if(!u.decks.length){ cells += '<div class="cal-d off'+(dt===t?' today':'')+(exam?' exam':'')+'"><span class="cal-r"><b>'+(exam?'🎯':d)+'</b></span><small>'+(exam?'המבחן':'')+'</small></div>'; continue; }
+    var full = u.learned===u.words, st = full ? 'full' : dt<t ? 'late' : u.learned ? 'part' : '';
+    cells += '<button class="cal-d '+st+(dt===t?' today':'')+'" data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+(dt===t?', היום':'')+', '+u.rounds+' מתוך '+u.decks.length+' סבבים הושלמו">'+
+      '<span class="cal-r" style="--p:'+u.pct+'%"><b>'+(full?'✓':d)+'</b></span><small><bdi dir="ltr">'+u.rounds+'/'+u.decks.length+'</bdi></small></button>';
+  }
+  var now = schedDay(t, td);
+  return '<div class="card cal"><div class="cal-top"><button class="cal-nav" data-cal-move="-1" aria-label="החודש הקודם" '+(m<=first?'disabled':'')+'>›</button><h2>'+MONTHS_HE[k-1]+' '+y+'</h2><button class="cal-nav" data-cal-move="1" aria-label="החודש הבא" '+(m>=last?'disabled':'')+'>‹</button></div>'+
+    '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
+    '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div></div>'+
+    '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
+    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+'</div>';
+}
+function scheduleDayHTML(dt){
+  var u = schedDay(dt), t = todayStr(), ds = schedDates(), i = ds.indexOf(dt), left = 0, know = 0, weak = 0, test = (S.progress.dayTests||{})[dt];
+  u.decks.forEach(function(id){ DECKS[id].words.forEach(function(v){ var s = wordKnowStatus(v); if(s==="know") know++; else if(s==="dontknow") weak++; else left++; }); });
+  var wd = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"][new Date(dt+"T00:00:00").getDay()], box = function(n, l, c){ return '<div class="stat-box"><div class="n mono"'+(c?' style="color:'+c+'"':'')+'><bdi dir="ltr">'+n+'</bdi></div><div class="l">'+l+'</div></div>'; };
+  return '<button class="btn sm" id="cal-back" style="margin-bottom:12px">📅 לכל החודש</button><div class="card"><div class="cal-top"><button class="cal-nav" data-cal-day="'+(ds[i-1]||'')+'" aria-label="היום הקודם" '+(i>0?'':'disabled')+'>›</button>'+
+    '<div style="text-align:center"><h2>'+(dt===t?'היום':(wd==="שבת"?'':'יום ')+wd)+' · '+(+dt.slice(8))+' ב'+MONTHS_HE[+dt.slice(5,7)-1]+'</h2><div class="hint">'+(u.day?'יום '+u.day+' בתוכנית · ':'')+'הושלם '+u.pct+'%</div></div>'+
+    '<button class="cal-nav" data-cal-day="'+(ds[i+1]||'')+'" aria-label="היום הבא" '+(i>=0&&i<ds.length-1?'':'disabled')+'>‹</button></div>'+
+    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="stat-row cal-sum">'+box(left,'נשארו ללמוד')+box(know,'ידעתי','var(--good)')+box(weak,'לחזק',weak?'var(--warn)':'')+box(test?test.ok+'/'+test.n:'—','מבחן היום')+'</div>' : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+'</div>';
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
    swipe tells us know/don't-know as it happens. Once the deck is "learned", the
@@ -7446,22 +7488,6 @@ function wordKnowStatus(v){
   }
   var sr = S.progress.vocabSR[v.w];
   return (isVocabFlagged(v.w) || (sr && sr.lastResult==="wrong")) ? "dontknow" : "know";
-}
-function scheduleDayDetailHTML(d){
-  var left=0, know=0, dontKnow=0;
-  d.decks.forEach(function(id){
-    DECKS[id].words.forEach(function(v){
-      var s = wordKnowStatus(v);
-      if(s==="know") know++; else if(s==="dontknow") dontKnow++; else left++;
-    });
-  });
-  return '<div class="card" style="margin:6px 0 12px; padding:10px">'+
-    (d.decks.length ? ringOverviewHTML(d.decks, "data-sched-deck") : '<div class="hint">אין סבבים ביום הזה.</div>')+
-    '<div class="stat-row" style="margin-top:14px">'+
-      '<div class="stat-box"><div class="n mono">'+left+'</div><div class="l">נשארו ללמוד</div></div>'+
-      '<div class="stat-box"><div class="n mono">'+know+'</div><div class="l">ידעתי</div></div>'+
-      '<div class="stat-box"><div class="n mono">'+dontKnow+'</div><div class="l">לא ידעתי</div></div>'+
-    '</div></div>';
 }
 /* Learning a deck / running a session straight from the schedule, without
    disturbing where the user is in today's flow. */
@@ -8823,6 +8849,7 @@ function ringDecks(deckId){
     var ids = studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
     if(ids.indexOf(deckId)>=0) return ids;
   }
+  if(scheduleRun && scheduleOpenDay){ var sd = schedDay(scheduleOpenDay).decks; if(sd.indexOf(deckId)>=0) return sd; }
   var info = roundMap().deckInfo[deckId];
   var day = info && roundMap().days.find(function(d){ return d.day===info.day; });
   return day ? day.decks.slice() : [deckId];
@@ -9472,9 +9499,12 @@ function wireTab(){
   c.querySelectorAll("[data-mview]").forEach(function(el){ el.onclick=function(){ S.mistakesView = el.getAttribute("data-mview"); scheduleSave(); renderTab(); }; });
   c.querySelectorAll("[data-mtest]").forEach(function(el){ el.onclick=function(){ startStandaloneWordReview(el.getAttribute("data-mtest").split("|")); renderTab(); }; });
   c.querySelectorAll("[data-mxp]").forEach(function(el){ el.onclick=function(){ startExtraPractice(null, null, el.getAttribute("data-mxp").split("|")); renderTab(); }; });
-  c.querySelectorAll("[data-sched-day]").forEach(function(el){
-    el.onclick=function(){ var dt = el.getAttribute("data-sched-day"); scheduleOpenDay = scheduleOpenDay===dt ? null : dt; renderTab(); };
+  c.querySelectorAll("[data-cal-day]").forEach(function(el){
+    el.onclick=function(){ scheduleOpenDay = el.getAttribute("data-cal-day") || null; if(scheduleOpenDay) scheduleMonth = scheduleOpenDay.slice(0,7); renderTab(); };
   });
+  c.querySelectorAll("[data-cal-move]").forEach(function(el){ el.onclick=function(){ scheduleMonth = monthAdd(scheduleMonth, +el.getAttribute("data-cal-move")); renderTab(); }; });
+  var cb = c.querySelector("#cal-back");
+  if(cb) cb.onclick=function(){ scheduleOpenDay = null; renderTab(); };
   c.querySelectorAll("[data-sched-deck]").forEach(function(el){
     el.onclick=function(){ startScheduleRun("deck", +el.getAttribute("data-sched-deck")); renderTab(); };
   });
