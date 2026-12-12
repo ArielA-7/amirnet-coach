@@ -239,6 +239,7 @@
   .opt.wrong{border-color:var(--warn); background:var(--warn-soft);}
   .opt:disabled{cursor:default;}
   .opt.he{direction:rtl; text-align:right;}
+  .q-text.he{direction:rtl; text-align:right;}
   .voc{cursor:pointer; border-bottom:1.5px dotted var(--accent); text-decoration:none;}
   .voc-x{cursor:pointer; border-bottom:2px dashed #2FA8E0; text-decoration:none;}
   .voc:hover{background:var(--accent-soft);}
@@ -331,6 +332,27 @@
   .qpane-mid .voc-photo{height:min(150px,20vh);}
   .qpane-bar{padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); display:flex; gap:10px; width:100%; max-width:620px; margin:0 auto; box-sizing:border-box;}
   .qpane-bar .btn{min-height:50px; justify-content:center;}
+  body.qp #study-body{animation:none;}
+  .rstat{display:flex; gap:8px; flex-wrap:wrap; padding:2px 16px 8px; width:100%; max-width:620px; margin:0 auto; box-sizing:border-box;}
+  .rstat span{background:var(--paper-sunk); color:var(--ink-700); border-radius:20px; padding:4px 12px; font-size:13.5px;}
+  .rstat .g{background:var(--good-soft); color:var(--good-ink);}
+  .rstat .w{background:var(--warn-soft); color:var(--warn-ink);}
+  .wring.solo{max-width:min(350px, 46vh);}
+  .wring.solo::before{display:none;}
+  .wring.solo .wcenter{inset:1%;}
+  .wring.solo .wcenter .voc-photo{width:150px; height:104px;}
+  .tl-out,.tl-in{display:flex; flex-wrap:wrap; justify-content:center; gap:6px;}
+  .tl-out{margin:4px 0 18px;}
+  .tl-out span{width:28px; height:38px; border-bottom:3px solid var(--line-strong); font-size:24px; font-weight:700; text-align:center; line-height:36px;}
+  .tl-out span.on{border-color:var(--accent);}
+  .tl-in button{min-width:48px; height:52px; border-radius:12px; border:1.5px solid var(--line-strong); background:var(--paper-raised); color:var(--ink-900); font:700 22px var(--font-body); cursor:pointer;}
+  .tl-in button:disabled{opacity:.2;}
+  .pr{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .pr-col{display:grid; gap:8px; grid-auto-rows:1fr;}
+  .pr .match-card{width:100%; min-height:58px; aspect-ratio:auto; font-size:15px; overflow-wrap:anywhere;}
+  .sure-row{display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line);}
+  .sure-row>div{flex:1; min-width:0; overflow-wrap:anywhere;} .sure-row small{display:block; color:var(--ink-700);}
+  .sure-row .btn{min-height:44px;} .sure-row .yes{border-color:var(--good); background:var(--good-soft); color:var(--good-ink);} .sure-row .no{border-color:var(--warn); background:var(--warn-soft); color:var(--warn-ink);}
   .fin-ov{position:fixed; inset:0; z-index:10020; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; direction:rtl;}
   .fin-box{background:var(--paper-raised); color:var(--ink-900); border-radius:20px 20px 0 0; padding:20px 18px calc(18px + env(safe-area-inset-bottom)); width:100%; max-width:520px; max-height:88vh; overflow-y:auto; box-sizing:border-box;}
   .fin-w{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0;}
@@ -476,6 +498,8 @@
 .lesson .warn{border-color:var(--warn)} .lesson .sum{border-color:var(--good)} .lesson .ex{border-color:var(--ink-400)}
 .lesson svg{max-width:100%; height:auto; display:block; margin:12px auto; background:var(--paper-sunk); border-radius:8px}
 .lesson svg text:not([fill]){fill:currentColor}
+.lesson .calc{display:block; direction:ltr; unicode-bidi:isolate; text-align:left; white-space:pre-wrap; font-variant-numeric:tabular-nums; font-weight:600; line-height:1.6; background:var(--paper-sunk); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0}
+.explain .calc{background:var(--paper-raised)}
 .lesson hr{border:none; border-top:1px solid var(--line); margin:16px 0}
 .ex-q{font-weight:600; margin:4px 0 8px}
 .course-mod summary::-webkit-details-marker{display:none}
@@ -4308,7 +4332,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212155822";
+var BUILD_ID = "20261212161912";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4406,18 +4430,19 @@ function shuffle(arr){
   return a;
 }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+/* Hebrew sentence with English inside: keep the sentence right-to-left and isolate every English run,
+   so brackets, signs and punctuation stay where they belong. fmt formats one English run. */
+var LATIN_RUN = /-?[A-Za-z][A-Za-z0-9'’]*(?:(?:, | |-|-? [=+] |… ?|\/)-?[A-Za-z][A-Za-z0-9'’]*)*(?:-(?![A-Za-z0-9\u0590-\u05FF]))?/g;
+function mixHTML(str, fmt){
+  var out = '', at = 0, m; LATIN_RUN.lastIndex = 0;
+  while((m = LATIN_RUN.exec(str))){ out += esc(str.slice(at, m.index))+'<bdi dir="ltr">'+fmt(m[0])+'</bdi>'; at = m.index+m[0].length; }
+  return '<bdi dir="rtl">'+out+esc(str.slice(at))+'</bdi>';
+}
 function bidiText(s){
   if(s===undefined || s===null) return '';
   var str = String(s);
-  if(!/[A-Za-z]/.test(str) || !/[֐-׿]/.test(str)) return esc(str);
-  var parts = str.split(/( — | - )/);
-  return parts.map(function(seg){
-    if(seg===' — ' || seg===' - ') return seg;
-    var latin = (seg.match(/[A-Za-z]/g)||[]).length;
-    var heb = (seg.match(/[֐-׿]/g)||[]).length;
-    var dir = latin>heb ? 'ltr' : 'rtl';
-    return '<bdi dir="'+dir+'">'+esc(seg)+'</bdi>';
-  }).join('');
+  if(!/[A-Za-z]/.test(str) || !/[\u0590-\u05FF]/.test(str)) return esc(str);
+  return mixHTML(str, esc);
 }
 function toast(msg){
   var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
@@ -4741,6 +4766,7 @@ function buildTodaySteps(){
     learnedToday.concat(nextUnlearnedDeckIds(more)).sort(function(a,b){return a-b;}).forEach(function(id){
       steps.push({type:"newdeck", deckId:id});
     });
+    if(steps.some(function(s){ return s.type==="newdeck"; })) steps.push({type:"daytest"});
   }
   var doneToday = S.plan.filter(function(d){ return d.done && d.doneDate===today; });
   var startDone = info.done - doneToday.length;
@@ -4762,7 +4788,7 @@ function buildTodaySteps(){
 function stepDone(step){
   if(step.type==="newdeck") return deckStatus(step.deckId)==="learned";
   if(step.type==="session"){ var d = S.plan.find(function(x){return step.session && x.id===step.session.id;}); return !!(d && d.done); }
-  if(step.type==="yreview" || step.type==="vocabreview" || step.type==="mistakes") return !!todayLog()[step.type];
+  if(step.type==="yreview" || step.type==="vocabreview" || step.type==="mistakes" || step.type==="daytest") return !!todayLog()[step.type];
   return false;
 }
 function isCountedStep(s){ return s.type!=="summary" && s.type!=="alldone"; }
@@ -4827,6 +4853,7 @@ function resetStepState(){
   pendingDoneId = null;
   vocabState.mode="decks"; vocabState.drill=null; vocabState.deckId=null;
   vocabState.browseIdx=0; vocabState.flipped=false; vocabState.weakList=[]; vocabState.deckQuiz=null;
+  vocabState.pile=null; vocabState.sum=false; vocabState.hist=[]; vocabState.coach=null; vocabState.dt=null;
   gameWordOverride = null;
 }
 /* Move on to the next step that isn't done yet (steps can be done out of order
@@ -4933,6 +4960,7 @@ function renderStudyFlow(container){
     vocabreview: "חזרה על מילים שצריך לחזק",
     mistakes: "תרגול ממוקד על טעויות קודמות",
     newdeck: "הכרת מילים חדשות",
+    daytest: "סיכום ומבחן על מילות היום",
     session: step.session ? step.session.title : "תרגול",
     alldone: "סיימת להיום",
     summary: "סיכום היום"
@@ -4943,7 +4971,7 @@ function renderStudyFlow(container){
   var tp = todayProgress();
   var ringIds = studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
   var agendaLabel = {yreview:"חזרה על מילים בעייתיות מאתמול", vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
-    newdeck:"הכרת מילים חדשות", alldone:"סיימת להיום", summary:"סיכום היום"};
+    newdeck:"הכרת מילים חדשות", daytest:"סיכום ומבחן על מילות היום", alldone:"סיימת להיום", summary:"סיכום היום"};
   var agendaHtml = studyFlow.steps.map(function(s,i){
     var label = s.type==="session" && s.session ? s.session.title :
       (s.type==="newdeck" ? roundTitle(s.deckId) :
@@ -4964,7 +4992,7 @@ function renderStudyFlow(container){
         '<div style="margin-top:8px">'+agendaHtml+'</div>'+
       '</details>'+
     '</div>'+
-    (step.type!=="newdeck" && ringIds.length ? '<details class="card" id="ring-over" style="margin-bottom:14px" '+(S.ringClosed?'':'open')+'><summary style="cursor:pointer; font-weight:600">סבבי המילים של היום</summary>'+ringOverviewHTML(ringIds, "data-ring-go")+'</details>' : '')+
+    (step.type!=="newdeck" && step.type!=="daytest" && ringIds.length ? '<details class="card" id="ring-over" style="margin-bottom:14px" '+(S.ringClosed?'':'open')+'><summary style="cursor:pointer; font-weight:600">סבבי המילים של היום</summary>'+ringOverviewHTML(ringIds, "data-ring-go")+'</details>' : '')+
     '<div id="study-body"></div>';
   var body = container.querySelector("#study-body");
   var ag = container.querySelector("#today-agenda");
@@ -5000,6 +5028,9 @@ function renderStudyFlow(container){
     body.innerHTML = quizHTML(quiz);
   } else if(step.type==="newdeck"){
     if(vocabState.deckId===null){ vocabState.deckId=step.deckId; vocabState.mode="browse"; vocabState.browseIdx=0; vocabState.flipped=false; }
+    vocabTab(body);
+  } else if(step.type==="daytest"){
+    if(vocabState.mode!=="daytest" && vocabState.mode!=="coach") vocabState.mode = "daytest";
     vocabTab(body);
   } else if(step.type==="session"){
     renderSessionStepBody(body, step.session);
@@ -5726,8 +5757,8 @@ var SYN_TYPE_HE = {syn:"🔁 מילה נרדפת", ant:"↔️ הפך", odd:"�
 function synQuestionHTML(q, answered, selected){
   var sd = synData(q.v);
   var head = q.type==="odd"
-    ? '<div class="q-text" style="text-align:center">'+q.prompt+'</div>'
-    : '<div class="q-text" style="text-align:center">'+q.prompt+'<b class="en" style="font-size:22px">'+esc(q.v.w)+'</b>?</div>';
+    ? '<div class="q-text he" style="text-align:center">'+q.prompt+'</div>'
+    : '<div class="q-text he" style="text-align:center">'+q.prompt+'<b class="en" style="font-size:22px">'+esc(q.v.w)+'</b>?</div>';
   var html = '<div class="q-card"><div class="hint" style="text-align:center">'+SYN_TYPE_HE[q.type]+'</div>'+head+
     optionsHTMLGeneric(q.options, q.answer, answered, selected, false)+'</div>';
   if(answered){
@@ -6242,7 +6273,33 @@ function wrapWideCharts(root){
     if(d.scrollWidth > d.clientWidth+4){ var h = document.createElement('div'); h.className = 'hint'; h.textContent = '↔ אפשר להחליק את התרשים לצדדים'; d.parentNode.insertBefore(h, d); }
   });
 }
+/* a calculation buried in a sentence is hard to follow: give it its own line, one step per row */
+var CALC_RE = /\d[^=]*[×÷+\-−–\/*][^=]*\d[^=]*=\s*\S/;
+var CALC_UNIT = /^\s*(?:(?:מיליון|מיליארד|אלף)(?:\s*(?:₪|\$|דולר|שקל(?:ים)?))?|₪|\$|%|אג׳|אג'|אגורות|אגורה|דולר(?:ים)?|שקל(?:ים)?|מניות|חוזים|נקודות|ימים|חודשים|שבועות|שנים|פעמים)(?:\s*(?:למניה|לעסקה|לשנה|בשנה|לחודש|ביום))?(?![\u0590-\u05FF])/;
+function calcLines(root){
+  root.querySelectorAll('.lesson').forEach(function(L){
+    var tw = document.createTreeWalker(L, NodeFilter.SHOW_TEXT), n, hits = [];
+    while((n = tw.nextNode())) if(/\u2066/.test(n.nodeValue) && !n.parentElement.closest('svg,pre,code,table,h3,h4,a,.calc')) hits.push(n);
+    hits.forEach(function(n){
+      var f = document.createDocumentFragment(), at = 0, t = n.nodeValue, m, re = /\u2066([^\u2066\u2069]*)\u2069/g, any = false;
+      while((m = re.exec(t))){ if(!CALC_RE.test(m[1])) continue; any = true; f.appendChild(document.createTextNode(t.slice(at, m.index))); var s = document.createElement('span'); s.dir = 'ltr'; s.textContent = m[1]; f.appendChild(s); at = m.index+m[0].length; }
+      if(any){ f.appendChild(document.createTextNode(t.slice(at))); n.parentNode.replaceChild(f, n); }
+    });
+    L.querySelectorAll('span[dir="ltr"], bdi[dir="ltr"]').forEach(function(s){
+      if(s.closest('svg,pre,code,table,h3,h4,a') || !CALC_RE.test(s.textContent)) return;
+      var nx = s.nextSibling, pv = s.previousSibling, nt = nx && nx.nodeType===3 ? nx.nodeValue : '';
+      if(pv && pv.nodeType===3 && /[(\[]\s*$/.test(pv.nodeValue)) return;
+      s.className = 'calc';
+      if(pv && pv.nodeType===3) pv.nodeValue = pv.nodeValue.replace(/(^|\s)ו[-־]\s*$/, '$1וגם:');
+      if(!s.children.length && (s.textContent.match(/=/g)||[]).length>1) s.textContent = s.textContent.replace(/\s*=\s*/g, function(x, i){ return i<=6 ? ' = ' : '\n= '; });
+      var u = nt.match(CALC_UNIT);
+      if(u){ var b = document.createElement('bdi'); b.textContent = u[0].trim(); s.appendChild(document.createTextNode(u[0].trim()==='%'?'':' ')); s.appendChild(b); nt = nt.slice(u[0].length); }
+      if(nx && nx.nodeType===3) nx.nodeValue = nt.replace(/^\s*[.,;:]+\s*/, '').replace(/^\s+/, '');
+    });
+  });
+}
 function wireCourse(root, cid){
+  if(cid==="market") calcLines(root);
   wrapWideCharts(root);
   var rt = root.querySelector('[data-course-retry]'); if(rt) rt.onclick=function(){ delete courseData[cid]; courseRerender(); };
   var d = courseData[cid]; if(!d || !d.lessons) return;
@@ -7737,6 +7794,7 @@ function vocabLemma(tokenLower){
   return null;
 }
 function linkify(text){
+  if(/[\u0590-\u05FF]/.test(text) && /[A-Za-z]/.test(text)) return mixHTML(String(text), linkify);
   return esc(text).replace(/\b[A-Za-z]+\b/g, function(tok){
     var lower = tok.toLowerCase();
     var base = vocabLemma(lower);
@@ -8013,7 +8071,7 @@ function hintHTML(v){ return v && v.mn ? '<div class="mnemonic">🔗 '+bidiText(
 /* Hebrew translation of a word's example sentence (VOCAB.exh). */
 function exHeHTML(v, inline){
   if(!v || !v.exh) return '';
-  return '<div style="direction:rtl; text-align:'+(inline?'right':'center')+'; font-size:13px; color:var(--ink-700); margin:'+(inline?'3px 0 0':'2px 0 10px')+'">'+esc(v.exh)+'</div>';
+  return '<div style="direction:rtl; text-align:'+(inline?'right':'center')+'; font-size:13px; color:var(--ink-700); margin:'+(inline?'3px 0 0':'2px 0 10px')+'">'+bidiText(v.exh)+'</div>';
 }
 function exampleWithWordHTML(v){
   var stem = v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -8069,7 +8127,7 @@ function nextDrillQuestion(){
 }
 function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
   return opts.map(function(o,i){
-    var cls="opt"+(hebrewOptions?" he":""), dis="";
+    var cls="opt"+(hebrewOptions||/[\u0590-\u05FF]/.test(o)?" he":""), dis="";
     if(answered){
       dis="disabled";
       if(o===answer) cls+=" correct";
@@ -8085,6 +8143,264 @@ var vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:n
 
 /* While answering, the question fills the screen, so nothing has to be scrolled to. */
 var quizPane = false;
+/* ============================== ROUND PANE, COACH, END-OF-DAY TEST ============================== */
+
+function plWords(n){ return n===1 ? 'מילה אחת' : n+' מילים'; }
+function vocByWord(w){ return VOCAB.find(function(x){ return x.w===w; }); }
+/* one strip for every phase of a round: what already sits, and what is left to practise */
+function roundStat(okLabel, ok, left, rest){
+  return '<div class="rstat"><span class="g">✓ '+okLabel+' <b>'+ok+'</b></span><span class="w">↻ לתרגל <b>'+left+'</b></span>'+(rest!==undefined && rest!==null ? '<span>נשארו <b>'+rest+'</b></span>' : '')+'</div>';
+}
+function roundPaneHTML(label, pct, stat, inner, bar, ask){
+  return '<div class="qpane" role="dialog" aria-label="'+esc(label)+'"><div class="qpane-top"><button class="qpane-x" id="qp-x" aria-label="סגירה">✕</button><div style="flex:1"><div class="hint" style="margin-bottom:5px">'+label+'</div><div class="sp"><i style="width:'+Math.max(0,Math.min(100,Math.round(pct)))+'%"></i></div></div></div>'+
+    (stat||'')+'<div class="qpane-mid'+(ask?' ask':'')+'">'+inner+'</div>'+(bar?'<div class="qpane-bar">'+bar+'</div>':'')+'</div>';
+}
+/* words of the round that still need work: wrong in the check, or thrown left on the cards */
+function roundTodo(deckId, missed){
+  return DECKS[deckId].words.map(function(v){ return v.w; }).filter(function(w){ return (missed||[]).indexOf(w)>=0 || selfCheckMark(w)===false; });
+}
+
+/* ---------- exercises shared by the coach and the day test ---------- */
+function heParts(s){ return String(s).split(/[\/,;]/).map(function(x){ return x.replace(/\(.*?\)/g,'').trim(); }).filter(Boolean); }
+function coachOthers(v, n, field){
+  var mine = heParts(v.he), seen = {}, out = []; seen[v[field]] = true;
+  var ok = VOCAB.filter(function(x){ return x.w!==v.w && !heParts(x.he).some(function(h){ return mine.indexOf(h)>=0; }); });
+  var p0 = String(v.pos).split('/')[0], same = ok.filter(function(x){ return String(x.pos).split('/')[0]===p0; });
+  /* look-alikes are the useful wrong answers when the choice is between English words */
+  var near = field==="w" ? same.filter(function(x){ return x.w.slice(0,2)===v.w.slice(0,2); }) : [];
+  shuffle(near).slice(0,1).concat(shuffle(same).slice(0,12), shuffle(ok).slice(0,12)).forEach(function(x){ if(out.length<n && !seen[x[field]]){ seen[x[field]] = true; out.push(x[field]); } });
+  return out;
+}
+function canListen(){ try{ return !!(S.soundOn && window.speechSynthesis && speechSynthesis.getVoices().length); }catch(e){ return false; } }
+function canTile(w){ return /^[a-z]{3,10}$/.test(w); }
+function makeItem(w, t){
+  var v = vocByWord(w), it = {w:w, t:t};
+  if(t==="cloze"){ var f = buildFillBlankItem(w); if(f) it.sent = f.sentence; else t = it.t = "rev"; }
+  if(t==="tiles" && !canTile(w)) t = it.t = "recall";
+  if(t==="mcq" || t==="listen"){ it.o = shuffle(coachOthers(v,3,"he").concat([v.he])); it.a = v.he; }
+  else if(t==="rev" || t==="cloze"){ it.o = shuffle(coachOthers(v,3,"w").concat([v.w])); it.a = v.w; }
+  else if(t==="tiles"){ var L = w.split(''), k = 0; do{ it.l = shuffle(L.slice()); }while(it.l.join('')===w && ++k<6); it.p = []; }
+  else if(t==="tf"){ it.yes = Math.random()<0.5; it.he = it.yes ? v.he : coachOthers(v,1,"he")[0]; }
+  return it;
+}
+function itemHTML(it){
+  var v = vocByWord(it.w), ans = it.done, h = '';
+  function big(t, en){ return '<div class="q-text '+(en?'en':'he')+'" style="text-align:center; font-size:'+(en?30:24)+'px; font-weight:700">'+(en?esc(t):bidiText(t))+'</div>'; }
+  function ask(t){ return '<div class="hint" style="text-align:center; margin:0 0 14px; font-size:14px">'+t+'</div>'; }
+  if(it.t==="mcq") h = big(v.w, true)+(ans?'':ask('מה הפירוש?'));
+  else if(it.t==="listen") h = '<div style="text-align:center"><button class="btn it-say" style="min-height:76px; min-width:120px; font-size:30px; justify-content:center" aria-label="להשמיע שוב">🔊</button></div>'+(ans?'':ask('שמעת? מה הפירוש?'));
+  else if(it.t==="rev") h = big(v.he)+(ans?'':ask('איזו מילה באנגלית?'));
+  else if(it.t==="cloze") h = '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+esc(it.sent)+'</div>'+(ans?'':(v.exh?'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.exh)+'</div>':'')+ask('איזו מילה חסרה?'));
+  else if(it.t==="tiles"){
+    h = big(v.he)+(ans?'':ask('בנה את המילה באנגלית'))+
+      '<div class="tl-out" dir="ltr">'+it.l.map(function(_,i){ return '<span class="'+(i<it.p.length?'on':'')+'">'+(i<it.p.length?esc(it.l[it.p[i]]):'')+'</span>'; }).join('')+'</div>'+
+      (ans?'':'<div class="tl-in" dir="ltr">'+it.l.map(function(c,i){ return '<button data-tile="'+i+'" '+(it.p.indexOf(i)>=0?'disabled':'')+'>'+esc(c)+'</button>'; }).join('')+'</div>'+
+      '<div style="text-align:center; margin-top:12px"><button class="btn ghost sm" data-tile-del="1" '+(it.p.length?'':'disabled')+'>⌫ למחוק אות</button></div>');
+  }
+  else if(it.t==="recall") h = big(v.he)+(ans?'':ask('תגיד בקול את המילה באנגלית, ורק אז תבדוק')+(it.open ? big(v.w,true)+'<div class="swipe-row"><button class="btn yes" data-self="1">✓ אמרתי נכון</button><button class="btn no" data-self="0">✗ לא ידעתי</button></div>' : '<button class="btn primary" data-open="1" style="width:100%; min-height:52px; justify-content:center">לבדוק</button>'));
+  else if(it.t==="tf") h = big(v.w, true)+big(it.he)+(ans?'':'<div class="swipe-row"><button class="btn yes" data-tf="1">✓ נכון</button><button class="btn no" data-tf="0">✗ לא נכון</button></div>');
+  if(it.o) h += optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen").replace(/<div style="margin-top:10px; font-size:12px[\s\S]*$/, '');
+  if(ans){
+    h = '<div class="explain" style="margin:0 0 10px; font-size:16px; '+(it.ok?'background:var(--good-soft)':'background:var(--warn-soft)')+'">'+(it.ok?'✓ נכון. ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+
+      (it.ok?'':hintHTML(v)+'<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">')+
+      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+h;
+  }
+  return h;
+}
+/* done(ok) runs once, when the answer is in */
+function wireItem(root, it, redraw, done){
+  function end(ok){ if(it.done) return; it.done = true; it.ok = ok; if(ok) soundCorrect(); else soundWrong(); done(ok); redraw(); if(it.t!=="mcq" || !ok) speak(it.w); }
+  root.querySelectorAll('.it-say').forEach(function(b){ b.onclick=function(){ speak(it.w); }; });
+  if(it.done) return;
+  if(it.t==="listen" && !it.said){ it.said = true; setTimeout(function(){ speak(it.w); }, 120); }
+  root.querySelectorAll('.opt[data-opt]').forEach(function(b){ b.onclick=function(){ it.sel = +b.getAttribute('data-opt'); end(it.o[it.sel]===it.a); }; });
+  root.querySelectorAll('[data-tf]').forEach(function(b){ b.onclick=function(){ end((b.getAttribute('data-tf')==="1")===it.yes); }; });
+  root.querySelectorAll('[data-self]').forEach(function(b){ b.onclick=function(){ end(b.getAttribute('data-self')==="1"); }; });
+  root.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){ it.open = true; redraw(); speak(it.w); }; });
+  root.querySelectorAll('[data-tile]').forEach(function(b){ b.onclick=function(){
+    it.p.push(+b.getAttribute('data-tile'));
+    if(it.p.length===it.l.length) end(it.p.map(function(i){ return it.l[i]; }).join('')===it.w); else redraw();
+  }; });
+  root.querySelectorAll('[data-tile-del]').forEach(function(b){ b.onclick=function(){ it.p.pop(); redraw(); }; });
+}
+
+/* ---------- coach: games on the words that did not sit, until they do ---------- */
+/* opt.miss: words that were wrong in the check; opt.after: the round is already closed, or the words came from the day test */
+function startCoach(deckId, words, opt){
+  opt = opt||{};
+  var st = {}; words.forEach(function(w){ st[w] = {lv:0, bad:0}; });
+  vocabState.mode = "coach";
+  vocabState.coach = {deckId:deckId, miss:(opt.miss||[]).slice(), after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, phase:"intro", i:0, n:0, last:[], flashed:false, sure:{}};
+  gameWordOverride = null; quizPane = true;
+}
+function coachActive(c){ return c.words.filter(function(w){ return c.st[w].lv<3; }); }
+function coachNext(c){
+  var act = coachActive(c); c.item = null;
+  if(!act.length){ if(c.flashed || c.words.length<2) c.phase = "sure"; else coachFlash(c); return; }
+  /* two other words between repeats; one is enough once a single stubborn word is left */
+  var gap = act.length===1 && c.st[act[0]].bad>1 ? 1 : 2, free = act.filter(function(w){ return c.last.slice(-gap).indexOf(w)<0; });
+  /* a word never comes back at once: with few words left, known words are mixed in to keep a gap */
+  if(!free.length){
+    var fill = (c.deckId!==null ? DECKS[c.deckId].words.map(function(v){ return v.w; }) : []).filter(function(w){ return c.words.indexOf(w)<0; }).concat(c.words.filter(function(w){ return c.st[w].lv>=3; }));
+    fill = fill.filter(function(w){ return c.last.slice(-2).indexOf(w)<0; });
+    if(fill.length){ c.item = makeItem(shuffle(fill)[0], shuffle(["mcq","rev"])[0]); c.item.fill = true; }
+    else free = act.filter(function(w){ return c.last[c.last.length-1]!==w; });
+    if(!c.item && !free.length) free = act;
+  }
+  if(!c.item){
+    var low = Math.min.apply(null, free.map(function(w){ return c.st[w].lv; })), w = shuffle(free.filter(function(x){ return c.st[x].lv<=low+1; }))[0], lv = c.st[w].lv;
+    c.item = makeItem(w, lv===0 ? "mcq" : lv===1 ? shuffle(canListen()?["cloze","rev","listen"]:["cloze","rev"])[0] : (c.st[w].bad%2 ? "recall" : "tiles"));
+  }
+  c.last.push(c.item.w); c.last = c.last.slice(-4); c.n++;
+}
+function coachFlash(c){
+  c.phase = "flash"; c.flashed = true; c.fi = 0; c.fbad = [];
+  c.fl = shuffle(c.words.slice(0,8)).map(function(w){ return makeItem(w,"tf"); });
+}
+function coachPairs(c){
+  var ws = shuffle(c.words.slice()).slice(0,5), pool = c.deckId!==null ? DECKS[c.deckId].words.map(function(v){ return v.w; }) : VOCAB.slice(0,200).map(function(v){ return v.w; });
+  shuffle(pool).forEach(function(w){ if(ws.length<4 && ws.indexOf(w)<0) ws.push(w); });
+  c.phase = "pairs"; c.pr = {l:shuffle(ws.slice()), r:shuffle(ws.slice()), ok:[], pick:null, bad:null};
+}
+function coachEnd(c, unsure){
+  if(c.after){
+    if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
+    unsure.forEach(function(w){ S.progress.vocabManualFlags[w] = {addedAt:todayStr()}; markStruggled(w); });
+    scheduleSave();
+  } else finishDeck(c.deckId, c.miss, unsure);
+  quizPane = c.back==="daytest"; vocabState.mode = c.back; vocabState.coach = null; vocabState.weakList = [];
+}
+var COACH_WHY = '<details style="margin-top:16px"><summary style="cursor:pointer; font-size:14px">למה דווקא ככה?</summary><div style="font-size:14px; line-height:1.65; color:var(--ink-700); margin-top:6px">'+
+  '<b>לשלוף, לא לקרוא.</b> להיזכר במילה מחזק אותה יותר מלקרוא אותה שוב.<br><b>עם הפסקה באמצע.</b> מילה שטעית בה חוזרת רק אחרי מילים אחרות.<br><b>מהקל לקשה.</b> קודם לזהות, אחר כך להשלים, ובסוף להיזכר לבד.<br><b>בקול.</b> לומר מילה בקול עוזר לזכור אותה.<br><b>וגם מחר.</b> שלוש פעמים היום לא מספיקות. מה שמחזיק לאורך זמן הוא לחזור בימים אחרים, ולכן המילים יחזרו מחר.'+
+  '<div style="margin-top:8px"><a href="https://journals.sagepub.com/doi/full/10.1177/09637214221100484" target="_blank" rel="noopener">מחקר על חזרה מרווחת</a> · <a href="https://www.purdue.edu/uns/x/2008a/080214KarpickeTest.html" target="_blank" rel="noopener">מחקר על שליפה</a> · <a href="https://journals.sagepub.com/doi/10.1177/0963721417691356" target="_blank" rel="noopener">מחקר על אמירה בקול</a></div></div></details>';
+function renderCoach(container){
+  var c = vocabState.coach, redraw = function(){ renderTab(); };
+  if(!c || !c.words.length){ vocabState.mode = vocabState.deckId===null ? "decks" : "browse"; vocabState.coach = null; return vocabTab(container); }
+  var left = coachActive(c), sit = c.words.length-left.length, title = c.deckId!==null ? 'סבב '+ringNumber(ringDecks(c.deckId), c.deckId)+' · תרגול' : 'תרגול אחרי המבחן';
+  if(!quizPane){
+    container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">'+title+'</div><div style="font-size:40px; font-weight:700">'+sit+' / '+c.words.length+'</div><div class="hint">מילים כבר יושבות</div>'+
+      '<button class="btn primary" id="qp-go" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">להמשיך לתרגל</button>'+
+      '<button class="btn" id="co-stop" style="width:100%; margin-top:10px; min-height:48px; justify-content:center">'+(c.after?'להפסיק כאן':'לסיים את הסבב ולהוסיף לטעויות')+'</button></div>';
+    container.querySelector('#qp-go').onclick=function(){ quizPane = true; redraw(); };
+    container.querySelector('#co-stop').onclick=function(){ coachEnd(c, left); render(); };
+    return;
+  }
+  var pts = c.words.reduce(function(a,w){ return a+Math.min(3,c.st[w].lv); },0), pct = 100*pts/(3*c.words.length), stat = roundStat('יושבות', sit, left.length), inner = '', bar = '', ask = false, it = null;
+  if(c.phase==="intro"){
+    var v = vocByWord(c.words[c.i]);
+    inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת עוד לא יושבת':c.words.length+' מילים עוד לא יושבות')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים עליהן.</div>' : '')+
+      '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v)+(c.i===0?COACH_WHY:'');
+    bar = '<button class="btn" id="co-say" style="flex:1" aria-label="להשמיע">🔊</button><button class="btn primary" id="co-next" style="flex:3">אמרתי בקול, הלאה</button>';
+  } else if(c.phase==="pairs"){
+    var p = c.pr, all = p.ok.length===p.l.length;
+    var col = function(list, side){ return '<div class="pr-col">'+list.map(function(w){
+      var on = p.pick && p.pick.s===side && p.pick.w===w, bad = p.bad && p.bad[side]===w;
+      return '<button class="match-card '+(side==="l"?'en':'he')+(p.ok.indexOf(w)>=0?' matched':on?' flipped':bad?' wrongflash':'')+'" data-pr="'+side+'" data-pw="'+esc(w)+'" '+(p.ok.indexOf(w)>=0?'disabled':'')+'>'+(side==="l"?esc(w):bidiText(vocByWord(w).he))+'</button>'; }).join('')+'</div>'; };
+    inner = '<h2 style="text-align:center; margin:4px 0 12px">חבר מילה לפירוש</h2><div class="pr" dir="ltr">'+col(p.l,"l")+col(p.r,"r")+'</div>';
+    if(all) bar = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
+  } else if(c.phase==="drill"){
+    if(!c.item) coachNext(c);
+    if(c.phase!=="drill") return renderCoach(container);
+    it = c.item; inner = itemHTML(it); ask = !it.done;
+    if(it.done) bar = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
+  } else if(c.phase==="flash"){
+    it = c.fl[c.fi]; ask = !it.done;
+    inner = '<div class="hint" style="text-align:center; font-size:14px; margin-bottom:10px">⚡ בזק: נכון או לא נכון? <bdi>'+(c.fi+1)+'/'+c.fl.length+'</bdi></div>'+itemHTML(it);
+    if(it.done) bar = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
+  } else {
+    var uns = c.words.filter(function(w){ return c.sure[w]===false; }), all2 = c.words.every(function(w){ return c.sure[w]!==undefined; });
+    inner = '<h2 style="text-align:center; margin:4px 0 4px">כמה אתה בטוח?</h2><div class="hint" style="text-align:center; font-size:14px; margin-bottom:12px">תנסה להיזכר בפירוש לפני שאתה מסמן.</div>'+
+      c.words.map(function(w){ return '<div class="sure-row"><div><b class="en">'+esc(w)+'</b><small>'+(c.sure[w]===undefined?'':bidiText(vocByWord(w).he))+'</small></div><button class="btn sm'+(c.sure[w]===true?' yes':'')+'" data-sure="1" data-sw="'+esc(w)+'" aria-pressed="'+(c.sure[w]===true)+'">בטוח</button><button class="btn sm'+(c.sure[w]===false?' no':'')+'" data-sure="0" data-sw="'+esc(w)+'" aria-pressed="'+(c.sure[w]===false)+'">עוד קצת</button></div>'; }).join('')+
+      '<div class="hint" style="text-align:center; margin-top:12px">'+(c.after?'':'המילים שטעית בהן יחזרו אליך גם מחר, כדי לוודא שהן נשארו.')+'</div>';
+    bar = (uns.length ? '<button class="btn primary" id="co-more" style="flex:2">עוד סיבוב על '+plWords(uns.length)+'</button>' : '')+
+      '<button class="btn '+(uns.length?'':'primary')+'" id="co-done" style="flex:1" '+(all2?'':'disabled')+'>'+(uns.length?'לסיים':'לסיים, אני בטוח')+'</button>';
+  }
+  container.innerHTML = roundPaneHTML(title, pct, stat, inner, bar, ask); openPane(container, redraw); wireVocPhotoFallback(container);
+  if(it) wireItem(container, it, redraw, function(ok){
+    if(c.phase==="flash"){ if(!ok) c.fbad.push(it.w); return; }
+    if(it.fill) return;
+    var s = c.st[it.w]; if(ok) s.lv++; else { s.lv = Math.max(0, s.lv-1); s.bad++; }
+    if(s.lv===3 && ok) soundMastered();
+  });
+  var say = container.querySelector('#co-say'); if(say) say.onclick=function(){ speak(c.words[c.i]); };
+  var nx = container.querySelector('#co-next');
+  if(nx) nx.onclick=function(){
+    if(c.phase==="intro"){ c.i++; if(c.i>=c.words.length) coachPairs(c); }
+    else if(c.phase==="pairs"){ c.phase = "drill"; c.item = null; }
+    else if(c.phase==="drill") coachNext(c);
+    else if(c.phase==="flash"){ c.fi++; if(c.fi>=c.fl.length){ if(c.fbad.length){ c.fbad.forEach(function(w){ c.st[w].lv = 1; }); c.phase = "drill"; c.item = null; } else c.phase = "sure"; } }
+    redraw();
+  };
+  container.querySelectorAll('[data-pr]').forEach(function(b){ b.onclick=function(){
+    var p = c.pr, s = b.getAttribute('data-pr'), w = b.getAttribute('data-pw'); p.bad = null;
+    if(!p.pick || p.pick.s===s) p.pick = {s:s, w:w};
+    else { if(p.pick.w===w){ p.ok.push(w); soundCorrect(); } else { p.bad = {}; p.bad[s] = w; p.bad[p.pick.s] = p.pick.w; soundWrong(); } p.pick = null; }
+    if(s==="l") speak(w); redraw();
+  }; });
+  container.querySelectorAll('[data-sure]').forEach(function(b){ b.onclick=function(){ c.sure[b.getAttribute('data-sw')] = b.getAttribute('data-sure')==="1"; redraw(); }; });
+  var mo = container.querySelector('#co-more'); if(mo) mo.onclick=function(){
+    c.all = c.all || c.words.slice(); c.words = c.words.filter(function(w){ return c.sure[w]===false; });
+    c.words.forEach(function(w){ c.st[w].lv = 1; }); c.sure = {}; c.phase = "drill"; c.item = null; c.flashed = true; redraw();
+  };
+  var dn = container.querySelector('#co-done'); if(dn) dn.onclick=function(){ coachEnd(c, c.words.filter(function(w){ return c.sure[w]===false; })); render(); };
+}
+
+/* ---------- end of the day: does it all sit? ---------- */
+function dayTestWords(){
+  var lists = decksLearnedTodayIds().map(function(id){ return shuffle(DECKS[id].words.map(function(v){ return v.w; })); }), hard = [], rest = [];
+  lists.forEach(function(l){ l.forEach(function(w){ var r = S.progress.vocabSR[w]; if((r && r.lastResult==="wrong") || selfCheckMark(w)===false || isVocabFlagged(w)) hard.push(w); }); });
+  for(var i=0;i<DECK_SIZE;i++) lists.forEach(function(l){ if(l[i] && hard.indexOf(l[i])<0) rest.push(l[i]); });
+  return {hard:shuffle(hard), rest:rest, all:hard.length+rest.length};
+}
+function startDayTest(full){
+  var p = dayTestWords(), n = full ? p.all : Math.min(20, p.all), h = p.hard.slice(0, full ? p.all : Math.max(12, n-p.rest.length));
+  var ws = shuffle(h.concat(p.rest).slice(0,n)), kinds = ["rev","tiles","cloze","mcq"]; if(canListen()) kinds.push("listen");
+  vocabState.dt = {phase:"q", i:0, items:ws.map(function(w,i){ return makeItem(w, kinds[i%kinds.length]); })}; quizPane = true;
+}
+function renderDayTest(container){
+  var d = vocabState.dt, redraw = function(){ renderTab(); }, res = (S.progress.dayTests||{})[todayStr()], ids = decksLearnedTodayIds();
+  if(d && d.phase==="q"){
+    if(!quizPane) return paneGate(container, 'מבחן סוף היום', d.i, d.items.length, redraw);
+    var it = d.items[d.i], upto = d.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
+    container.innerHTML = roundPaneHTML('מבחן סוף היום · <bdi>'+(d.i+1)+'/'+d.items.length+'</bdi>', 100*d.i/d.items.length, roundStat('הצלחת', ok, upto.length-ok, d.items.length-upto.length), itemHTML(it), it.done?'<button class="btn primary" id="dt-next" style="flex:1">'+(d.i+1<d.items.length?'המשך':'לתוצאה')+'</button>':'', !it.done);
+    openPane(container, redraw); wireVocPhotoFallback(container);
+    wireItem(container, it, redraw, function(good){ if(!good) reviewWord(it.w, false); });
+    var nx = container.querySelector('#dt-next'); if(nx) nx.onclick=function(){
+      d.i++;
+      if(d.i>=d.items.length){
+        d.phase = "done"; if(!S.progress.dayTests) S.progress.dayTests = {};
+        S.progress.dayTests[todayStr()] = {n:d.items.length, ok:d.items.filter(function(x){ return x.ok; }).length, miss:d.items.filter(function(x){ return !x.ok; }).map(function(x){ return x.w; })};
+        todayLog().daytest = true; logActivity(); soundMastered(); scheduleSave();
+      }
+      redraw();
+    };
+    return;
+  }
+  var todo = studyFlow ? studyFlow.steps.filter(function(s){ return s.type==="newdeck" && !stepDone(s); }) : [], p = dayTestWords(), short = Math.min(20, p.all);
+  if(res){
+    var prev = Object.keys(S.progress.dayTests).filter(function(k){ return k<todayStr(); }).sort().pop(), pc = function(r){ return Math.round(100*r.ok/Math.max(1,r.n)); }, before = prev ? S.progress.dayTests[prev] : null;
+    container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">סיכום היום</div><div style="font-size:44px; font-weight:700"><bdi>'+res.ok+' / '+res.n+'</bdi></div><div>מילים נכנסו ('+pc(res)+'%)</div>'+
+      '<div class="rstat" style="justify-content:center; margin-top:10px"><span class="g">סבבים היום <b>'+ids.length+'</b></span><span class="g">מילים שלמדת <b>'+p.all+'</b></span><span class="w">לתרגל <b>'+res.miss.length+'</b></span></div>'+
+      (before ? '<div class="hint" style="font-size:14px">במבחן הקודם: '+pc(before)+'%</div>' : '')+
+      (res.miss.length ? '<div style="text-align:right; margin-top:14px"><b>עוד לא יושבות:</b>'+res.miss.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div></div>'; }).join('')+'</div><button class="btn primary" id="dt-coach" style="width:100%; margin-top:12px; min-height:50px; justify-content:center">לתרגל אותן עכשיו</button>' : '')+
+      '<button class="btn '+(res.miss.length?'':'primary')+'" id="dt-go" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">המשך לשלב הבא</button>'+
+      '<button class="btn ghost sm" id="dt-again" style="width:100%; margin-top:10px; justify-content:center">להיבחן שוב</button>'+
+      '<div class="hint" style="margin-top:12px; line-height:1.6">זה מראה מה יושב עכשיו. הבדיקה האמיתית היא מחר, כשהמילים יחזרו אליך אחרי לילה.</div></div>';
+    var cb = container.querySelector('#dt-coach'); if(cb) cb.onclick=function(){ vocabState.dt = null; startCoach(null, res.miss, {after:true, back:"daytest"}); quizPane = true; renderTab(); };
+    container.querySelector('#dt-go').onclick=function(){ advanceStudyStep(); };
+    container.querySelector('#dt-again').onclick=function(){ startDayTest(false); redraw(); };
+    return;
+  }
+  container.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:40px">'+(todo.length?'🔒':'🧠')+'</div>'+
+    (todo.length ? '<h2 style="margin:6px 0">'+(todo.length===1?'נשאר עוד סבב אחד':'נשארו עוד '+todo.length+' סבבים')+'</h2><div style="line-height:1.6">בסוף כל הסבבים תהיה כאן בדיקה על המילים של היום.</div><button class="btn primary" id="dt-round" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">לסבב הבא</button>'
+      : '<h2 style="margin:6px 0">סיימת את כל הסבבים</h2><div style="line-height:1.6">עכשיו בודקים מה באמת נכנס: '+plWords(short)+' מכל הסבבים, ובעיקר אלה שהיו קשות.</div>')+
+    (p.all ? '<button class="btn '+(todo.length?'':'primary')+'" id="dt-start" style="width:100%; margin-top:12px; min-height:52px; justify-content:center">'+(todo.length?'להיבחן כבר עכשיו על מה שלמדתי':'להתחיל')+'</button>' : '')+
+    (p.all>20 ? '<button class="btn ghost sm" id="dt-all" style="width:100%; margin-top:10px; justify-content:center">על כל '+p.all+' המילים</button>' : '')+'</div>';
+  var rb = container.querySelector('#dt-round'); if(rb) rb.onclick=function(){ quizPane = true; jumpToStudyStep(studyFlow.steps.indexOf(todo[0])); };
+  var sb = container.querySelector('#dt-start'); if(sb) sb.onclick=function(){ startDayTest(false); redraw(); };
+  var ab = container.querySelector('#dt-all'); if(ab) ab.onclick=function(){ startDayTest(true); redraw(); };
+}
 function paneHTML(label, idx, total, inner, bar){
   return '<div class="qpane" role="dialog" aria-label="'+esc(label)+'"><div class="qpane-top"><button class="qpane-x" id="qp-x" aria-label="סגירה">✕</button><div style="flex:1"><div class="hint" style="margin-bottom:5px">'+label+' · <bdi>'+(idx+1)+'/'+total+'</bdi></div><div class="sp"><i style="width:'+Math.round(100*idx/total)+'%"></i></div></div></div>'+
     '<div class="qpane-mid'+(bar?'':' ask')+'">'+inner+'</div>'+(bar?'<div class="qpane-bar">'+bar+'</div>':'')+'</div>';
@@ -8099,13 +8415,15 @@ function paneGate(container, label, idx, total, rerender){
 }
 function vocabTab(container){
   document.body.classList.remove('qp');
-  if(["drill","deckQuiz","deckRetest","reviewQuiz"].indexOf(vocabState.mode)<0) quizPane = false;
+  if(["drill","deckQuiz","deckRetest","reviewQuiz","browse","coach","daytest"].indexOf(vocabState.mode)<0) quizPane = false;
   if(vocabState.mode==="drill") return renderDrill(container);
   if(vocabState.mode==="deckDone") return renderDeckDone(container);
   if(vocabState.mode==="dailyDone") return renderDailyDone(container);
   if(vocabState.mode==="browse") return renderBrowse(container);
   if(vocabState.mode==="deckQuiz" || vocabState.mode==="deckRetest" || vocabState.mode==="reviewQuiz") return renderDeckQuiz(container);
-  if(vocabState.mode==="deckGames") return renderDeckGames(container);
+  if(vocabState.mode==="deckGames"){ var gw = (vocabState.weakList||[]).slice(); startCoach(vocabState.deckId, gw, {miss:gw}); }
+  if(vocabState.mode==="coach") return renderCoach(container);
+  if(vocabState.mode==="daytest") return renderDayTest(container);
   if(vocabState.mode==="reviewDone") return renderReviewDone(container);
   return renderDecksList(container);
 }
@@ -8178,13 +8496,12 @@ function nextDeckQuizQuestion(){
   if(dq.idx>=dq.queue.length){
     if(vocabState.mode==="deckQuiz"){
       if(vocabState.weakList.length){
-        gameWordOverride = vocabState.weakList.slice();
-        game = null;
         deckRec(dq.deckId).miss = vocabState.weakList.slice(); scheduleSave();
-        vocabState.mode="deckGames";
+        game = null; startCoach(dq.deckId, roundTodo(dq.deckId, vocabState.weakList), {miss:vocabState.weakList});
       } else {
         completeDeckDrill(dq.deckId);
-        vocabState.mode="deckDone";
+        var soft = roundTodo(dq.deckId, []);
+        if(soft.length) startCoach(dq.deckId, soft, {after:true}); else vocabState.mode="deckDone";
       }
     } else if(vocabState.mode==="deckRetest"){
       finalizeDeckAfterRetest(dq.deckId);
@@ -8218,7 +8535,7 @@ function renderDeckQuiz(container){
   var qText = isSentence?item.sentence:item.prompt;
   if(!quizPane) return paneGate(container, label, dq.idx, dq.queue.length, again);
   var html = '<div class="q-card">'+
-      '<div class="q-text '+(isSentence||item.toHebrew?'en':'')+'" style="text-align:center; font-size:'+(dq.answered?'18px':(isSentence?'20px':'30px'))+'">'+esc(qText)+'</div>'+
+      '<div class="q-text '+(isSentence||item.toHebrew?'en':'he')+'" style="text-align:center; font-size:'+(dq.answered?'18px':(isSentence?'20px':'30px'))+'">'+esc(qText)+'</div>'+
       (isSentence || dq.answered ? '' : '<div class="hint" style="text-align:center; margin-bottom:14px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, !!item.toHebrew)+
     '</div>', bar = '';
@@ -8231,7 +8548,10 @@ function renderDeckQuiz(container){
     bar = '<button class="btn ghost" id="deckq-flag" style="flex:1">'+(dq.flaggedThis?'✓ סומן':'לא ידעתי')+'</button>'+
       '<button class="btn primary" id="deckq-next" style="flex:2">'+(dq.idx+1<dq.queue.length?'המשך →':'סיום')+'</button>';
   }
-  html = paneHTML(label, dq.idx, dq.queue.length, html, bar);
+  if(vocabState.mode==="deckQuiz"){
+    var seen = dq.idx+(dq.answered?1:0), todo = roundTodo(dq.deckId, vocabState.weakList).length;
+    html = roundPaneHTML('סבב '+ringNumber(ringDecks(dq.deckId), dq.deckId)+' · בדיקה · <bdi>'+(dq.idx+1)+'/'+dq.queue.length+'</bdi>', 100*dq.idx/dq.queue.length, roundStat('הצלחת', seen-vocabState.weakList.length, todo, dq.queue.length-seen), html, bar, !bar);
+  } else html = paneHTML(label, dq.idx, dq.queue.length, html, bar);
   container.innerHTML = html; openPane(container, again);
 
   if(!dq.answered){
@@ -8243,19 +8563,6 @@ function renderDeckQuiz(container){
   if(fb) fb.onclick=function(){ flagDeckQuizItem(); renderTab(); };
   var nb=container.querySelector("#deckq-next");
   if(nb) nb.onclick=function(){ nextDeckQuizQuestion(); renderTab(); };
-}
-function renderDeckGames(container){
-  if(!gameWordOverride && vocabState.weakList && vocabState.weakList.length) gameWordOverride = vocabState.weakList.slice();
-  container.innerHTML = '<div class="card" style="margin-bottom:14px">'+
-    '<h2 style="margin:0 0 4px">סיימת את הבדיקה</h2>'+
-    '<div style="line-height:1.6">'+(vocabState.weakList.length===1?'מילה אחת עוד לא יושבת':vocabState.weakList.length+' מילים עוד לא יושבות')+': <bdi dir="ltr"><b>'+esc(vocabState.weakList.join(', '))+'</b></bdi></div>'+
-    '<button class="btn primary" id="deckq-finish" style="margin-top:12px; width:100%; justify-content:center">✓ לסיים את הסבב ולהוסיף לטעויות</button>'+
-    '<button class="btn" id="deckq-retest" style="margin-top:10px; width:100%; justify-content:center">להיבחן שוב רק עליהן</button>'+
-    '<div class="hint" style="margin-top:10px">אפשר גם לתרגל אותן קודם במשחקים שלמטה.</div>'+
-  '</div>' + gamesHTML();
-  var rb = container.querySelector("#deckq-retest");
-  if(rb) rb.onclick=function(){ gameWordOverride=null; exitGame(); startDeckRetest(); quizPane=true; renderTab(); };
-  container.querySelector("#deckq-finish").onclick=function(){ var w = vocabState.weakList.slice(); gameWordOverride=null; exitGame(); finishDeck(vocabState.deckId, w); vocabState.weakList = []; vocabState.mode = "deckDone"; toast(w.length===1?'המילה נוספה לטעויות':'המילים נוספו לטעויות'); render(); };
 }
 
 function renderDecksList(container){
@@ -8358,14 +8665,15 @@ function ringOverviewHTML(ids, attr){
   return wordRingHTML(next===undefined ? -1 : next, '<div class="wcenter">'+mid+'</div>', ids, attr);
 }
 /* A round that was started but not closed: ask whether to close it. The words that were missed go to the mistakes list. */
-function finishDeck(deckId, wrong){
+function finishDeck(deckId, wrong, flags){
   var rec = deckRec(deckId), bad = {};
   wrong.forEach(function(w){ bad[w] = true; });
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
   DECKS[deckId].words.forEach(function(v){
     if(rec.viewed.indexOf(v.w)===-1) rec.viewed.push(v.w);
     S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:bad[v.w]?"wrong":"correct", lastSeen:todayStr()};
-    if(bad[v.w]){ S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()}; markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
+    if(flags ? flags.indexOf(v.w)>=0 : bad[v.w]) S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()};
+    if(bad[v.w]){ markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
   });
   rec.drilled = true; rec.date = todayStr(); delete rec.miss;
   logActivity(); soundMastered(); scheduleSave();
@@ -8389,7 +8697,7 @@ function askFinishDeck(deckId, onLearn){
   ov.querySelector('#fin-learn').onclick=function(){ close(); if(onLearn) onLearn(); };
   ov.querySelector('#fin-ok').onclick=function(){
     close(); finishDeck(deckId, Object.keys(on)); gameWordOverride = null; quizPane = false;
-    if(vocabState.deckId===deckId && ["browse","deckQuiz","deckGames","deckRetest"].indexOf(vocabState.mode)>=0){ exitGame(); vocabState.weakList = []; vocabState.mode = "deckDone"; }
+    if(vocabState.deckId===deckId && ["browse","deckQuiz","deckGames","coach","deckRetest"].indexOf(vocabState.mode)>=0){ exitGame(); vocabState.coach = null; vocabState.weakList = []; vocabState.mode = "deckDone"; }
     toast('הסבב הושלם'); render();
   };
 }
@@ -8439,23 +8747,39 @@ function wireSwipe(el, done){
   el.addEventListener('pointercancel', reset);
   el.addEventListener('click', function(e){ if(skip){ e.stopImmediatePropagation(); e.preventDefault(); skip = false; } }, true);
 }
+function browsePane(container, deck, inner, bar){
+  var yes = 0, no = 0; deck.words.forEach(function(v){ var k = selfCheckMark(v.w); if(k===true) yes++; else if(k===false) no++; });
+  container.innerHTML = roundPaneHTML('סבב '+ringNumber(ringDecks(deck.id), deck.id)+' · כרטיסים', 100*(yes+no)/deck.words.length, roundStat('ידעת', yes, no, deck.words.length-yes-no), inner, bar);
+  openPane(container, function(){ vocabTab(container); });
+}
 function renderBrowseSum(container, deck){
   var no = [], yes = 0;
   deck.words.forEach(function(v,i){ if(selfCheckMark(v.w)===false) no.push(i); else if(selfCheckMark(v.w)===true) yes++; });
-  container.innerHTML = '<div class="card">'+wordRingHTML(deck.id, '<div class="wcenter"><div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div><div style="font-size:30px; font-weight:700">'+yes+' / '+deck.words.length+'</div><div class="k">מילים שידעת</div></div>')+
-    (no.length ? '<div style="text-align:center; margin-bottom:6px"><b>לא הכרת:</b></div>'+no.map(function(i){ var v = deck.words[i]; return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(v.w)+'</bdi></div><div class="m">'+esc(v.he)+'</div></div></div>'; }).join('')+'<div class="hint" style="text-align:center">הן נוספו לטעויות, ויצאו משם כשתזרוק אותן ימינה.</div>' : '<p style="text-align:center">הכרת את כולן 👏</p>')+
-    (no.length ? '<button class="btn" id="br-again" style="width:100%; margin-top:12px; min-height:50px; justify-content:center">לחזור על '+(no.length===1?'המילה שלא הכרתי':no.length+' המילים שלא הכרתי')+'</button>' : '')+
-    '<button class="btn primary" id="go-drill" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">בדקו אותי על הסבב</button>'+
-    '<button class="btn ghost sm" id="br-all" style="width:100%; margin-top:10px; justify-content:center">לעבור שוב על כולן</button></div>';
-  wireWordRing(container);
+  browsePane(container, deck, '<div style="text-align:center; margin:14px 0 6px"><div style="font-size:46px; font-weight:700"><bdi>'+yes+' / '+deck.words.length+'</bdi></div><div>מילים שידעת</div></div>'+
+    (no.length ? '<div style="margin:14px 0 4px"><b>עוד לתרגל ('+no.length+'):</b></div>'+no.map(function(i){ var v = deck.words[i]; return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(v.w)+'</bdi></div><div class="m">'+bidiText(v.he)+'</div></div></div>'; }).join('')+'<div class="hint" style="margin-top:8px; font-size:13.5px">אחרי הבדיקה נתרגל אותן במשחקים.</div>' : '<div style="text-align:center">הכרת את כולן.</div>')+
+    '<div style="display:flex; gap:8px; margin-top:14px">'+(no.length ? '<button class="btn" id="br-again" style="flex:1; min-height:48px; justify-content:center">לחזור על '+plWords(no.length)+'</button>' : '')+
+    '<button class="btn ghost" id="br-all" style="flex:1; min-height:48px; justify-content:center">שוב על כולן</button></div>',
+    '<button class="btn primary" id="go-drill" style="flex:1">בדקו אותי על הסבב</button>');
   function go(list){ vocabState.sum = false; vocabState.flipped = false; vocabState.hist = []; vocabState.browseIdx = list[0]; vocabState.pile = list.slice(1); vocabTab(container); }
   var ag = container.querySelector('#br-again'); if(ag) ag.onclick=function(){ go(no); };
   container.querySelector('#br-all').onclick=function(){ go(deck.words.map(function(v,i){ return i; })); };
-  container.querySelector('#go-drill').onclick=function(){ startDeckQuiz(deck.id); quizPane = true; vocabTab(container); };
+  container.querySelector('#go-drill').onclick=function(){ startDeckQuiz(deck.id); quizPane = true; renderTab(); };
+}
+/* before a round, or after closing it in the middle: the ring, and one button in */
+function browseGate(container, deck){
+  var n = deck.words.length, seen = deck.words.filter(function(v){ return selfCheckMark(v.w)!==undefined; }).length;
+  container.innerHTML = '<div class="card">'+wordRingHTML(deck.id, '<div class="wcenter"><div class="k">סבב</div><div style="font-size:44px; font-weight:700; line-height:1.1">'+ringNumber(ringDecks(deck.id), deck.id)+'</div><div class="k">'+(seen?'עברת על '+seen+' מתוך '+n:plWords(n))+'</div></div>')+
+    '<button class="btn primary" id="qp-go" style="width:100%; margin-top:10px; min-height:54px; justify-content:center; font-size:17px">'+(seen?'להמשיך את הסבב':'להתחיל את הסבב')+'</button>'+
+    '<button class="btn ghost sm" id="back-decks" style="width:100%; margin-top:10px; justify-content:center">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button></div>';
+  wireWordRing(container);
+  container.querySelector('#qp-go').onclick=function(){ quizPane = true; vocabTab(container); };
+  container.querySelector('#back-decks').onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
 }
 function renderBrowse(container){
   var deck = DECKS[vocabState.deckId];
-  if(!vocabState.pile){
+  if(!quizPane) return browseGate(container, deck);
+  if(!vocabState.pile || vocabState.pileOf!==deck.id){
+    vocabState.pileOf = deck.id;
     var left = deck.words.map(function(v,i){ return i; }).filter(function(i){ return selfCheckMark(deck.words[i].w)===undefined; });
     vocabState.hist = []; vocabState.sum = !left.length;
     if(left.length){ if(left.indexOf(vocabState.browseIdx)<0) vocabState.browseIdx = left[0]; left = left.filter(function(i){ return i!==vocabState.browseIdx; }); }
@@ -8464,33 +8788,22 @@ function renderBrowse(container){
   if(vocabState.sum) return renderBrowseSum(container, deck);
   var card = deck.words[vocabState.browseIdx];
   markWordViewed(deck.id, card.w);
-  var allViewed = deckRec(deck.id).viewed.length>=deck.words.length;
 
-  container.innerHTML = '<div class="card">'+
-    '<div style="display:flex; justify-content:space-between; align-items:center">'+
-      '<button class="btn ghost sm" id="back-decks">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button>'+
-      '<span class="pill flat">'+(vocabState.pile.length?'נשארו עוד '+vocabState.pile.length:'כרטיס אחרון')+'</span>'+
-    '</div>'+
-    wordRingHTML(deck.id, '<div class="wcenter" id="flashcard" style="cursor:pointer">'+
+  browsePane(container, deck, '<div class="wring solo">'+'<div class="wcenter" id="flashcard" style="cursor:pointer">'+
       '<div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div>'+
       (vocabState.flipped ? '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">' : '')+
-      '<div class="w" style="font-size:'+(vocabState.flipped?20:(card.w.length>13?20:(card.w.length>9?25:30)))+'px">'+esc(card.w)+'</div>'+
+      '<div class="w" style="font-size:'+(vocabState.flipped?26:(card.w.length>13?25:(card.w.length>9?32:40)))+'px">'+esc(card.w)+'</div>'+
       (vocabState.flipped ? '<div class="back '+(card.he.length>34?'long':'')+'">'+bidiText(card.he)+'</div>' : '<div class="pos">'+esc(card.pos)+'</div>')+
       '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button>'+
       '<button class="voc-pop-speak" id="flag-card" style="position:static; '+(isVocabFlagged(card.w)?'background:var(--warn-soft)':'')+'" title="לתרגל עוד" aria-label="סימון לתרגול נוסף">'+(isVocabFlagged(card.w)?'🚩✓':'🚩')+'</button></div>'+
       (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
-    '</div>')+
+    '</div></div>'+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' :
       (isVocabFlagged(card.w)?'<div style="font-size:12px; color:var(--warn-ink); text-align:center">מסומנת לתרגול נוסף (בטעויות)</div>':''))+
-    '<div class="swipe-row"><button class="btn yes" id="v-yes">✓ אני יודע →</button><button class="btn no" id="v-no">← לא הכרתי ✗</button></div>'+
     '<div class="hint" style="text-align:center; margin-top:8px">גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת</div>'+
     (vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
-    (allViewed ? '<button class="btn primary" id="go-drill" style="width:100%; margin-top:14px; justify-content:center; text-align:center">בדקו אותי על הכרטיסיה הזו</button>' :
-      '<div class="hint" style="text-align:center; margin-top:10px">עברו על כל המילים כדי לפתוח את התרגול</div>')+
-  '</div>';
-  wireVocPhotoFallback(container); wireWordRing(container);
-
-  container.querySelector("#back-decks").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
+    '', '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ אני יודע →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא הכרתי ✗</button>');
+  wireVocPhotoFallback(container);
   container.querySelector("#flashcard").onclick=function(e){
     if(e.target.id==="speak-card" || e.target.id==="flag-card") return;
     vocabState.flipped=!vocabState.flipped; vocabTab(container);
@@ -8506,8 +8819,6 @@ function renderBrowse(container){
   container.querySelector("#v-no").onclick=function(){ browseSort(container, deck, false); };
   wireSwipe(container.querySelector("#flashcard"), function(knew){ browseSort(container, deck, knew); });
   var pv = container.querySelector("#v-prev"); if(pv) pv.onclick=function(){ vocabState.pile.unshift(vocabState.browseIdx); vocabState.browseIdx = vocabState.hist.pop(); vocabState.flipped = false; vocabTab(container); };
-  var goDrill=container.querySelector("#go-drill");
-  if(goDrill) goDrill.onclick=function(){ startDeckQuiz(deck.id); quizPane = true; vocabTab(container); };
 }
 
 function renderDrill(container){
@@ -8516,7 +8827,7 @@ function renderDrill(container){
   var again = function(){ vocabTab(container); };
   if(!quizPane) return paneGate(container, progressLabel, d.idx, d.queue.length, again);
   var html = '<div class="q-card">'+
-      '<div class="q-text '+(item.toHebrew?'en':'')+'" style="text-align:center; font-size:'+(d.answered?'18px':'30px')+'">'+esc(item.prompt)+'</div>'+
+      '<div class="q-text '+(item.toHebrew?'en':'he')+'" style="text-align:center; font-size:'+(d.answered?'18px':'30px')+'">'+esc(item.prompt)+'</div>'+
       (d.answered ? '' : '<div class="hint" style="text-align:center; margin-bottom:14px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, d.answered, d.selected, item.toHebrew)+
     '</div>', bar = '';
@@ -8541,14 +8852,18 @@ function renderDrill(container){
 
 function renderDeckDone(container){
   var deck = DECKS[vocabState.deckId], ids = ringDecks(deck.id), left = ids.filter(function(id){ return deckStatus(id)!=="learned"; }).length;
+  var hard = deck.words.map(function(v){ return v.w; }).filter(function(w){ var q = S.progress.vocabSR[w]; return (q && q.lastResult==="wrong") || selfCheckMark(w)===false; });
   container.innerHTML = '<div class="card">'+
     wordRingHTML(deck.id, '<div class="wcenter"><div style="font-size:40px">🎉</div><div style="font-size:18px; font-weight:700">סבב '+ringNumber(ids, deck.id)+' הושלם</div>'+
       '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
+    '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">↻ חוזרות לתרגול <b>'+hard.length+'</b></span></div>'+
     '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת, ויופיעו שוב בזמן הנכון.</p>'+
-    '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':'המשך לשלב הבא →')+'</button>'+
+    '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'המשך לשלב הבא'))+'</button>'+
+    (hard.length ? '<button class="btn" id="dd-coach" style="width:100%; margin-top:10px; justify-content:center">לשחק שוב עם '+(hard.length===1?'המילה הקשה':hard.length+' המילים הקשות')+'</button>' : '')+
   '</div>';
   wireWordRing(container);
-  container.querySelector("#back-decks2").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
+  var dc = container.querySelector('#dd-coach'); if(dc) dc.onclick=function(){ startCoach(deck.id, hard, {after:true}); renderTab(); };
+  container.querySelector("#back-decks2").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else { quizPane = !!left; advanceStudyStep(); } };
 }
 function renderReviewDone(container){
   container.innerHTML = '<div class="card score-banner">'+
