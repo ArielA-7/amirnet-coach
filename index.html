@@ -4360,25 +4360,31 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.14";
-var BUILD_ID = "20261212215804";
+var APP_VERSION = "1.15";
+var BUILD_ID = "20261212221913";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
+var openedAt = Date.now(), touchedPage = false;
+["pointerdown","keydown"].forEach(function(n){ window.addEventListener(n, function(){ touchedPage = true; }, true); });
+function loadNewBuild(){ fetch(location.pathname, {cache:"reload"}).catch(function(){}).then(function(){ location.reload(); }); }
 function checkForUpdate(){
   if(BUILD_ID==="dev" || location.protocol.indexOf("http")!==0) return;
   fetch("./index.html?v="+Date.now(), {cache:"no-store"}).then(function(r){ return r.text(); }).then(function(t){
     var m = t.match(/var BUILD_ID = "([^"]+)"/);
+    if(m && m[1]!==BUILD_ID && !touchedPage && Date.now()-openedAt<15000){
+      try{ if(sessionStorage.getItem("hw_build")!==m[1]){ sessionStorage.setItem("hw_build", m[1]); loadNewBuild(); return; } }catch(e){} /* once per version */
+    }
     if(m && m[1]!==BUILD_ID && !document.getElementById("update-bar")){
       var b = document.createElement("button");
       b.id = "update-bar";
       b.textContent = "🔄 יש גרסה חדשה — לחץ לרענון";
       b.style.cssText = "position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:9999; padding:12px 18px; border-radius:100px; border:none; background:var(--accent); color:#1a1a1a; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.4); cursor:pointer";
-      b.onclick = function(){ location.reload(); };
+      b.onclick = loadNewBuild;
       document.body.appendChild(b);
     }
   }).catch(function(){});
 }
-setTimeout(checkForUpdate, 3000);
+setTimeout(checkForUpdate, 1200);
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) checkForUpdate(); });
 setInterval(checkForUpdate, 10*60*1000);
 /* ---------------- users ----------------
@@ -4523,7 +4529,8 @@ function saveUiSnapshot(){
   try{
     if(!studyFlow || !S.onboarded) return;
     var snap = {day: todayStr(), at: Date.now(), marker: stepMarker(studyFlow.steps[studyFlow.idx]), vs: flowVocabState(),
-      sv: (secondaryView==="sims" ? null : secondaryView), mk: mistakesSection, sd: scheduleOpenDay, gd: gamesDaySelection, gr: gamesRoundSelection};
+      sv: (secondaryView==="sims" ? null : secondaryView), mk: mistakesSection, sd: scheduleOpenDay, gd: gamesDaySelection, gr: gamesRoundSelection, fo: flowOpen, pr: pausedRuns,
+      sr: scheduleRun && scheduleRun.type==="deck" ? {id:scheduleRun.id, vs:scheduleRun.suspended ? scheduleRun.runState.vs : vocabState, qp:quizPane} : null};
     localStorage.setItem(UI_KEY, JSON.stringify(snap));
   }catch(e){}
 }
@@ -4536,8 +4543,11 @@ function restoreUiSnapshot(){
     if(snap.vs && JSON.stringify(cur)===JSON.stringify(snap.marker)){
       if(snap.marker && snap.marker.type==="newdeck" && snap.vs.deckId!==snap.marker.deckId){} else vocabState = snap.vs;
     }
+    if(snap.pr) pausedRuns = snap.pr;
+    if(snap.sr && Date.now()-(snap.at||0) >= 30*60*1000 && midRound(snap.sr.vs)) pausedRuns[snap.sr.id] = snap.sr.vs;
     if(Date.now()-(snap.at||0) < 30*60*1000){
-      if(snap.sv) secondaryView = snap.sv;
+      if(snap.sr && DECKS[snap.sr.id]){ startScheduleRun("deck", snap.sr.id); vocabState = snap.sr.vs; quizPane = !!snap.sr.qp; if(snap.sv!=="schedule") suspendScheduleRun(); }
+      if(snap.sv) secondaryView = snap.sv; else flowOpen = !!snap.fo;
       if(snap.mk) mistakesSection = snap.mk;
       if(snap.sd!==undefined) scheduleOpenDay = snap.sd;
       if(snap.gd!==undefined){ gamesDaySelection = snap.gd; gamesRoundSelection = snap.gr; }
@@ -4949,21 +4959,7 @@ function buildTodaySteps(){
     });
     if(steps.some(function(s){ return s.type==="newdeck"; })) steps.push({type:"daytest"});
   }
-  if(openMistakeCount()>0 || log.mistakes) steps.push({type:"mistakes", count:openMistakeCount()});
-  var doneToday = S.plan.filter(function(d){ return d.done && d.doneDate===today; });
-  var startDone = info.done - doneToday.length;
-  var deficit0 = Math.max(0, info.expected - startDone);
-  var sessions0 = Math.min(info.total - startDone, Math.max(1, 1 + Math.min(deficit0, 2)));
-  var todoSessions = doneToday.concat(S.plan.filter(function(d){return !d.done;}).slice(0, Math.max(0, sessions0 - doneToday.length)));
-  todoSessions.forEach(function(d){ steps.push({type:"session", session:d}); });
-  if(!todoSessions.length){
-    if(info.remaining===0 && info.daysLeft>0){
-      steps.push({type:"session", session:{id:"bonus-"+today, phase:"mixed",
-        title:"תרגול חופשי — סיימת את כל התוכנית המתוכננת, כל הכבוד!", minutes:S.dailyMinutes}});
-    } else if(!steps.length){
-      steps.push({type:"alldone"});
-    }
-  }
+  /* words only: exam-style practice is out of the daily plan for now */
   steps.push({type:"summary", info:info});
   return steps;
 }
@@ -5052,13 +5048,15 @@ function advanceStudyStep(){
     }
     studyFlow.idx = next>=0 ? next : steps.length-1;
   }
+  flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = todayStr();
   saveStudyMarker();
   scheduleSave();
   render();
 }
 function jumpToStudyStep(i){
   resetStepState();
-  studyFlow.idx = i;
+  ensureStudyFlow();
+  studyFlow.idx = i; flowOpen = true; secondaryView = null;
   saveStudyMarker();
   render();
 }
@@ -5152,57 +5150,15 @@ function renderStudyFlow(container){
     alldone: "סיימת להיום",
     summary: "סיכום היום"
   };
-  var dotsHtml = TRACKS.map(function(T){
-    var mine = studyFlow.steps.map(function(s,i){ return {s:s,i:i}; }).filter(function(x){ return stepTrack(x.s)===T[0]; });
-    if(!mine.length) return '';
-    var go = mine.filter(function(x){ return !stepDone(x.s); })[0] || mine[0];
-    return '<button class="trk-row" data-step-jump="'+go.i+'"><span>'+T[1]+'</span><div class="phase-strip">'+mine.map(function(x){ return '<div class="phase-seg '+(x.i===studyFlow.idx?'active':(stepDone(x.s)?'past':''))+'"></div>'; }).join('')+'</div><bdi>'+mine.filter(function(x){ return stepDone(x.s); }).length+'/'+mine.length+'</bdi></button>';
-  }).join('');
-  var tp = todayProgress();
-  var ringIds = studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
-  var agendaLabel = {yreview:"חזרה על מילים בעייתיות מאתמול", vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
-    newdeck:"הכרת מילים חדשות", daytest:"סיכום ומבחן על מילות היום", alldone:"סיימת להיום", summary:"סיכום היום"};
-  var lastTrack = '';
-  var agendaHtml = studyFlow.steps.map(function(s,i){
-    var tk = stepTrack(s), head = tk && tk!==lastTrack ? '<div class="section-title" style="margin:12px 0 2px">'+(tk==="words"?TRACKS[0][1]:TRACKS[1][1])+'</div>' : ''; if(tk) lastTrack = tk;
-    var label = s.type==="session" && s.session ? sessTitle(s.session.title) :
-      (s.type==="newdeck" ? roundTitle(s.deckId) :
-      (agendaLabel[s.type]||"תרגול"));
-    var done = stepDone(s), cur = i===studyFlow.idx;
-    var mark = cur ? "▶" : (done ? "✓" : (i+1));
-    return head+'<div class="day-row '+(cur?'today':(done?'done':''))+'" data-step-jump="'+i+'" style="cursor:pointer">'+
-      '<div class="day-info"><div class="t" style="font-size:13px">'+esc(label)+'</div></div>'+
-      '<span class="pill '+(cur?'accent':(done?'good':'flat'))+'" style="min-width:20px; text-align:center">'+mark+'</span></div>';
-  }).join('');
-  container.innerHTML =
-    '<div class="card" style="margin-bottom:14px">'+
-      '<div class="kicker">שלב '+(studyFlow.idx+1)+' מתוך '+studyFlow.steps.length+' · היום הושלם '+tp.pct+'%</div>'+
-      '<div class="hint" style="margin-top:2px">'+introducedWords().length+'/'+VOCAB.length+' מילים נלמדו סה״כ'+(Object.keys(S.progress.vocabManualFlags||{}).length ? ' · '+Object.keys(S.progress.vocabManualFlags||{}).length+' מדוגלות 🚩' : '')+'</div>'+
-      '<h2 style="margin:4px 0 10px">'+esc(step.type==="newdeck" ? roundTitle(step.deckId) : (titles[step.type]||''))+'</h2>'+
-      dotsHtml+
-      '<details id="today-agenda" style="margin-top:12px" '+(todayAgendaOpen?'open':'')+'><summary style="cursor:pointer; font-size:13px; color:var(--ink-700)">התוכנית המלאה להיום · '+tp.done+'/'+tp.total+' ('+tp.pct+'%) — לחצו על שלב כדי לעבור אליו</summary>'+
-        progressBarHTML(tp.pct)+
-        '<div style="margin-top:8px">'+agendaHtml+'</div>'+
-      '</details>'+
-    '</div>'+
-    (step.type!=="newdeck" && step.type!=="daytest" && ringIds.length ? '<details class="card" id="ring-over" style="margin-bottom:14px" '+(S.ringClosed?'':'open')+'><summary style="cursor:pointer; font-weight:600">סבבי המילים של היום</summary>'+ringOverviewHTML(ringIds, "data-ring-go")+'</details>' : '')+
-    '<div id="study-body"></div>';
+  container.innerHTML = '<button class="btn ghost sm" id="flow-back" style="margin-bottom:12px">&larr; חזרה ללו״ז</button>'+
+    '<h2 style="margin:0 0 12px">'+esc(step.type==="newdeck" ? roundTitle(step.deckId) : (titles[step.type]||''))+'</h2><div id="study-body"></div>';
+  container.querySelector("#flow-back").onclick=function(){ flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = todayStr(); renderTab(); };
   var body = container.querySelector("#study-body");
-  var ag = container.querySelector("#today-agenda");
-  if(ag) ag.ontoggle=function(){ todayAgendaOpen = ag.open; };
-  var ro = container.querySelector("#ring-over");
-  if(ro){
-    ro.ontoggle=function(){ if(!!S.ringClosed===!ro.open) return; S.ringClosed = !ro.open; scheduleSave(); };
-    ro.querySelectorAll("[data-ring-go]").forEach(function(b){ b.onclick=function(){
-      var id = +b.getAttribute("data-ring-go"), i = studyFlow.steps.findIndex(function(s){ return s.type==="newdeck" && s.deckId===id; });
-      if(i>=0) jumpToStudyStep(i);
-    }; });
-  }
 
   if((step.type==="yreview" || step.type==="vocabreview" || step.type==="mistakes") && stepDone(step)){
     body.innerHTML = '<div class="card score-banner"><div class="big mono">✓</div>'+
       '<p style="color:var(--ink-700)">השלב הזה כבר הושלם היום.</p>'+
-      '<button class="btn primary" id="step-done-next">המשך לשלב הבא →</button></div>';
+      '<button class="btn primary" id="step-done-next">חזרה ללו״ז</button></div>';
     body.querySelector("#step-done-next").onclick=function(){ advanceStudyStep(); };
     return;
   }
@@ -5321,9 +5277,7 @@ function roundMap(){
   var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE;
   if(_roundCache.key===key) return _roundCache.val;
   var byDate = wordsByDateInfo().byDate;
-  var dates = [];
-  S.plan.forEach(function(d){ if(dates.indexOf(d.date)===-1) dates.push(d.date); });
-  dates.sort();
+  var dates = Object.keys(byDate).sort();
   var days = [], deckInfo = {};
   dates.forEach(function(dt, i){
     var decks = (byDate[dt]||[]).slice().sort(function(a,b){return a-b;});
@@ -6092,12 +6046,13 @@ function wireModeBar(){
     b.onclick=function(){
       var k = b.getAttribute('data-mode');
       if(!userCan(k)) return;
-      if(k===appMode()) return;
+      if(k===appMode()){ if(k==="amirnet" && S.onboarded && confirmLeaveSim()){ exitGame(); goCalendar(); render(); } return; }
       if(typeof confirmLeaveSim==="function" && !confirmLeaveSim()) return;
       if(game && game.timerId) clearInterval(game.timerId);
       if(typeof fitLeaveEdit==="function") fitLeaveEdit();
       if(window.HWVoice) HWVoice.stop();
       if(LOCAL_MODES[k]) setLocalMode(k); else { setLocalMode(""); S.appMode = k; scheduleSave(); }
+      if(k==="amirnet" && S.onboarded) goCalendar();
       render(); window.scrollTo(0,0);
     };
   });
@@ -6112,8 +6067,16 @@ var HEB = /*HEB_DATA*/[["אָבְנַיִים","מתקן מסתובב להכנת
 var HEB_ROUND = 8;
 /* indices of words that have a photo in img/heb/<index>.jpg */
 var HEB_IMG = (function(){ var s = {}; (/*HEB_IMG*/[0,1,2,3,5,6,7,8,10,11,12,13,14,15,16,17,18,19,20,21,23,25,26,30,31,32,33,34,35,38,40,41,42,43,44,46,47,50,51,53,56,57,58,59,62,63,64,65,67,69,70,71,72,74,75,77,79,80,83,84,85,86,87,88,89,93,96,97,98,99,100,102,105,107,108,110,111,112,114,115,116,119,120,121,122,124,125,128,130,131,132,133,134,135,137,138,139,142,143,144,145,146,149,150,153,155,156,157,161,162,163,165,166,168,169,170,171,172,173,174,175,176,177,178,179,180,181,183,184,185,186,188,189,190,191,192,194,195,196,197,199,200,202,205,206,207,208,209,210,211,214,217,219,220,221,222,223,224,230,231,232,233,234,242,243,245,249,252,255,256,257,258,259,260,261,262,266,271,272,273,274,275,276,279,280,282,284,286,287,288,290,291,293,294,296,299,300,303,304,306,307,308,309,310,314,317,319,320,322,325,326,328,329,330,331,332,333,335,337,338,339,340,341,343,344,348,350,351,353,354,355,356,357,358,360,361,365,367,369,370,373,375,376,377,378,380,382,384,385,386,391,393,394,395,396,397,399,404,405,406,407,410,411,415,417,420,424,425,428,430,431,432,433,435,436,438,439,440,441,444,445,447,448,450,451,453,454,458,460,461,462,464,465,466,467,468,469,470,471,472,473,475,476,477,479,480,482,483,484,485,489,490,491,492,494,497,498,499,500,503,504,505,506,508,510,511,512,514,516,517,521,523,525,526,528,529,530,535,539,541,542,545,547,551,554,556,557,558,560,561,562,564,566,568,569,570,571,573,575,576,578,580,581,584,587,588,589,590,592,597,600,601,603,604,605,606,607,608,611,612,614,615,616,617,619,620,621,623,624,627,628,629,630,631,632,633,634,636,637,638,639,640,641,642,644,645,646,647,648,649,651,654,655,656,658,660,661,664,665,666,667,670,671,672,675,676,677,680,681,682,683,685,686,688,689,691,692,693,694,697,699,700,701,702,706,707,709,710,711,712,714,715,716,717,718,719,720,721,724,725,726,727,729,730,732,733,736,737,739,741,742,743,745,747,749,750,751,753,755,756,759,760,761,764,765,766,767,768,769,770,773,775,776,777,778,779,781,784,789,790,791,792,795,796,797,801,802,803,805,806,808,810,811,813,814,816,817,818,819,821,823,824,827,828,829,830,831,833,835,836,837,839,840,841,842,843,845,847,849,850,851,852,853,854,855,860,862,863,864,867,868,870,871,872,874,875,877,879,882,886,890,891,892,893,894,896,897,898,899,903,907,908,910,912,914,915,916,918,920,921,922,923,924,926,930,931,932,933,934,936,937,938,940,941,942,945,946,948,949,951,954,958,959,961,964,966,967,968,969,970,971,972,973,975,976,977,979,980,981,985,987,988,989,992,995,996,998,999,1001,1002,1003,1005,1009,1010,1013,1015,1016,1020,1022,1024,1025,1026,1028,1029,1030,1031,1033,1034,1036,1037,1039,1040,1041,1045,1046,1047,1048,1049,1050,1052,1053,1055,1056,1059,1060,1061,1062,1063,1065,1068,1070,1071,1072,1073,1076,1079,1080,1083,1085,1086,1087,1089,1090,1091,1092,1093,1096,1098,1104,1105,1106,1107,1108,1109,1111,1113,1114,1115,1116,1119,1121,1122,1123,1124,1129,1130,1131,1133,1134,1135,1137,1138,1139,1140,1141,1142,1143,1144,1145,1148,1150,1151,1152,1153,1154,1155,1156,1158,1160,1161,1162,1163,1164,1165,1166,1167,1168,1169,1171,1172,1173,1174,1175,1177,1180,1181,1183,1184,1185,1187,1189,1190,1191,1192,1194,1195,1196,1197,1200,1201,1202,1203,1204,1206,1209,1211,1212,1213,1215,1218,1221,1223,1226,1227,1229,1234,1235,1236,1237,1238,1239,1244,1246,1247,1248,1252,1256,1258,1275,1277,1279,1280,1281,1282,1285,1286,1294,1295,1296,1297,1301,1302,1304,1309,1310,1314,1315,1319,1321,1322,1327,1328,1333,1339,1342,1343,1344,1346,1347,1348,1350,1351,1352,1355,1358,1360,1361,1373,1375,1378,1380,1381,1386,1388,1392,1396,1399,1400,1410,1417,1418,1422,1425,1426,1430,1434,1435,1444,1454,1459,1462,1464,1465,1472,1475,1477,1479,1483,1485,1487,1491,1493,1495,1496,1497,1500,1501,1506,1507,1509,1516,1517,1519,1532,1535,1536,1538,1539,1540,1541,1543,1544,1546,1549,1551,1552,1555,1556,1558,1559,1560,1561,1564,1569,1574,1577,1578,1580,1582,1585,1588,1591,1603,1606,1608,1611,1617,1620,1622,1625,1627,1628,1630,1632,1634,1643,1646,1650,1652,1654,1655,1661,1663,1664,1670,1672,1676,1679,1680,1682,1684,1687,1688,1690,1707,1708,1709,1716,1718,1722,1725,1730,1732,1733,1737,1740,1743,1744,1747,1748,1751,1754,1758,1760]/*END_HEB_IMG*/).forEach(function(i){ s[i] = 1; }); return s; })();
+var hebHooks = null;
+function loadHebHooks(){
+  if(hebHooks) return; hebHooks = {};
+  fetch("courses/psycho_hooks.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ hebHooks = j; if(appMode()==="psycho" && hebUi.tab!=="course" && hebUi.tab!=="timed") hebRerender(true); }).catch(function(){ hebHooks = null; });
+}
 function hebImgHTML(i, small){
-  if(!HEB_IMG[i]) return '';
+  if(!HEB_IMG[i]){
+    var k = hebHooks && hebHooks[i]; if(!k) return '';
+    return '<div class="heb-scene" style="text-align:center; margin:14px auto 0; padding:14px 10px; background:var(--paper-sunk); border-radius:14px"><div aria-hidden="true" style="font-size:'+(small?34:46)+'px; line-height:1.3">'+k.e+'</div><div style="margin-top:8px; line-height:1.6">'+esc(k.s)+'</div></div>';
+  }
   return '<img class="voc-photo" src="img/heb/'+i+'.jpg?v=2" alt="" onerror="this.style.display=\'none\'" style="'+(small?'max-height:150px; ':'')+'margin:12px auto 0; display:block">';
 }
 var HEB_ROUNDS = Math.ceil(HEB.length/HEB_ROUND);
@@ -6286,7 +6249,7 @@ function hebPracticeHTML(){
 }
 function hebLearnedWords(){ var o = []; for(var r=0;r<HEB_ROUNDS;r++){ if(hb().rounds[r]) o = o.concat(hebRoundWords(r)); } return o; }
 function renderPsycho(app){
-  hb();
+  hb(); loadHebHooks();
   var t = hebUi.tab, tabs = [["today","📖 היום"],["sched","📅 לו״ז"],["mist","📝 טעויות ("+hebWeak().length+")"],["prac","🎯 תרגול"],["num","🔢 שם המספר"]];
   var body = t==="num" ? courseHTML("hebnum") : t==="sched" ? hebScheduleHTML() : (t==="mist" ? hebMistakesHTML() : (t==="prac" ? hebPracticeHTML() : hebTodayHTML()));
   app.insertAdjacentHTML('beforeend', '<div class="wrap" style="padding-top:16px">'+
@@ -7125,18 +7088,18 @@ function shellHTML(){
   '<div class="topbar"><div class="topbar-inner">'+
     '<div class="brand"><h1>מאמן אמירנט <span class="pill flat mono" style="font-size:10.5px; vertical-align:middle">גרסה '+APP_VERSION+'</span></h1><span class="tag">0% <span class="en">&rarr;</span> 100%</span></div>'+
     '<div class="hero-stats">'+
-      '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+overallPct()+'%</span></div>'+
+      '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+Math.floor(100*DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned"?d.words.length:0); },0)/VOCAB.length)+'%</span></div>'+
       '<div class="countdown"><span class="n">'+dl+'</span><span class="l">ימים למבחן</span></div>'+
       '<button class="btn ghost sm" id="open-schedule" title="לוז הלימודים">📅 לו״ז</button>'+
-      '<button class="btn ghost sm" id="open-mistakes" title="הטעויות שלי">📝 טעויות'+(openMistakeCount()?' <span class="pill warn" style="padding:1px 7px; font-size:10.5px">'+openMistakeCount()+'</span>':'')+'</button>'+
+      '<button class="btn ghost sm" id="open-mistakes" title="הטעויות שלי">📝 טעויות</button>'+
       '<button class="btn ghost sm" id="open-games" title="משחקי זיכרון">🎮 משחקים</button>'+
-      '<button class="btn ghost sm" id="open-sims" title="סימולציות מלאות">📋 סימולציות</button>'+
       '<button class="btn ghost sm" id="open-settings" title="הגדרות">⚙️ הגדרות</button>'+
     '</div>'+
   '</div></div>'+
   '<div class="wrap" id="tabcontent"></div>';
 }
 
+function goCalendar(){ if(scheduleRun) endScheduleRun(); flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = null; scheduleMonth = null; }
 function wireShell(){
   var sg=document.getElementById("open-settings");
   if(sg) sg.onclick=function(){ if(!confirmLeaveSim()) return; secondaryView = secondaryView==="settings"?null:"settings"; renderTab(); };
@@ -7145,8 +7108,7 @@ function wireShell(){
   var sc=document.getElementById("open-schedule");
   if(sc) sc.onclick=function(){
     if(!confirmLeaveSim()) return;
-    secondaryView = secondaryView==="schedule"?null:"schedule";
-    if(secondaryView==="schedule"){ scheduleOpenDay = null; scheduleMonth = null; } /* always opens on this month's calendar */
+    goCalendar();
     renderTab();
   };
   var sm=document.getElementById("open-mistakes");
@@ -7155,12 +7117,15 @@ function wireShell(){
   if(sgm) sgm.onclick=function(){ if(!confirmLeaveSim()) return; secondaryView = secondaryView==="games"?null:"games"; gameWordOverride=null; exitGame(); renderTab(); };
 }
 
+var flowOpen = false; /* a review or the day's test is open */
 var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "games"
 
 function renderTab(){
   document.body.classList.remove('qp');
   var c=document.getElementById("tabcontent");
   if(!c) return;
+  ensureStudyFlow(); /* the place-keeper needs it on every screen */
+  if(secondaryView) flowOpen = false; else if(!flowOpen) secondaryView = "schedule";
   if(secondaryView!=="mistakes"){ endStandaloneWordReview(); extraPractice = null; }
   if(secondaryView!=="schedule") suspendScheduleRun();
   else resumeScheduleRun();
@@ -7168,7 +7133,7 @@ function renderTab(){
   if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival")) exitGame();
   if(secondaryView==="settings"){
     settingsTab(c);
-    c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>');
+    c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>');
     wireTab();
     wireSecondaryClose(c);
     return;
@@ -7182,35 +7147,34 @@ function renderTab(){
       c.querySelector("#sched-run-exit").onclick=function(){ endScheduleRun(); renderTab(); };
       return;
     }
-    c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + timelineHTML();
+    c.innerHTML = timelineHTML();
     wireTab();
-    wireSecondaryClose(c);
     return;
   }
   if(secondaryView==="mistakes"){
     if(extraPractice){
-      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + extraPracticeHTML();
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + extraPracticeHTML();
     } else if(wordReviewStandalone){
-      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button><div id="mistakes-review-body"></div>';
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button><div id="mistakes-review-body"></div>';
       vocabTab(c.querySelector("#mistakes-review-body"));
     } else if(quiz && quiz.kind==="practice" && (quiz.qtype==="mistakes" || quiz.qtype==="flagged")){
-      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + quizHTML(quiz);
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + quizHTML(quiz);
     } else {
-      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + mistakesTab();
+      c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + mistakesTab();
     }
     wireTab();
     wireSecondaryClose(c);
     return;
   }
   if(secondaryView==="sims"){
-    c.innerHTML = (simRun && !simRun.done ? '' : '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>') + simsTabHTML();
+    c.innerHTML = (simRun && !simRun.done ? '' : '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>') + simsTabHTML();
     wireTab();
     wireSims(c);
     wireSecondaryClose(c);
     return;
   }
   if(secondaryView==="games"){
-    c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + gamesHTML();
+    c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + gamesHTML();
     wireTab();
     wireSecondaryClose(c);
     return;
@@ -7404,7 +7368,7 @@ function wordsByDateInfo(){
     assigned = targetCum;
     dayDeckIds[dt] = ids;
   });
-  var planDates = S.plan.map(function(d){return d.date;}).sort();
+  var planDates = days; /* every day has words; only the exam practice follows the chosen days per week */
   var byDate = {}, cumByDate = {}, wordCum = 0, dayIdx = 0;
   planDates.forEach(function(pd){
     var ids = [];
@@ -7474,7 +7438,17 @@ function scheduleDayHTML(dt){
   return '<button class="btn sm" id="cal-back" style="margin-bottom:12px">📅 לכל החודש</button><div class="card"><div class="cal-top"><button class="cal-nav" data-cal-day="'+(ds[i-1]||'')+'" aria-label="היום הקודם" '+(i>0?'':'disabled')+'>›</button>'+
     '<div style="text-align:center"><h2>'+(dt===t?'היום':(wd==="שבת"?'':'יום ')+wd)+' · '+(+dt.slice(8))+' ב'+MONTHS_HE[+dt.slice(5,7)-1]+'</h2><div class="hint">'+(u.day?'יום '+u.day+' בתוכנית · ':'')+'הושלם '+u.pct+'%</div></div>'+
     '<button class="cal-nav" data-cal-day="'+(ds[i+1]||'')+'" aria-label="היום הבא" '+(i>=0&&i<ds.length-1?'':'disabled')+'>‹</button></div>'+
-    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="stat-row cal-sum">'+box(left,'נשארו ללמוד')+box(know,'ידעתי','var(--good)')+box(weak,'לחזק',weak?'var(--warn)':'')+box(test?test.ok+'/'+test.n:'—','מבחן היום')+'</div>' : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+'</div>';
+    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="stat-row cal-sum">'+box(left,'נשארו ללמוד')+box(know,'ידעתי','var(--good)')+box(weak,'לחזק',weak?'var(--warn)':'')+box(test?test.ok+'/'+test.n:'—','מבחן היום')+'</div>' : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+'</div>'+(dt===t ? todayExtrasHTML() : '');
+}
+function todayExtrasHTML(){
+  ensureStudyFlow();
+  var L = {yreview:["🔁","חזרה על המילים הקשות מאתמול"], vocabreview:["🔁","חזרה על מילים שלמדת"], daytest:["🧠","מבחן על המילים של היום"]};
+  var h = studyFlow.steps.map(function(s,i){
+    var x = L[s.type]; if(!x) return '';
+    var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? s.count : 0, ok = stepDone(s);
+    return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
+  }).join('');
+  return h;
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
    swipe tells us know/don't-know as it happens. Once the deck is "learned", the
@@ -7491,13 +7465,15 @@ function wordKnowStatus(v){
 }
 /* Learning a deck / running a session straight from the schedule, without
    disturbing where the user is in today's flow. */
-var scheduleRun = null;
+var scheduleRun = null, pausedRuns = {};
+function midRound(vs){ return !!vs && ["deckQuiz","deckRetest","coach"].indexOf(vs.mode)>=0; }
 function startScheduleRun(type, id){
   scheduleRun = {type:type, id:id, saved:{
     vs: JSON.parse(JSON.stringify(vocabState)), quiz: quiz, pend: pendingDoneId,
     aq: S.progress.activeQuiz, ap: S.progress.activePendingDoneId, game: game, gwo: gameWordOverride}};
   quiz = null; pendingDoneId = null; game = null; gameWordOverride = null;
   if(type==="deck") vocabState = {mode:"browse", deckId:id, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
+  if(type==="deck" && pausedRuns[id]){ if(deckStatus(id)!=="learned"){ vocabState = pausedRuns[id]; quizPane = true; } delete pausedRuns[id]; }
 }
 function suspendScheduleRun(){
   if(!scheduleRun || scheduleRun.suspended) return;
@@ -7519,6 +7495,8 @@ function resumeScheduleRun(){
 }
 function endScheduleRun(){
   if(!scheduleRun) return;
+  var rv = scheduleRun.suspended ? scheduleRun.runState.vs : vocabState;
+  if(scheduleRun.type==="deck" && rv.deckId===scheduleRun.id && deckStatus(scheduleRun.id)!=="learned" && midRound(rv)) pausedRuns[scheduleRun.id] = JSON.parse(JSON.stringify(rv));
   if(scheduleRun.suspended){ scheduleRun = null; return; }
   var s = scheduleRun.saved;
   vocabState = s.vs; quiz = s.quiz; pendingDoneId = s.pend;
@@ -7851,13 +7829,12 @@ function mistakesTab(){
   '</div>';
   var recovered = recoveredWords();
   var extraLearned = Object.keys(ew).filter(function(w){ return ew[w].mastered; });
-  var tabs = [["list","📘 מילים ללמוד", weakWords.length], ["extra","🔤 מילים שלא ברשימה", extraCount], ["questions","❓ שאלות", openMistakeCount()],
+  var tabs = [["list","📘 מילים ללמוד", weakWords.length], ["extra","🔤 מילים שלא ברשימה", extraCount], 
     ["learned","✅ נלמדו (היה קושי)", recovered.length+extraLearned.length]];
   html += '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px">'+tabs.map(function(t){
     return '<button class="btn sm '+(mistakesSection===t[0]?'primary':'ghost')+'" data-msec="'+t[0]+'">'+t[1]+' ('+t[2]+')</button>';
   }).join('')+'</div>';
   if(mistakesSection==="extra") html += extraWordsSectionHTML();
-  else if(mistakesSection==="questions") html += questionMistakesHTML(m, ids);
   else if(mistakesSection==="learned") html += learnedSectionHTML(recovered, extraLearned);
   else html += listWordsSectionHTML(weakWords);
   return html;
@@ -8601,7 +8578,7 @@ function renderDayTest(container){
       '<div class="rstat" style="justify-content:center; margin-top:10px"><span class="g">סבבים היום <b>'+ids.length+'</b></span><span class="g">מילים שלמדת <b>'+p.all+'</b></span><span class="w">לתרגל <b>'+res.miss.length+'</b></span></div>'+
       (before ? '<div class="hint" style="font-size:14px">במבחן הקודם: '+pc(before)+'%</div>' : '')+
       (res.miss.length ? '<div style="text-align:right; margin-top:14px"><b>עוד לא יושבות:</b>'+res.miss.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div></div>'; }).join('')+'</div><button class="btn primary" id="dt-coach" style="width:100%; margin-top:12px; min-height:50px; justify-content:center">לתרגל אותן עכשיו</button>' : '')+
-      '<button class="btn '+(res.miss.length?'':'primary')+'" id="dt-go" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">המשך לשלב הבא</button>'+
+      '<button class="btn '+(res.miss.length?'':'primary')+'" id="dt-go" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">חזרה ללו״ז</button>'+
       '<button class="btn ghost sm" id="dt-again" style="width:100%; margin-top:10px; justify-content:center">להיבחן שוב</button>'+
       '<div class="hint" style="margin-top:12px; line-height:1.6">זה מראה מה יושב עכשיו. הבדיקה האמיתית היא מחר, כשהמילים יחזרו אליך אחרי לילה.</div></div>';
     var cb = container.querySelector('#dt-coach'); if(cb) cb.onclick=function(){ vocabState.dt = null; startCoach(null, res.miss, {after:true, back:"daytest"}); quizPane = true; renderTab(); };
@@ -9076,7 +9053,7 @@ function renderDeckDone(container){
       '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
     '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">↻ חוזרות לתרגול <b>'+hard.length+'</b></span></div>'+
     '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת, ויופיעו שוב בזמן הנכון.</p>'+
-    '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'המשך לשלב הבא'))+'</button>'+
+    '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'חזרה ללו״ז'))+'</button>'+
     (hard.length ? '<button class="btn" id="dd-coach" style="width:100%; margin-top:10px; justify-content:center">לשחק שוב עם '+(hard.length===1?'המילה הקשה':hard.length+' המילים הקשות')+'</button>' : '')+
   '</div>';
   wireWordRing(container);
@@ -9088,7 +9065,7 @@ function renderReviewDone(container){
     '<div class="big mono">✅</div>'+
     '<h2 style="margin:10px 0 6px">'+(wordReviewStandalone?'סיימת את הבדיקה!':'סיימת את החזרה על מילים מאתמול!')+'</h2>'+
     '<p style="color:var(--ink-700)">מילים שעניתם עליהן נכון יוצאות בהדרגה מהרשימה; מה שעדיין לא יושב טוב יחזור שוב בקרוב.</p>'+
-    '<button class="btn primary" id="back-decks4">'+(wordReviewStandalone?'חזרה לטעויות':'המשך לשלב הבא →')+'</button>'+
+    '<button class="btn primary" id="back-decks4">'+(wordReviewStandalone?'חזרה לטעויות':'חזרה ללו״ז')+'</button>'+
   '</div>';
   container.querySelector("#back-decks4").onclick=function(){
     if(wordReviewStandalone){ endStandaloneWordReview(); renderTab(); }
@@ -9100,7 +9077,7 @@ function renderDailyDone(container){
   container.innerHTML = '<div class="card score-banner">'+
     '<div class="big mono">'+d.correctCount+'/'+d.totalAsked+'</div>'+
     '<p style="color:var(--ink-700)">חזרה יומית הושלמה — '+computeStreak()+' ימים ברצף 🔥</p>'+
-    '<button class="btn primary" id="back-decks3">המשך לשלב הבא →</button>'+
+    '<button class="btn primary" id="back-decks3">חזרה ללו״ז</button>'+
   '</div>';
   container.querySelector("#back-decks3").onclick=function(){ advanceStudyStep(); };
 }
@@ -9437,7 +9414,7 @@ function settingsTab(container){
     '<div class="settings-grid">'+
       '<div class="field"><label>תאריך מבחן</label><input type="date" id="st-exam" min="'+todayStr()+'" value="'+S.examDate+'"></div>'+
       '<div class="field"><label>דקות ליום</label><input type="number" id="st-mins" min="10" max="180" value="'+S.dailyMinutes+'"></div>'+
-      '<div class="field"><label>ימי לימוד בשבוע</label><input type="number" id="st-days" min="1" max="7" value="'+S.daysPerWeek+'"></div>'+
+      '<input type="hidden" id="st-days" value="'+S.daysPerWeek+'">'+
       '<div class="field"><label>רמת פתיחה</label><select id="st-start">'+LEVELS.map(function(L){return '<option value="'+L.idx+'" '+(L.idx===S.startLevelIdx?'selected':'')+'>'+L.he+' ('+L.lo+'–'+L.hi+')</option>';}).join('')+'</select></div>'+
       '<div class="field"><label>רמת מטרה</label><select id="st-target">'+LEVELS.map(function(L){return '<option value="'+L.idx+'" '+(L.idx===S.targetLevelIdx?'selected':'')+'>'+L.he+' ('+L.lo+'–'+L.hi+')</option>';}).join('')+'</select></div>'+
     '</div>'+
