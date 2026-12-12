@@ -4338,7 +4338,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212163908";
+var BUILD_ID = "20261212193459";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4387,6 +4387,7 @@ function userPicker(canClose){
   function enter(u){
     if(WHO && typeof confirmLeaveSim==="function" && !confirmLeaveSim()) return;
     if(WHO && fitEdit) fitLeaveEdit();
+    if(WHO) flushSave();
     if(window.HWVoice) HWVoice.stop();
     d.querySelector(".up-card").innerHTML = '<p>רגע, שומר ונכנס…</p>';
     setTimeout(function(){ /* longer than the save delay, so the last change of the current user is stored first */
@@ -4481,7 +4482,21 @@ function flowVocabState(){
   if(wordReviewStandalone) return wordReviewStandalone.saved;
   return vocabState;
 }
+function saveSimRun(){
+  try{
+    if(simRun && !simRun.done) localStorage.setItem(LS_KEY+"_sim", JSON.stringify(Object.assign({}, simRun, {timer:null, at:Date.now()})));
+    else localStorage.removeItem(LS_KEY+"_sim");
+  }catch(e){}
+}
+function restoreSimRun(){
+  try{
+    var r = JSON.parse(localStorage.getItem(LS_KEY+"_sim")||"null");
+    if(!r || appMode()!=="amirnet" || !simById(r.id) || Date.now()-r.at > 24*60*60*1000) return;
+    simRun = r; secondaryView = "sims"; simShowResult = null; startSimTimer();
+  }catch(e){}
+}
 function saveUiSnapshot(){
+  if(S) saveSimRun();
   try{
     if(!studyFlow || !S.onboarded) return;
     var snap = {day: todayStr(), at: Date.now(), marker: stepMarker(studyFlow.steps[studyFlow.idx]), vs: flowVocabState(),
@@ -4508,8 +4523,91 @@ function restoreUiSnapshot(){
 }
 window.addEventListener("pagehide", saveUiSnapshot);
 document.addEventListener("visibilitychange", function(){ if(document.hidden) saveUiSnapshot(); });
-function loadLocal(){ try{ var raw=localStorage.getItem(LS_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
-function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+/* every write to the device goes through here, so a full or blocked storage is never silent */
+function lsPut(key, val){
+  try{ localStorage.setItem(key, val); }
+  catch(e){
+    try{ localStorage.removeItem(LS_KEY+"_base"); localStorage.setItem(key, val); }
+    catch(e2){
+      if(!document.getElementById("save-warn")){
+        var b = document.createElement("div"); b.id = "save-warn"; b.setAttribute("role","alert");
+        b.textContent = "⚠️ השינויים לא נשמרים: הזיכרון של הדפדפן מלא או חסום. אל תסגור את הדף לפני ייצוא גיבוי מההגדרות.";
+        b.style.cssText = "position:fixed; top:0; left:0; right:0; z-index:9999; padding:10px 14px; background:#8a1f11; color:#fff; font-weight:700; text-align:center";
+        document.body.appendChild(b);
+      }
+      return false;
+    }
+  }
+  var w = document.getElementById("save-warn"); if(w) w.remove();
+  return true;
+}
+function loadLocal(){
+  var raw = null;
+  try{ raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : null; }
+  catch(e){ if(raw) lsPut(LS_KEY+"_bad", raw); return null; } /* keep the damaged text, it can often be repaired */
+}
+var lastStored = null; /* what this tab last wrote or read, to merge with another tab */
+function absorbOtherTab(){ /* another tab of the same user may have saved since this tab last looked */
+  var cur = null; try{ cur = localStorage.getItem(LS_KEY); }catch(e){}
+  if(!S || !cur || cur===lastStored) return;
+  try{ var theirs = JSON.parse(cur), base = lastStored ? JSON.parse(lastStored) : null; lastStored = cur; replaceState(mergeStates(base, S, theirs)); }catch(e){}
+}
+function saveLocal(){ absorbOtherTab(); var j = JSON.stringify(S); if(lsPut(LS_KEY, j)) lastStored = j; }
+/* fills in whatever an older saved state does not have yet */
+function normalizeState(s){
+  var d = defaultState();
+  if(!s.progress) s.progress = {};
+  ["progress","rot"].forEach(function(k){ if(!s[k]) s[k] = {}; Object.keys(d[k]).forEach(function(x){ if(s[k][x]===undefined || s[k][x]===null) s[k][x] = d[k][x]; }); });
+  if(!s.progress.vocabManualFlags) s.progress.vocabManualFlags = {};
+  if(!s.plan) s.plan = [];
+  if(s.soundOn===undefined) s.soundOn = true;
+  return s;
+}
+
+/* ---- three-way merge: base = the last state this device and the cloud agreed on ---- */
+function isObj(x){ return !!x && typeof x==="object" && !Array.isArray(x); }
+function sameVal(a,b){
+  if(a===b) return true;
+  if(Array.isArray(a)) return Array.isArray(b) && a.length===b.length && a.every(function(x,i){ return sameVal(x,b[i]); });
+  if(!isObj(a) || !isObj(b)) return false;
+  var ka = Object.keys(a).filter(function(k){ return a[k]!==undefined; }), kb = Object.keys(b).filter(function(k){ return b[k]!==undefined; });
+  return ka.length===kb.length && ka.every(function(k){ return sameVal(a[k], b[k]); });
+}
+function sameContent(a,b){ return sameVal(Object.assign({}, a, {updatedAt:0}), Object.assign({}, b, {updatedAt:0})); }
+var MERGE_WHOLE = {activeQuiz:1, studyMarker:1, dayLog:1}, MERGE_RECORDS = {vocabSR:1, mistakes:1, sr:1, selfCheck:1, gameBest:1, ws:1, dayTests:1};
+function merge3(base, mine, theirs, mineWins, key, parent){
+  if(sameVal(mine,theirs) || sameVal(theirs,base)) return mine;
+  if(sameVal(mine,base)) return theirs;
+  if(mine===undefined) return theirs;
+  if(theirs===undefined) return mine;
+  if(parent==="reviewLog" && typeof mine==="number" && typeof theirs==="number") return Math.max(mine, theirs);
+  var whole = (MERGE_WHOLE[key] && !(key==="dayLog" && mine.date===theirs.date)) || (MERGE_RECORDS[parent] && key!=="free") || (isObj(mine) && ("val" in mine || "sel" in mine));
+  if(!whole && isObj(mine) && isObj(theirs)){
+    var b = isObj(base) ? base : {}, out = {};
+    Object.keys(theirs).concat(Object.keys(mine)).forEach(function(k){ if(k in out) return; var v = merge3(b[k], mine[k], theirs[k], mineWins, k, key); if(v!==undefined) out[k] = v; });
+    return out;
+  }
+  if(!whole && Array.isArray(mine) && Array.isArray(theirs)){
+    var ba = Array.isArray(base) ? base : [], id = function(x){ return isObj(x) && x.id!==undefined ? "#"+x.id : JSON.stringify(x); };
+    var index = function(a){ var n = {}, m = {}; a.forEach(function(x){ var i = id(x); n[i] = (n[i]||0)+1; m[i+"~"+n[i]] = x; }); return m; };
+    var B = index(ba), M = index(mine), T = index(theirs), res = [];
+    Object.keys(T).concat(Object.keys(M).filter(function(i){ return !(i in T); })).forEach(function(i){ var v = merge3(B[i], M[i], T[i], mineWins); if(v!==undefined) res.push(v); });
+    return res;
+  }
+  return mineWins ? mine : theirs;
+}
+function stateWeight(s){ var p = s.progress||{}; return Object.keys(p.vocabSR||{}).length + (p.quizHistory||[]).length; }
+function mergeStates(base, mine, theirs){
+  var mineWins = (mine.updatedAt||0) > (theirs.updatedAt||0) && (!!base || (!!mine.onboarded && stateWeight(mine)>=stateWeight(theirs)));
+  var out = JSON.parse(JSON.stringify(merge3(base||{}, mine, theirs, mineWins)));
+  out.updatedAt = Math.max(mine.updatedAt||0, theirs.updatedAt||0);
+  return normalizeState(out);
+}
+/* Firestore refuses an array inside an array (simulation answers) and undefined values */
+function toCloud(x){ return JSON.parse(JSON.stringify(x), function(k,v){ return Array.isArray(v) ? v.map(function(e){ return Array.isArray(e) ? {_a:e} : e; }) : v; }); }
+function fromCloud(x){ return JSON.parse(JSON.stringify(x), function(k,v){ return isObj(v) && Array.isArray(v._a) && Object.keys(v).length===1 ? v._a : v; }); }
+var cloudBase = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY+"_base")||"null"); }catch(e){ return null; } })();
+function setCloudBase(s){ cloudBase = JSON.parse(JSON.stringify(s)); try{ localStorage.setItem(LS_KEY+"_base", JSON.stringify(s)); }catch(e){ try{ localStorage.removeItem(LS_KEY+"_base"); }catch(e2){} } }
 
 function exportSyncCode(){
   return btoa(unescape(encodeURIComponent(JSON.stringify(S))));
@@ -4519,8 +4617,8 @@ function importSyncCode(code){
     var json = decodeURIComponent(escape(atob(code.trim())));
     var obj = JSON.parse(json);
     if(!obj || typeof obj!=="object" || !("plan" in obj)) return false;
-    S = obj;
-    saveLocal();
+    S = normalizeState(obj);
+    scheduleSave(); /* with a new time stamp, so the cloud does not bring the old data back */
     studyFlow = null;
     secondaryView = null;
     render();
@@ -4528,44 +4626,92 @@ function importSyncCode(code){
   }catch(e){ return false; }
 }
 
+function saveNow(){
+  clearTimeout(saveTimer); saveTimer = null;
+  if(quiz && quiz.kind==="practice" && !quiz.done){
+    S.progress.activeQuiz = quiz;
+    S.progress.activePendingDoneId = pendingDoneId || null;
+  } else if(quiz){ /* no quiz in memory means it was not opened in this visit: the saved one stays */
+    S.progress.activeQuiz = null;
+    S.progress.activePendingDoneId = null;
+  }
+  S.updatedAt = Math.max(Date.now(), (S.updatedAt||0)+1);
+  saveLocal();
+}
 function scheduleSave(){
   if(localMode){ saveLocalCourses(); return; } /* nothing that happens in a private mode touches the synced state */
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(function(){
-    if(quiz && quiz.kind==="practice" && !quiz.done){
-      S.progress.activeQuiz = quiz;
-      S.progress.activePendingDoneId = pendingDoneId || null;
-    } else {
-      S.progress.activeQuiz = null;
-      S.progress.activePendingDoneId = null;
-    }
-    S.updatedAt = Date.now();
-    saveLocal();
-    pushCloud();
-  }, 450);
+  saveTimer = setTimeout(function(){ saveNow(); pushCloud(); }, 450);
 }
-/* Nothing is written to the cloud until the server's copy was seen once in this visit. Otherwise a new device
-   that starts before the cloud answered would save its empty state over the real progress. */
-var cloudReady = false, freshDevice = false;
-function pushCloud(){
-  if(!cloudReady) return;
-  if(DOCREF){ DOCREF.set(S).catch(function(){}); }
+/* leaving the page: take what is still being typed, and do not wait for the delay above */
+function flushSave(){
+  if(!S) return;
+  var a = document.activeElement;
+  try{ if(a && a.onchange && a.value!==a.defaultValue && (a.tagName==="TEXTAREA" || (a.tagName==="INPUT" && !/checkbox|radio|range|file/.test(a.type)))) a.onchange(); }catch(e){}
+  if(saveTimer){ saveNow(); pushCloud(); }
 }
-
+window.addEventListener("pagehide", flushSave);
+document.addEventListener("visibilitychange", function(){ if(document.hidden) flushSave(); });
+window.addEventListener("online", function(){ pushCloud(); });
+/* the same user open in a second tab or window of this device */
+window.addEventListener("storage", function(e){
+  if(!S || !e.newValue) return;
+  if(e.key===LS_KEY+"_voice" && !localMode){ try{ localCourses = JSON.parse(e.newValue) || {}; }catch(x){} return; }
+  if(e.key===LS_KEY && !fitEdit) absorbOtherTab();
+});
+function replaceState(s){
+  if(sameContent(S, s)){ S.updatedAt = s.updatedAt; return; }
+  S = s;
+  if(quiz && quiz.kind==="practice" && !quiz.done){ S.progress.activeQuiz = quiz; }
+  if(S.onboarded) refreshStudyFlowKeepPosition();
+  if(!localMode) render(); /* a sync from another device must not interrupt a recording */
+}
+/* Nothing is written to the cloud until the server's copy was seen once in this visit, and every write first
+   merges with what the server holds now, so two devices never erase each other. */
+var cloudReady = false, freshDevice = false, pushing = null, pushAgain = false, pushRetry = null, heldRemote = null;
+function pushCloud(){ var p = startPush(); p.catch(function(){}); return p; } /* a failed write is retried; callers may also show it */
+function startPush(){
+  if(!cloudReady || !DOCREF) return Promise.reject(new Error("no cloud"));
+  if(pushing){ pushAgain = true; return pushing; }
+  clearTimeout(pushRetry);
+  var sent, mine;
+  pushing = DB.runTransaction(function(tx){
+    return tx.get(DOCREF).then(function(snap){
+      var remote = snap.exists ? fromCloud(snap.data()) : null;
+      mine = JSON.parse(JSON.stringify(S));
+      sent = remote && !(cloudBase && remote.updatedAt===cloudBase.updatedAt) ? mergeStates(cloudBase, mine, remote) : mine;
+      if(remote && sameContent(sent, remote)){ sent.updatedAt = remote.updatedAt; return; } /* the cloud already has it all */
+      sent.updatedAt = Math.max(sent.updatedAt||0, remote ? (remote.updatedAt||0)+1 : 0); /* every write gets its own stamp */
+      tx.set(DOCREF, toCloud(sent));
+    });
+  }).then(function(){
+    syncStatus = "connected";
+    if(!fitEdit) replaceState(mergeStates(mine, S, sent)); /* what changed here while it was on the way stays */
+    setCloudBase(sent); if(!saveTimer && !fitEdit) saveLocal();
+  });
+  pushing.catch(function(e){
+    if(e && e.code==="permission-denied"){ syncStatus = "local-only"; toast("נשמר במכשיר. הענן לא קיבל את השינוי"); }
+    pushRetry = setTimeout(pushCloud, 20000);
+  }).then(function(){ pushing = null; if(pushAgain){ pushAgain = false; pushCloud(); } });
+  return pushing;
+}
+function takeRemote(remote){
+  if(fitEdit){ heldRemote = remote; return; } /* the menu is being edited: wait for save or cancel */
+  heldRemote = null;
+  if(cloudBase && cloudBase.updatedAt===remote.updatedAt) return;
+  replaceState(freshDevice ? normalizeState(remote) : mergeStates(cloudBase, S, remote));
+  setCloudBase(remote); saveLocal();
+}
 function startLiveSync(){
   if(!DOCREF) return;
   DOCREF.onSnapshot({includeMetadataChanges:true}, function(snap){
-    if(snap.metadata.hasPendingWrites) return;
-    var remote = snap.exists ? snap.data() : null, first = !cloudReady && !snap.metadata.fromCache;
-    if(first){ cloudReady = true; syncStatus = "connected"; }
-    if(remote && ((remote.updatedAt||0) > (S.updatedAt||0) || (first && freshDevice))){
-      S = remote;
-      saveLocal();
-      refreshStudyFlowKeepPosition();
-      if(!localMode) render(); /* a sync from another device must not interrupt a recording */
-    } else if(first && (S.updatedAt||0) > ((remote && remote.updatedAt)||0)) pushCloud(); /* changes made before the cloud answered */
-    if(first) freshDevice = false;
-  }, function(){ syncStatus = "local-only"; });
+    if(snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+    var remote = snap.exists ? fromCloud(snap.data()) : null;
+    cloudReady = true; syncStatus = "connected";
+    if(remote) takeRemote(remote);
+    freshDevice = false;
+    if(!fitEdit && !saveTimer && (!remote || !sameContent(S, remote))) pushCloud(); /* changes the cloud does not have yet */
+  }, function(){ syncStatus = "local-only"; cloudReady = false; setTimeout(startLiveSync, 60000); });
 }
 
 /* loaded on demand, so a slow or blocked network cannot hold back the page */
@@ -4593,7 +4739,13 @@ function initPersistence(cb){
         var remote = snap.exists ? snap.data() : null;
         if(!snap.metadata.fromCache){ cloudReady = true; syncStatus = "connected"; }
         if(remote) freshDevice = false;
-        start((remote && (remote.updatedAt||0) >= ((local && local.updatedAt)||0)) ? remote : (local || defaultState()));
+        if(remote) remote = normalizeState(fromCloud(remote));
+        if(!cloudBase){ try{ /* one-time safety copy of both sides, before the first merge */
+          if(!localStorage.getItem(LS_KEY+"_pre")) localStorage.setItem(LS_KEY+"_pre", JSON.stringify({at:Date.now(), local:local, cloud:remote}));
+        }catch(e){} }
+        var same = remote && cloudBase && remote.updatedAt===cloudBase.updatedAt;
+        start(remote && local ? (same ? local : mergeStates(cloudBase, normalizeState(local), remote)) : (remote || local || defaultState()));
+        if(remote && !snap.metadata.fromCache){ setCloudBase(remote); saveLocal(); }
       }
       startLiveSync();
     }).catch(function(){ startLocal(); startLiveSync(); });
@@ -4855,7 +5007,7 @@ function refreshStudyFlowKeepPosition(){
 }
 
 function resetStepState(){
-  quiz = null;
+  quiz = null; S.progress.activeQuiz = null; S.progress.activePendingDoneId = null;
   pendingDoneId = null;
   vocabState.mode="decks"; vocabState.drill=null; vocabState.deckId=null;
   vocabState.browseIdx=0; vocabState.flipped=false; vocabState.weakList=[]; vocabState.deckQuiz=null;
@@ -6188,7 +6340,7 @@ var COURSES = {
 var courseData = {};
 var courseShow = {};
 var courseUi = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY+"_course")||"null") || {}; }catch(e){ return {}; } })();
-function saveCourseUi(){ try{ localStorage.setItem(LS_KEY+"_course", JSON.stringify(courseUi)); }catch(e){} }
+function saveCourseUi(){ lsPut(LS_KEY+"_course", JSON.stringify(courseUi)); }
 function courseState(cid){
   if(!S.courses) S.courses = {};
   var box = LOCAL_MODES[cid] ? localCourses : S.courses;
@@ -6435,8 +6587,8 @@ setTimeout(function(){
 var fitTab = "food", fitDate = null, fitEdit = false, fitBackup = null;
 function fitSave(){ if(!fitEdit) scheduleSave(); }
 function fitStartEdit(){ var f = fit(); fitBackup = JSON.stringify({meals:f.meals, targets:f.targets, workouts:f.workouts, curWorkout:f.curWorkout}); fitEdit = true; }
-function fitCommitEdit(){ fitEdit = false; fitBackup = null; scheduleSave(); toast("נשמר ✓"); }
-function fitCancelEdit(){ if(fitBackup){ var b = JSON.parse(fitBackup), f = fit(); f.meals = b.meals; f.targets = b.targets; f.workouts = b.workouts; f.curWorkout = b.curWorkout; } fitEdit = false; fitBackup = null; }
+function fitCommitEdit(){ fitEdit = false; fitBackup = null; scheduleSave(); toast("נשמר ✓"); if(heldRemote) takeRemote(heldRemote); }
+function fitCancelEdit(){ if(fitBackup){ var b = JSON.parse(fitBackup), f = fit(); f.meals = b.meals; f.targets = b.targets; f.workouts = b.workouts; f.curWorkout = b.curWorkout; } fitEdit = false; fitBackup = null; if(heldRemote) takeRemote(heldRemote); }
 function fitLeaveEdit(){ if(!fitEdit) return; if(confirm("לשמור את השינויים בתפריט?")) fitCommitEdit(); else fitCancelEdit(); }
 function fitUid(){ return 'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function defaultFit(){
@@ -6743,8 +6895,8 @@ function wireFitness(app){
   var ed = app.querySelector('#fit-edit'); if(ed) ed.onclick=function(){ fitStartEdit(); fitRerender(); };
   var sn = app.querySelector('#fit-save-now'); if(sn) sn.onclick=function(){
     var a = document.activeElement; if(a && a.onchange) a.onchange();
-    clearTimeout(saveTimer); S.updatedAt = Date.now(); saveLocal();
-    if(DOCREF && cloudReady){ DOCREF.set(S).then(function(){ toast("נשמר בענן ✓"); }).catch(function(){ toast("נשמר במכשיר ✓ (יסונכרן כשיהיה חיבור)"); }); } else toast("נשמר במכשיר ✓");
+    saveNow();
+    if(DOCREF && cloudReady){ pushCloud().then(function(){ toast("נשמר בענן ✓"); }).catch(function(){ toast("נשמר במכשיר ✓ (יסונכרן כשיהיה חיבור)"); }); } else toast("נשמר במכשיר ✓");
   };
   var sv = app.querySelector('#fit-save'); if(sv) sv.onclick=function(){ var a = document.activeElement; if(a && a.onchange) a.onchange(); fitCommitEdit(); fitRerender(); };
   var cn = app.querySelector('#fit-cancel'); if(cn) cn.onclick=function(){ fitCancelEdit(); fitRerender(); };
@@ -9543,6 +9695,7 @@ function wireQuizOptions(c, isMock){
 function migrateVocabKnownToSR(){
   var vk = S.progress.vocabKnown;
   if(!vk) return;
+  var before = JSON.stringify(S.progress);
   Object.keys(vk).forEach(function(w){
     if(S.progress.vocabSR[w]) return;
     S.progress.vocabSR[w] = vk[w]
@@ -9561,7 +9714,7 @@ function migrateVocabKnownToSR(){
       });
     }
   });
-  scheduleSave();
+  if(JSON.stringify(S.progress)!==before) scheduleSave(); /* opening the app is not a change */
 }
 
 /* ============================== BOOT ============================== */
@@ -9657,14 +9810,7 @@ async function refreshOfflineImgStatus(){
 }
 
 initPersistence(function(){
-  if(!S.progress) S.progress = {completedIds:[], vocabKnown:{}, quizHistory:[], mockHistory:[], mistakes:{}};
-  if(!S.progress.mistakes) S.progress.mistakes = {};
-  if(!S.progress.vocabSR) S.progress.vocabSR = {};
-  if(!S.progress.deckState) S.progress.deckState = {};
-  if(!S.progress.reviewLog) S.progress.reviewLog = {};
-  if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
-  if(S.soundOn===undefined) S.soundOn = true;
-  if(!S.rot) S.rot = {sentence:0, restatement:0, reading:0, vocab:0};
+  normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
   migrateVocabKnownToSR();
   var imported=false;
   if(location.hash.indexOf('#sync=')===0){
@@ -9675,7 +9821,7 @@ initPersistence(function(){
       if(!imported) toast("קוד הסנכרון לא תקין");
     }
   }
-  if(!imported){ restoreUiSnapshot(); render(); }
+  if(!imported){ restoreUiSnapshot(); restoreSimRun(); render(); }
 });
 
 })();
