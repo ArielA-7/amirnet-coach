@@ -4371,8 +4371,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.17";
-var BUILD_ID = "20261212222804";
+var APP_VERSION = "1.18";
+var BUILD_ID = "20261212223640";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -6137,7 +6137,7 @@ function hebQuiz(words, label, kind){
 }
 /* UI state (kept on this device, so it resumes where you left off) */
 var hebUi = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY+"_heb")||"null") || {}; }catch(e){ return {}; } })();
-if(!hebUi.tab) hebUi.tab = "today";
+if(!hebUi.tab || !hebUi.v2){ hebUi.v2 = 1; if(!hebUi.run) hebUi.tab = "course"; if(!hebUi.tab) hebUi.tab = "today"; }
 function hebSaveUi(){ try{ localStorage.setItem(LS_KEY+"_heb", JSON.stringify(hebUi)); }catch(e){} }
 function hebStartRound(r){ hebUi.run = {r:r, phase:"cards", idx:0, flipped:false, seen:{0:1}}; hebUi.tab = "today"; }
 function hebStartPractice(words, label){
@@ -6261,14 +6261,39 @@ function hebPracticeHTML(){
 function hebLearnedWords(){ var o = []; for(var r=0;r<HEB_ROUNDS;r++){ if(hb().rounds[r]) o = o.concat(hebRoundWords(r)); } return o; }
 function renderPsycho(app){
   hb(); loadHebHooks();
-  var t = hebUi.tab, tabs = [["today","📖 היום"],["sched","📅 לו״ז"],["mist","📝 טעויות ("+hebWeak().length+")"],["prac","🎯 תרגול"],["num","🔢 שם המספר"]];
-  var body = t==="num" ? courseHTML("hebnum") : t==="sched" ? hebScheduleHTML() : (t==="mist" ? hebMistakesHTML() : (t==="prac" ? hebPracticeHTML() : hebTodayHTML()));
+  var t = hebUi.tab, main = t==="course" || t==="timed" ? t : "words"; if(main==="words") hebUi.wt = t;
+  var B = function(x, on){ return '<button class="mode-btn'+(on?' on':'')+'" data-htab="'+x[0]+'">'+x[1]+'</button>'; };
+  var words = [["today","📖 היום"],["sched","📅 לו״ז"],["mist","📝 טעויות ("+hebWeak().length+")"],["prac","🎯 תרגול"],["num","🔢 שם המספר"]];
+  var body = main!=="words" ? '' : t==="num" ? courseHTML("hebnum") : t==="sched" ? hebScheduleHTML() : (t==="mist" ? hebMistakesHTML() : (t==="prac" ? hebPracticeHTML() : hebTodayHTML()));
   app.insertAdjacentHTML('beforeend', '<div class="wrap" style="padding-top:16px">'+
-    '<div class="fit-tabs" style="flex-wrap:wrap">'+tabs.map(function(x){ return '<button class="mode-btn'+(t===x[0]?' on':'')+'" data-htab="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'+
+    '<nav class="tabs" style="margin:0 0 14px">'+[["course","🎓 קורס"],["timed","⏱️ על השעון"],[hebUi.wt||"today","🔤 מילים"]].map(function(x, i){ return '<button data-htab="'+x[0]+'" style="flex:1 1 auto" class="'+(main===["course","timed","words"][i]?'active':'')+'">'+x[1]+'</button>'; }).join('')+'</nav>'+
+    (main==="words" ? '<div class="fit-tabs" style="flex-wrap:wrap">'+words.map(function(x){ return B(x, t===x[0]); }).join('')+'</div>' : '')+
     '<div id="heb-body">'+body+'</div></div>');
   hebSaveUi();
   wireHeb(app);
   if(t==="num") wireCourse(app, "hebnum");
+  if(main!=="words") mountPsy(app, document.getElementById("heb-body"), t);
+}
+/* the psychometric course screen (courses/psycho.js, loaded on demand) */
+var psyMocks = null, psyState = "";
+function mountPsy(app, el, tab){
+  var cid = "psycho", ui = courseUi[cid] = courseUi[cid] || {};
+  if(!courseData[cid]) loadCourse(cid);
+  if(!psyMocks){ psyMocks = "loading"; fetch("courses/psycho_mocks.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ psyMocks = j; }, function(){ psyMocks = "error"; }).then(function(){ if(appMode()==="psycho") render(); }); }
+  if(!window.HWPsy && !psyState){ psyState = "loading"; var sc = document.createElement('script'); sc.src = "courses/psycho.js"; sc.onload = function(){ psyState = ""; if(appMode()==="psycho") render(); }; sc.onerror = function(){ psyState = "error"; sc.remove(); if(appMode()==="psycho") render(); }; document.head.appendChild(sc); }
+  if(courseData[cid]==="error" || psyMocks==="error" || psyState==="error"){
+    el.innerHTML = '<div class="card"><p>לא הצלחתי לטעון את הקורס. בפעם הראשונה צריך חיבור לאינטרנט.</p><button class="btn primary">נסה שוב</button></div>';
+    el.querySelector('button').onclick=function(){ if(courseData[cid]==="error") delete courseData[cid]; if(psyMocks==="error") psyMocks = null; psyState = ""; render(); }; return;
+  }
+  if(courseData[cid]==="loading" || psyMocks==="loading" || !window.HWPsy){ el.innerHTML = '<div class="card"><p class="hint">טוען את הקורס…</p></div>'; return; }
+  var d = courseData[cid];
+  if(tab==="course" && !HWPsy.running(LS_KEY)){
+    if(ui.lesson && d.byId[ui.lesson]){ el.innerHTML = courseHTML(cid); wireCourse(el, cid); return; }
+    if(ui.list){ el.innerHTML = '<button class="btn sm" id="psy-home" style="margin-bottom:12px">📅 ללו״ז</button>'+courseHTML(cid); wireCourse(el, cid); el.querySelector('#psy-home').onclick=function(){ ui.list = false; saveCourseUi(); courseRerender(true); }; return; }
+  }
+  HWPsy.mount(el, {uid:LS_KEY, course:d, mocks:psyMocks, st:courseState(cid), tab:tab, today:todayStr, save:scheduleSave, toast:toast, esc:esc, clean:cleanHTML, wide:wrapWideCharts,
+    hebDone:function(dt){ var h = hb().rounds, n = 0; Object.keys(h).forEach(function(k){ if(h[k] && h[k].done && h[k].date===dt) n++; }); return n; }, openWords:function(){ hebUi.tab = "today"; hebRerender(); },
+    openLesson:function(id){ ui.lesson = id; saveCourseUi(); courseRerender(true); }, showList:function(){ ui.list = true; saveCourseUi(); courseRerender(true); }});
 }
 function hebRerender(keepScroll){ var y = window.scrollY; render(); if(keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0); }
 function wireHeb(app){
@@ -6332,6 +6357,7 @@ function wireHebQuiz(app, q, onDone){
 var COURSES = {
   market:{title:"שוק ההון", icon:"📈", files:["courses/market_1.json","courses/market_1b.json","courses/market_2.json","courses/market_2b.json","courses/market_4.json","courses/market_3.json"], note:"החומר כאן לימודי בלבד ואינו ייעוץ השקעות או המלצה לפעולה."},
   devops:{title:"DevOps מא׳ עד ת׳", icon:"⚙️", files:["courses/devops_1.json","courses/devops_1b.json","courses/devops_2.json","courses/devops_2b.json"]},
+  psycho:{title:"מאפס עד 750", icon:"🎓", files:["s","q1","q2","q3","q4","v1","v2","v3","p"].map(function(x){ return "courses/psycho_"+x+".json"; })},
   hebnum:{title:"שם המספר", icon:"🔢", files:["courses/hebnum.json"]},
   speech:{title:"לדבר עם פחות מאבק", icon:"🗣️", files:["courses/speech_1.json"], note:"הקורס תומך בתרגול ולא מחליף קלינאי תקשורת. ההתקדמות נשמרת רק במכשיר הזה."},
   calm:{title:"להתרגש ולהמשיך לדבר", icon:"🥹", files:["courses/calm_1.json"], note:"הקורס לימודי ולא מחליף טיפול. ההתקדמות נשמרת רק במכשיר הזה."}
@@ -6392,7 +6418,7 @@ function courseHTML(cid){
 }
 function lessonHTML(cid, d, st, l){
   var idx = d.lessons.indexOf(l), prev = d.lessons[idx-1], next = d.lessons[idx+1], ex = l.ex||[], es = st.ex[l.id] || {};
-  var html = '<button class="btn ghost sm" data-lesson-back="1" style="margin-bottom:12px">→ לרשימת השיעורים</button>'+
+  var html = '<button class="btn ghost sm" data-lesson-back="1" style="margin-bottom:12px">→ '+(cid==="psycho" ? 'חזרה' : 'לרשימת השיעורים')+'</button>'+
     '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 10px">'+esc(l.title)+'</h2><div class="lesson">'+cleanHTML(l.body)+'</div></div>';
   if(l.sim) html += '<div id="ws-body" style="margin-top:14px"></div>';
   if(ex.length){
@@ -6401,7 +6427,7 @@ function lessonHTML(cid, d, st, l){
     ex.forEach(function(e,i){ html += exHTML(l, e, i, es[i]); });
   }
   html += '<div class="vocab-actions" style="margin-top:16px">'+(prev ? '<button class="btn ghost" data-lesson="'+esc(prev.id)+'" style="flex:1">→ הקודם</button>' : '')+
-    '<button class="btn primary" data-lesson-done="1" style="flex:2">'+(st.done[l.id]?'✓ הושלם · ':'✓ סיימתי · ')+(next?'לשיעור הבא ←':'חזרה לרשימה')+'</button></div>';
+    '<button class="btn primary" data-lesson-done="1" style="flex:2">'+(st.done[l.id]?'✓ הושלם · ':'✓ סיימתי · ')+(cid==="psycho"?'חזרה ללו״ז':next?'לשיעור הבא ←':'חזרה לרשימה')+'</button></div>';
   return html;
 }
 function exHTML(l, e, i, s){
@@ -6495,7 +6521,7 @@ function wireCourse(root, cid){
   root.querySelectorAll('[data-cdone]').forEach(function(b){ b.onclick=function(){ var i = +b.getAttribute('data-cdone'); if(es[i] && es[i].done) delete es[i]; else es[i] = {done:1}; scheduleSave(); courseRerender(); }; });
   var dn = root.querySelector('[data-lesson-done]'); if(dn) dn.onclick=function(){
     if(!st.done[l.id]) st.done[l.id] = todayStr();
-    var next = d.lessons[d.lessons.indexOf(l)+1];
+    var next = cid==="psycho" ? null : d.lessons[d.lessons.indexOf(l)+1];
     ui.lesson = next ? next.id : null; saveCourseUi(); scheduleSave(); courseRerender(true);
   };
 }
