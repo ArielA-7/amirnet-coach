@@ -469,7 +469,15 @@
 #hb input,#hb select{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink-900);font:16px inherit;padding:10px;margin:4px 0 10px}
 </style>
 
-<div id="app"></div>
+<div id="app"><div id="boot" style="padding:38vh 24px 0;text-align:center;direction:rtl;font:600 18px sans-serif;color:var(--ink-700)"><div id="boot-t">טוען…</div></div></div>
+<script>/* never leave an empty screen: say it is loading, and offer a retry (with the reason) if it did not start */
+(function(){ var why="";
+  window.addEventListener("error", function(e){ if(e.message && !why) why=e.message; });
+  setTimeout(function(){ var t=document.getElementById("boot-t"); if(!t) return;
+    t.textContent="הטעינה לוקחת יותר מדי זמן. בדוק את החיבור ונסה שוב.";
+    if(why){ var w=document.createElement("div"); w.dir="ltr"; w.style.cssText="font:400 12px monospace;margin-top:12px;opacity:.7"; w.textContent=why; t.appendChild(w); }
+    var b=document.createElement("button"); b.className="btn primary"; b.style.marginTop="18px"; b.textContent="נסה שוב"; b.onclick=function(){ location.reload(); }; t.parentNode.appendChild(b);
+  }, 15000); })();</script>
 <div class="toast" id="toast"></div>
 <div class="yg-backdrop" id="yg-backdrop">
   <div class="yg-modal">
@@ -480,8 +488,6 @@
   </div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
 (function(){
@@ -4270,7 +4276,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212141003";
+var BUILD_ID = "20261212142026";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4470,49 +4476,63 @@ function scheduleSave(){
     }
     S.updatedAt = Date.now();
     saveLocal();
-    if(DOCREF){ DOCREF.set(S).catch(function(){}); }
+    pushCloud();
   }, 450);
+}
+/* Nothing is written to the cloud until the server's copy was seen once in this visit. Otherwise a new device
+   that starts before the cloud answered would save its empty state over the real progress. */
+var cloudReady = false, freshDevice = false;
+function pushCloud(){
+  if(!cloudReady) return;
+  if(DOCREF){ DOCREF.set(S).catch(function(){}); }
 }
 
 function startLiveSync(){
   if(!DOCREF) return;
-  DOCREF.onSnapshot(function(snap){
+  DOCREF.onSnapshot({includeMetadataChanges:true}, function(snap){
     if(snap.metadata.hasPendingWrites) return;
-    var remote = snap.data();
-    if(remote && (remote.updatedAt||0) > (S.updatedAt||0)){
+    var remote = snap.exists ? snap.data() : null, first = !cloudReady && !snap.metadata.fromCache;
+    if(first){ cloudReady = true; syncStatus = "connected"; }
+    if(remote && ((remote.updatedAt||0) > (S.updatedAt||0) || (first && freshDevice))){
       S = remote;
       saveLocal();
       refreshStudyFlowKeepPosition();
       if(!localMode) render(); /* a sync from another device must not interrupt a recording */
-    }
+    } else if(first && (S.updatedAt||0) > ((remote && remote.updatedAt)||0)) pushCloud(); /* changes made before the cloud answered */
+    if(first) freshDevice = false;
   }, function(){ syncStatus = "local-only"; });
 }
 
+/* loaded on demand, so a slow or blocked network cannot hold back the page */
+function loadFirebase(ok, fail){
+  var base = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
+  function add(name, next){ var e = document.createElement("script"); e.src = base+name+"-compat.js"; e.onload = next; e.onerror = fail; document.head.appendChild(e); }
+  add("app", function(){ add("firestore", ok); });
+}
 function initPersistence(cb){
-  if(!WHO){ userPicker(false); return; }
-  var fallback = loadLocal() || defaultState();
-  if(typeof firebase === "undefined"){ syncStatus="local-only"; S=fallback; cb(); return; }
-  try{
-    firebase.initializeApp(FIREBASE_CONFIG);
-    DB = firebase.firestore();
-    DOCREF = DB.collection("amirnet").doc(USERS[WHO].doc);
-    DB.enablePersistence({synchronizeTabs:true}).catch(function(){});
-  }catch(e){ syncStatus="local-only"; S=fallback; cb(); return; }
-  var settled=false;
-  var timer=setTimeout(function(){
-    if(!settled){ settled=true; syncStatus="local-only"; S=fallback; startLiveSync(); cb(); }
-  }, 6000);
-  DOCREF.get().then(function(snap){
-    if(settled) return;
-    settled=true; clearTimeout(timer);
-    var remote = snap.exists ? snap.data() : null;
-    S = (remote && (remote.updatedAt||0) >= (fallback.updatedAt||0)) ? remote : fallback;
-    syncStatus = "connected";
-    startLiveSync();
-    cb();
-  }).catch(function(){
-    if(!settled){ settled=true; clearTimeout(timer); syncStatus="local-only"; S=fallback; startLiveSync(); cb(); }
-  });
+  if(!WHO){ document.getElementById("app").innerHTML = ""; userPicker(false); return; }
+  var local = loadLocal(), settled = false;
+  freshDevice = !local;
+  function start(state){ if(settled) return false; settled = true; clearTimeout(timer); S = state; cb(); return true; }
+  function startLocal(){ if(syncStatus==="connecting") syncStatus = "local-only"; return start(local || defaultState()); }
+  var timer = setTimeout(startLocal, local ? 2500 : 6000);
+  loadFirebase(function(){
+    try{
+      firebase.initializeApp(FIREBASE_CONFIG);
+      DB = firebase.firestore();
+      DOCREF = DB.collection("amirnet").doc(USERS[WHO].doc);
+      DB.enablePersistence({synchronizeTabs:true}).catch(function(){});
+    }catch(e){ DOCREF = null; startLocal(); return; }
+    DOCREF.get().then(function(snap){
+      if(!settled){
+        var remote = snap.exists ? snap.data() : null;
+        if(!snap.metadata.fromCache){ cloudReady = true; syncStatus = "connected"; }
+        if(remote) freshDevice = false;
+        start((remote && (remote.updatedAt||0) >= ((local && local.updatedAt)||0)) ? remote : (local || defaultState()));
+      }
+      startLiveSync();
+    }).catch(function(){ startLocal(); startLiveSync(); });
+  }, startLocal);
 }
 
 /* ============================== PLAN GENERATOR ============================== */
@@ -6614,7 +6634,7 @@ function wireFitness(app){
   var sn = app.querySelector('#fit-save-now'); if(sn) sn.onclick=function(){
     var a = document.activeElement; if(a && a.onchange) a.onchange();
     clearTimeout(saveTimer); S.updatedAt = Date.now(); saveLocal();
-    if(DOCREF){ DOCREF.set(S).then(function(){ toast("נשמר בענן ✓"); }).catch(function(){ toast("נשמר במכשיר ✓ (יסונכרן כשיהיה חיבור)"); }); } else toast("נשמר במכשיר ✓");
+    if(DOCREF && cloudReady){ DOCREF.set(S).then(function(){ toast("נשמר בענן ✓"); }).catch(function(){ toast("נשמר במכשיר ✓ (יסונכרן כשיהיה חיבור)"); }); } else toast("נשמר במכשיר ✓");
   };
   var sv = app.querySelector('#fit-save'); if(sv) sv.onclick=function(){ var a = document.activeElement; if(a && a.onchange) a.onchange(); fitCommitEdit(); fitRerender(); };
   var cn = app.querySelector('#fit-cancel'); if(cn) cn.onclick=function(){ fitCancelEdit(); fitRerender(); };
@@ -9111,7 +9131,9 @@ function migrateVocabKnownToSR(){
 if("serviceWorker" in navigator){
   window.addEventListener("load", function(){
     navigator.serviceWorker.register("sw.js").catch(function(){});
-    requestPrecacheResume();
+    /* about 100 MB: wait until the app itself is up, and leave it for Wi-Fi when the phone says it is on mobile data */
+    var c = navigator.connection || {};
+    if(WHO && !c.saveData && c.type!=="cellular") setTimeout(requestPrecacheResume, 25000);
   });
   navigator.serviceWorker.addEventListener("message", function(e){
     var m = e.data || {};

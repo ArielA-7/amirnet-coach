@@ -17,7 +17,7 @@ self.addEventListener("activate", function(e){
           return caches.delete(k);
         }
       }));
-    }).then(function(){ return self.clients.claim(); }).then(function(){ return precacheAllImages(); })
+    }).then(function(){ return self.clients.claim(); }) /* the page asks for the images once it is up */
   );
 });
 
@@ -48,7 +48,7 @@ async function precacheAllImages(){
       await Promise.all(cached.map(function(rq){ if(rq.url.indexOf("/img/heb/") !== -1 && !wanted[rq.url]) return cache.delete(rq); }));
     }catch(e){}
     var total = urls.length, done = 0, downloaded = 0;
-    var CONCURRENCY = 6;
+    var CONCURRENCY = 3;
     var idx = 0;
     await notifyClients({type:"precache-start", total: total});
     async function worker(){
@@ -119,20 +119,22 @@ self.addEventListener("fetch", function(e){
     return;
   }
 
-  // app shell (HTML / manifest): network-first, fall back to cache when offline
+  // app shell (HTML / manifest / courses): network-first; the saved copy steps in when offline, on a server error, or after 5 seconds
   if(url.origin === self.location.origin){
-    e.respondWith(
-      fetch(req, {cache:"no-cache"}).then(function(res){
-        if(res && res.ok){
-          var copy = res.clone();
-          caches.open(SHELL_CACHE).then(function(cache){ cache.put(req, copy); });
-        }
-        return res;
-      }).catch(function(){
-        return caches.match(req).then(function(hit){
-          return hit || caches.match("./index.html");
-        });
-      })
-    );
+    var nav = req.mode === "navigate";
+    var saved = function(){
+      return caches.match(req, {ignoreSearch: nav}).then(function(hit){ return hit || (nav ? caches.match("./index.html") : undefined); });
+    };
+    var net = fetch(req, {cache:"no-cache"}).then(function(res){
+      if(res && res.ok && !/[?&](v|nc)=/.test(url.search)){
+        var copy = res.clone();
+        caches.open(SHELL_CACHE).then(function(cache){ return cache.put(req, copy); }).catch(function(){});
+      }
+      return res;
+    });
+    var good = net.then(function(res){ return res.ok ? res : saved().then(function(hit){ return hit || res; }); },
+                        function(err){ return saved().then(function(hit){ if(hit) return hit; throw err; }); });
+    var slow = new Promise(function(resolve){ setTimeout(function(){ saved().then(function(hit){ if(hit) resolve(hit); }, function(){}); }, 5000); });
+    e.respondWith(Promise.race([good, slow]));
   }
 });
