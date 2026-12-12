@@ -275,6 +275,32 @@
   .flashcard .pos{font-size:12px; color:var(--ink-400); margin-top:4px;}
   .flashcard .back{font-size:15px; margin-top:10px; direction:rtl;}
   .flashcard .ex{font-size:13px; color:var(--ink-400); margin-top:8px; max-width:420px;}
+  /* word rounds as a ring, the current card in the middle */
+  .wring{position:relative; width:100%; max-width:430px; aspect-ratio:1; margin:12px auto 6px;}
+  .wring::before{content:""; position:absolute; inset:7%; border-radius:50%; border:2px solid var(--line);}
+  .wnode{position:absolute; transform:translate(-50%,-50%); border-radius:50%; border:0; padding:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font:700 13px var(--font-mono); color:var(--ink-700);
+    background:conic-gradient(var(--accent) var(--p), var(--line-strong) 0);}
+  .wnode i{position:absolute; inset:3px; border-radius:50%; background:var(--paper-raised);}
+  .wnode b{position:relative;}
+  .wnode.done{background:var(--good);}
+  .wnode.done i{background:var(--good-soft, var(--paper-raised));}
+  .wnode.done b{color:var(--good-ink, var(--good));}
+  .wnode.cur{box-shadow:0 0 0 3px var(--paper), 0 0 0 5px var(--accent); z-index:1;}
+  .wnode:focus-visible{outline:3px solid var(--accent-text); outline-offset:3px;}
+  .wcenter{position:absolute; inset:15.5%; border-radius:50%; border:1.5px solid var(--line-strong); background:var(--paper-raised);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; overflow:hidden; padding:8% 9%; gap:3px;}
+  .wcenter .k{font-size:12px; color:var(--ink-700); direction:rtl;}
+  .wcenter .w{font-family:var(--font-display); font-weight:700; line-height:1.15; direction:ltr; max-width:100%; overflow-wrap:anywhere;}
+  .wcenter .pos{font-size:12px; color:var(--ink-400);}
+  .wcenter .back{font-size:17px; font-weight:600; direction:rtl; line-height:1.25;}
+  .wcenter .back.long{font-size:13.5px;}
+  .wcenter .voc-photo{width:112px; max-width:60%; height:76px; margin:0; border-radius:12px;}
+  .wcenter .sent{direction:ltr; font-size:15px; line-height:1.4; font-weight:600;}
+  .wcenter .sent.long{font-size:13px;}
+  .wcenter .wbtns{display:flex; gap:8px;}
+  .wring-tot{display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13.5px; color:var(--ink-700); margin:4px 0 10px;}
+  .wring-tot b{font-family:var(--font-mono); color:var(--ink-900, inherit);}
   .vocab-actions{display:flex; gap:10px; justify-content:center; margin-top:14px;}
   .timer-chip{
     font-family:var(--font-mono); background:var(--warn-soft); color:var(--warn-ink); padding:4px 12px;
@@ -4218,7 +4244,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212013224";
+var BUILD_ID = "20261212115504";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4786,7 +4812,7 @@ function renderStudyFlow(container){
     newdeck:"הכרת מילים חדשות", alldone:"סיימת להיום", summary:"סיכום היום"};
   var agendaHtml = studyFlow.steps.map(function(s,i){
     var label = s.type==="session" && s.session ? s.session.title :
-      (s.type==="newdeck" ? "מילים חדשות · "+deckLabel(s.deckId) :
+      (s.type==="newdeck" ? roundTitle(s.deckId) :
       (agendaLabel[s.type]||"תרגול"));
     var done = stepDone(s), cur = i===studyFlow.idx;
     var mark = cur ? "▶" : (done ? "✓" : (i+1));
@@ -4797,7 +4823,7 @@ function renderStudyFlow(container){
   container.innerHTML =
     '<div class="card" style="margin-bottom:14px">'+
       '<div class="kicker">שלב '+(studyFlow.idx+1)+' מתוך '+studyFlow.steps.length+' · היום הושלם '+tp.pct+'%</div>'+
-      '<h2 style="margin:4px 0 10px">'+esc(step.type==="newdeck" ? "מילים חדשות · "+deckLabel(step.deckId) : (titles[step.type]||''))+'</h2>'+
+      '<h2 style="margin:4px 0 10px">'+esc(step.type==="newdeck" ? roundTitle(step.deckId) : (titles[step.type]||''))+'</h2>'+
       '<div class="phase-strip">'+dotsHtml+'</div>'+
       '<details id="today-agenda" style="margin-top:12px" '+(todayAgendaOpen?'open':'')+'><summary style="cursor:pointer; font-size:13px; color:var(--ink-700)">התוכנית המלאה להיום · '+tp.done+'/'+tp.total+' ('+tp.pct+'%) — לחצו על שלב כדי לעבור אליו</summary>'+
         progressBarHTML(tp.pct)+
@@ -7854,10 +7880,13 @@ function renderDeckQuiz(container){
   var label = vocabState.mode==="deckRetest" ? "בדיקה חוזרת" :
     (vocabState.mode==="reviewQuiz" ? (wordReviewStandalone ? "בדיקה על מילים לחזק" : "חזרה על מילים מאתמול") : "בדיקת מילים חדשות");
   var isSentence = !!item.sentence;
+  var inRound = dq.deckId!==null && dq.deckId!==undefined, qText = isSentence?item.sentence:item.prompt;
   var html = '<div class="card">'+
     '<div class="section-title">'+label+' · שאלה '+(dq.idx+1)+' מתוך '+dq.queue.length+'</div>'+
+    (inRound ? wordRingHTML(dq.deckId, '<div class="wcenter"><div class="k">סבב '+ringNumber(ringDecks(dq.deckId), dq.deckId)+' · בדיקה</div>'+
+      '<div class="sent '+(qText.length>95?'long':'')+'" '+(isSentence?'':'dir="auto" style="direction:rtl; font-size:20px"')+'>'+esc(qText)+'</div></div>') : '')+
     '<div class="q-card">'+
-      '<div class="q-text '+(isSentence?'en':'')+'" style="text-align:center; font-size:'+(isSentence?'18px':'22px')+'">'+esc(isSentence?item.sentence:item.prompt)+'</div>'+
+      (inRound ? '' : '<div class="q-text '+(isSentence?'en':'')+'" style="text-align:center; font-size:'+(isSentence?'18px':'22px')+'">'+esc(qText)+'</div>')+
       (isSentence ? '' : '<div class="hint" style="text-align:center; margin-bottom:10px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, !!item.toHebrew)+
     '</div>';
@@ -7873,7 +7902,7 @@ function renderDeckQuiz(container){
       '</div>';
   }
   html += '</div>';
-  container.innerHTML = html;
+  container.innerHTML = html; wireWordRing(container);
 
   if(!dq.answered){
     container.querySelectorAll(".opt").forEach(function(btn,i){
@@ -7957,6 +7986,46 @@ function setSelfCheck(word, knew){
   }
   scheduleSave();
 }
+/* All of the day's rounds sit on a circle; the round being learned is in the middle. */
+function ringDecks(deckId){
+  if(!scheduleRun && studyFlow){
+    var ids = studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
+    if(ids.indexOf(deckId)>=0) return ids;
+  }
+  var info = roundMap().deckInfo[deckId];
+  var day = info && roundMap().days.find(function(d){ return d.day===info.day; });
+  return day ? day.decks.slice() : [deckId];
+}
+function ringNumber(ids, id){ return ids.indexOf(id)+1; }
+function roundTitle(id){
+  var ids = ringDecks(id);
+  return "מילים חדשות · סבב "+ringNumber(ids, id)+" מתוך "+ids.length+" · מילים "+(id*DECK_SIZE+1)+"–"+Math.min(id*DECK_SIZE+DECK_SIZE, VOCAB.length);
+}
+function wordRingHTML(deckId, center){
+  var ids = ringDecks(deckId), n = ids.length, size = Math.max(22, Math.min(40, Math.floor(250*Math.PI/Math.max(n,1)*0.82)));
+  var nodes = ids.map(function(id, k){
+    var a = 2*Math.PI*k/n, st = deckStatus(id), done = st==="learned", seen = Math.min(deckRec(id).viewed.length, DECKS[id].words.length);
+    /* seeing the cards is most of the circle; only the quiz closes it */
+    var pc = Math.round(80*seen/DECKS[id].words.length), num = ringNumber(ids, id);
+    return '<button class="wnode '+(done?'done ':'')+(id===deckId?'cur':'')+'" data-ring="'+id+'" '+(id===deckId?'aria-current="step" ':'')+
+      'aria-label="סבב '+num+', '+(done?'הושלם':seen+' מתוך '+DECKS[id].words.length+' מילים נצפו')+'" style="width:'+size+'px; height:'+size+'px; left:'+(50+43*Math.sin(a)).toFixed(2)+'%; top:'+(50-43*Math.cos(a)).toFixed(2)+'%; --p:'+pc+'%;'+(size<30?' font-size:11px;':'')+'"><i></i><b>'+(done?'✓':num)+'</b></button>';
+  }).join('');
+  var dn = 0, w = 0, wt = 0;
+  ids.forEach(function(id){ var l = DECKS[id].words.length; wt += l; if(deckStatus(id)==="learned"){ dn++; w += l; } });
+  return '<div class="wring">'+nodes+center+'</div>'+
+    '<div class="wring-tot"><span>הושלמו <b><bdi>'+dn+'/'+n+'</bdi></b> סבבים</span><span><b><bdi>'+w+'/'+wt+'</bdi></b> מילים</span><span>נשארו <b>'+(n-dn)+'</b></span></div>';
+}
+function wireWordRing(container){
+  container.querySelectorAll('[data-ring]').forEach(function(b){ b.onclick=function(){
+    var id = +b.getAttribute('data-ring'); if(id===vocabState.deckId) return;
+    var i = (!scheduleRun && studyFlow) ? studyFlow.steps.findIndex(function(s){ return s.type==="newdeck" && s.deckId===id; }) : -1;
+    if(i>=0){ jumpToStudyStep(i); return; }
+    if(scheduleRun) scheduleRun.id = id;
+    gameWordOverride = null;
+    vocabState = {mode:"browse", deckId:id, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
+    renderTab();
+  }; });
+}
 function renderBrowse(container){
   var deck = DECKS[vocabState.deckId];
   var card = deck.words[vocabState.browseIdx];
@@ -7968,25 +8037,25 @@ function renderBrowse(container){
       '<button class="btn ghost sm" id="back-decks">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button>'+
       '<span class="pill flat">כרטיס '+(vocabState.browseIdx+1)+'/'+deck.words.length+'</span>'+
     '</div>'+
-    '<div class="flashcard" id="flashcard" style="margin-top:14px">'+
-      '<div style="display:flex; align-items:center; gap:10px"><div class="w">'+esc(card.w)+'</div>'+
-      '<button class="voc-pop-speak" id="speak-card" style="position:static">🔊</button>'+
-      '<button class="voc-pop-speak" id="flag-card" style="position:static; '+(isVocabFlagged(card.w)?'background:var(--warn-soft)':'')+'" title="לתרגל עוד">'+(isVocabFlagged(card.w)?'🚩✓':'🚩')+'</button></div>'+
-      (isVocabFlagged(card.w)?'<div style="font-size:11px; color:var(--warn-ink)">מסומנת לתרגול נוסף (בטעויות)</div>':'')+
-      '<div class="pos">'+esc(card.pos)+'</div>'+
-      (vocabState.flipped ? (
-        '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">'+
-        '<div class="back">'+bidiText(card.he)+'</div><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)
-      ) : '<div class="hint" style="margin-top:14px">הקש כדי לראות תרגום ותמונה · 🚩 כדי לסמן לתרגול נוסף</div>')+
-    '</div>'+
+    wordRingHTML(deck.id, '<div class="wcenter" id="flashcard" style="cursor:pointer">'+
+      '<div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div>'+
+      (vocabState.flipped ? '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">' : '')+
+      '<div class="w" style="font-size:'+(vocabState.flipped?20:(card.w.length>13?20:(card.w.length>9?25:30)))+'px">'+esc(card.w)+'</div>'+
+      (vocabState.flipped ? '<div class="back '+(card.he.length>34?'long':'')+'">'+bidiText(card.he)+'</div>' : '<div class="pos">'+esc(card.pos)+'</div>')+
+      '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button>'+
+      '<button class="voc-pop-speak" id="flag-card" style="position:static; '+(isVocabFlagged(card.w)?'background:var(--warn-soft)':'')+'" title="לתרגל עוד" aria-label="סימון לתרגול נוסף">'+(isVocabFlagged(card.w)?'🚩✓':'🚩')+'</button></div>'+
+      (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
+    '</div>')+
+    (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' :
+      (isVocabFlagged(card.w)?'<div style="font-size:12px; color:var(--warn-ink); text-align:center">מסומנת לתרגול נוסף (בטעויות)</div>':''))+
     '<div class="vocab-actions">'+
       '<button class="btn" id="v-prev">← קודם</button>'+
       '<button class="btn primary" id="v-next">הבא →</button>'+
     '</div>'+
-    (allViewed ? '<button class="btn primary" id="go-drill" style="width:100%; margin-top:14px">בדקו אותי על הכרטיסיה הזו</button>' :
+    (allViewed ? '<button class="btn primary" id="go-drill" style="width:100%; margin-top:14px; justify-content:center; text-align:center">בדקו אותי על הכרטיסיה הזו</button>' :
       '<div class="hint" style="text-align:center; margin-top:10px">עברו על כל המילים כדי לפתוח את התרגול</div>')+
   '</div>';
-  wireVocPhotoFallback(container);
+  wireVocPhotoFallback(container); wireWordRing(container);
 
   container.querySelector("#back-decks").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
   container.querySelector("#flashcard").onclick=function(e){
@@ -8037,13 +8106,14 @@ function renderDrill(container){
 }
 
 function renderDeckDone(container){
-  var deck = DECKS[vocabState.deckId];
-  container.innerHTML = '<div class="card score-banner">'+
-    '<div class="big mono">🎉</div>'+
-    '<h2 style="margin:10px 0 6px">סיימת את כרטיסיה '+(deck.id+1)+'!</h2>'+
-    '<p style="color:var(--ink-700)">כל '+deck.words.length+' המילים נכנסו למעקב חזרה מרווחת — יוזכרו לך בדיוק בזמן הנכון כדי שלא תשכח אותן.</p>'+
-    '<button class="btn primary" id="back-decks2">'+(scheduleRun?'חזרה ללוז':'המשך לשלב הבא →')+'</button>'+
+  var deck = DECKS[vocabState.deckId], ids = ringDecks(deck.id), left = ids.filter(function(id){ return deckStatus(id)!=="learned"; }).length;
+  container.innerHTML = '<div class="card">'+
+    wordRingHTML(deck.id, '<div class="wcenter"><div style="font-size:40px">🎉</div><div style="font-size:18px; font-weight:700">סבב '+ringNumber(ids, deck.id)+' הושלם</div>'+
+      '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
+    '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת, ויופיעו שוב בזמן הנכון.</p>'+
+    '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':'המשך לשלב הבא →')+'</button>'+
   '</div>';
+  wireWordRing(container);
   container.querySelector("#back-decks2").onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
 }
 function renderReviewDone(container){
