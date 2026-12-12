@@ -201,6 +201,12 @@
   .stat-box{background:var(--paper-sunk); border-radius:10px; padding:12px; text-align:center;}
   .stat-box .n{font-family:var(--font-mono); font-size:19px; font-weight:600;}
   .stat-box .l{font-size:11px; color:var(--ink-400); margin-top:2px;}
+  .trk{display:flex; gap:8px; margin:0 0 12px;}
+  .trk button{flex:1; min-width:0; text-align:right; font:inherit; color:var(--ink-900); background:var(--paper-raised); border:1.5px solid var(--line-strong); border-radius:14px; padding:10px 12px; cursor:pointer;}
+  .trk button.on{border-color:var(--accent); background:var(--accent-soft);}
+  .trk b{display:block; font-size:15px;} .trk small{display:block; font-size:12.5px; color:var(--ink-700); margin-top:2px;}
+  .trk-row{display:flex; align-items:center; gap:10px; width:100%; font:inherit; font-size:13px; color:var(--ink-700); background:none; border:0; padding:7px 0; cursor:pointer; text-align:right;}
+  .trk-row .phase-strip{flex:1; margin:0;} .trk-row span{width:96px; flex:none;} .trk-row bdi{flex:none;}
   .phase-strip{display:flex; gap:4px; margin-top:14px;}
   .phase-seg{flex:1; height:8px; border-radius:4px; background:var(--line);}
   .phase-seg.active{background:var(--accent);}
@@ -4332,7 +4338,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212161912";
+var BUILD_ID = "20261212163908";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4759,7 +4765,6 @@ function buildTodaySteps(){
   if(yw.length || log.yreview) steps.push({type:"yreview", words:yw});
   var due = dueWords();
   if(due.length || log.vocabreview) steps.push({type:"vocabreview", count:due.length});
-  if(openMistakeCount()>0 || log.mistakes) steps.push({type:"mistakes", count:openMistakeCount()});
   if(!info.taper){
     var learnedToday = decksLearnedTodayIds();
     var more = Math.max(0, decksNeededToday() - learnedToday.length);
@@ -4768,6 +4773,7 @@ function buildTodaySteps(){
     });
     if(steps.some(function(s){ return s.type==="newdeck"; })) steps.push({type:"daytest"});
   }
+  if(openMistakeCount()>0 || log.mistakes) steps.push({type:"mistakes", count:openMistakeCount()});
   var doneToday = S.plan.filter(function(d){ return d.done && d.doneDate===today; });
   var startDone = info.done - doneToday.length;
   var deficit0 = Math.max(0, info.expected - startDone);
@@ -4946,7 +4952,12 @@ function summaryHTML(info){
   '</div>';
 }
 
+function sessTitle(t){ return String(t).replace("אוצר מילים + חימום","תרגול חימום"); }
 var todayAgendaOpen = false;
+/* vocabulary and exam practice are two separate tracks, in the day and in the schedule */
+var WORD_STEPS = {yreview:1, vocabreview:1, newdeck:1, daytest:1};
+function stepTrack(s){ return WORD_STEPS[s.type] ? "words" : isCountedStep(s) ? "practice" : ""; }
+var TRACKS = [["words","📚 אוצר מילים"],["practice","✍️ תרגול למבחן"]];
 function progressBarHTML(pct){
   return '<div style="height:6px; background:var(--paper-sunk); border-radius:4px; overflow:hidden; margin-top:6px">'+
     '<div style="height:100%; width:'+pct+'%; background:'+(pct>=100?'var(--good)':'var(--accent)')+'"></div></div>';
@@ -4961,24 +4972,29 @@ function renderStudyFlow(container){
     mistakes: "תרגול ממוקד על טעויות קודמות",
     newdeck: "הכרת מילים חדשות",
     daytest: "סיכום ומבחן על מילות היום",
-    session: step.session ? step.session.title : "תרגול",
+    session: step.session ? sessTitle(step.session.title) : "תרגול",
     alldone: "סיימת להיום",
     summary: "סיכום היום"
   };
-  var dotsHtml = studyFlow.steps.map(function(s,i){
-    return '<div class="phase-seg '+(i===studyFlow.idx?'active':(stepDone(s)?'past':''))+'"></div>';
+  var dotsHtml = TRACKS.map(function(T){
+    var mine = studyFlow.steps.map(function(s,i){ return {s:s,i:i}; }).filter(function(x){ return stepTrack(x.s)===T[0]; });
+    if(!mine.length) return '';
+    var go = mine.filter(function(x){ return !stepDone(x.s); })[0] || mine[0];
+    return '<button class="trk-row" data-step-jump="'+go.i+'"><span>'+T[1]+'</span><div class="phase-strip">'+mine.map(function(x){ return '<div class="phase-seg '+(x.i===studyFlow.idx?'active':(stepDone(x.s)?'past':''))+'"></div>'; }).join('')+'</div><bdi>'+mine.filter(function(x){ return stepDone(x.s); }).length+'/'+mine.length+'</bdi></button>';
   }).join('');
   var tp = todayProgress();
   var ringIds = studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; });
   var agendaLabel = {yreview:"חזרה על מילים בעייתיות מאתמול", vocabreview:"חזרה על מילים שצריך לחזק", mistakes:"תרגול ממוקד על טעויות קודמות",
     newdeck:"הכרת מילים חדשות", daytest:"סיכום ומבחן על מילות היום", alldone:"סיימת להיום", summary:"סיכום היום"};
+  var lastTrack = '';
   var agendaHtml = studyFlow.steps.map(function(s,i){
-    var label = s.type==="session" && s.session ? s.session.title :
+    var tk = stepTrack(s), head = tk && tk!==lastTrack ? '<div class="section-title" style="margin:12px 0 2px">'+(tk==="words"?TRACKS[0][1]:TRACKS[1][1])+'</div>' : ''; if(tk) lastTrack = tk;
+    var label = s.type==="session" && s.session ? sessTitle(s.session.title) :
       (s.type==="newdeck" ? roundTitle(s.deckId) :
       (agendaLabel[s.type]||"תרגול"));
     var done = stepDone(s), cur = i===studyFlow.idx;
     var mark = cur ? "▶" : (done ? "✓" : (i+1));
-    return '<div class="day-row '+(cur?'today':(done?'done':''))+'" data-step-jump="'+i+'" style="cursor:pointer">'+
+    return head+'<div class="day-row '+(cur?'today':(done?'done':''))+'" data-step-jump="'+i+'" style="cursor:pointer">'+
       '<div class="day-info"><div class="t" style="font-size:13px">'+esc(label)+'</div></div>'+
       '<span class="pill '+(cur?'accent':(done?'good':'flat'))+'" style="min-width:20px; text-align:center">'+mark+'</span></div>';
   }).join('');
@@ -4986,7 +5002,7 @@ function renderStudyFlow(container){
     '<div class="card" style="margin-bottom:14px">'+
       '<div class="kicker">שלב '+(studyFlow.idx+1)+' מתוך '+studyFlow.steps.length+' · היום הושלם '+tp.pct+'%</div>'+
       '<h2 style="margin:4px 0 10px">'+esc(step.type==="newdeck" ? roundTitle(step.deckId) : (titles[step.type]||''))+'</h2>'+
-      '<div class="phase-strip">'+dotsHtml+'</div>'+
+      dotsHtml+
       '<details id="today-agenda" style="margin-top:12px" '+(todayAgendaOpen?'open':'')+'><summary style="cursor:pointer; font-size:13px; color:var(--ink-700)">התוכנית המלאה להיום · '+tp.done+'/'+tp.total+' ('+tp.pct+'%) — לחצו על שלב כדי לעבור אליו</summary>'+
         progressBarHTML(tp.pct)+
         '<div style="margin-top:8px">'+agendaHtml+'</div>'+
@@ -7230,44 +7246,36 @@ function wordsByDateInfo(){
   return {byDate:byDate, cumByDate:cumByDate};
 }
 var scheduleOpenDay = null;
-function scheduleDayProgress(day){
-  var sessions = S.plan.filter(function(d){ return d.date===day.date; });
-  var units = day.decks.length + sessions.length;
-  var done = day.decks.filter(function(id){ return deckStatus(id)==="learned"; }).length +
-    sessions.filter(function(d){ return d.done; }).length;
-  return {sessions:sessions, units:units, done:done, pct: units ? Math.round(100*done/units) : 100};
-}
 function timelineHTML(){
   if(!S.plan.length) return '<div class="empty">אין תוכנית עדיין.</div>';
-  var days = roundMap().days;
-  var tot = 0, dn = 0;
-  var prog = days.map(function(d){ var p = scheduleDayProgress(d); tot += p.units; dn += p.done; return p; });
-  var overallRaw = tot ? 100*dn/tot : 0;
-  var overall = overallRaw<10 ? Math.round(overallRaw*10)/10 : Math.round(overallRaw);
-  var html = '<div class="card"><div class="section-title">לוז לימודים מלא · '+days.length+' ימים · '+fmtDate(days[0].date)+' עד '+fmtDate(S.examDate)+'</div>'+
-    '<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px"><span>הושלם מסך הכול</span><b class="mono">'+overall+'%</b></div>'+
-    progressBarHTML(overall)+
-    '<div class="hint" style="margin-top:8px">'+introducedWords().length+'/'+VOCAB.length+' מילים נלמדו · '+
-      S.plan.filter(function(d){return d.done;}).length+'/'+S.plan.length+' מפגשים הושלמו. לחצו על יום כדי לראות מה יש בו ולהשלים אותו.</div></div>';
-  var byWeek = {};
-  days.forEach(function(d, i){ var wk = Math.floor(dayDiff(days[0].date, d.date)/7); (byWeek[wk] = byWeek[wk]||[]).push(i); });
-  Object.keys(byWeek).sort(function(a,b){return a-b;}).forEach(function(wk){
-    var idxs = byWeek[wk];
-    html += '<div class="week-block"><div class="week-head"><h3 style="margin:0; font-size:15px">שבוע '+(parseInt(wk)+1)+'</h3>'+
-      '<span class="w">'+fmtDate(days[idxs[0]].date)+' – '+fmtDate(days[idxs[idxs.length-1]].date)+'</span></div>';
-    idxs.forEach(function(i){
-      var d = days[i], p = prog[i];
-      var isToday = d.date===todayStr();
-      var wordsLine = d.decks.length
-        ? 'מילים '+(d.decks[0]*DECK_SIZE+1)+'–'+Math.min(d.decks[d.decks.length-1]*DECK_SIZE+DECK_SIZE, VOCAB.length)+' · '+d.decks.length+' סבבים'
-        : 'בלי מילים חדשות (חזרה לפני המבחן)';
-      html += '<div class="day-row '+(p.pct>=100?'done':'')+' '+(isToday?'today':'')+'" data-sched-day="'+d.date+'" style="cursor:pointer">'+
+  var words = S.schedTrack!=="practice", all = roundMap().days;
+  function unit(d, w){
+    var list = w ? d.decks : S.plan.filter(function(x){ return x.date===d.date; });
+    var dn = list.filter(function(x){ return w ? deckStatus(x)==="learned" : x.done; }).length;
+    return {d:d, list:list, n:list.length, done:dn, pct:list.length ? Math.round(100*dn/list.length) : 100};
+  }
+  function total(w){ var n = 0, k = 0; all.forEach(function(d){ var u = unit(d, w); n += u.n; k += u.done; }); var p = n ? 100*k/n : 0; return {n:n, done:k, pct:p<10 ? Math.round(p*10)/10 : Math.round(p)}; }
+  var tw = total(true), tp = total(false), cur = words ? tw : tp;
+  var rows = all.map(function(d){ return unit(d, words); }).filter(function(u){ return u.n; });
+  var html = '<div class="trk" role="tablist">'+TRACKS.map(function(T){ var on = (T[0]==="words")===words, t = T[0]==="words" ? tw : tp;
+      return '<button role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" data-strack="'+T[0]+'"><b>'+T[1]+'</b><small>'+(T[0]==="words" ? introducedWords().length+' מתוך '+VOCAB.length+' מילים' : t.done+' מתוך '+t.n+' מפגשים')+'</small>'+progressBarHTML(t.pct)+'</button>'; }).join('')+'</div>'+
+    '<div class="card"><div class="section-title">'+(words?'לוז אוצר מילים':'לוז תרגול למבחן')+' · '+rows.length+' ימים</div>'+
+    '<div style="display:flex; justify-content:space-between; font-size:14px; margin-top:6px"><span>'+cur.done+' מתוך '+cur.n+' '+(words?'סבבים':'מפגשים')+'</span><b class="mono">'+cur.pct+'%</b></div>'+progressBarHTML(cur.pct)+
+    '<div class="hint" style="margin-top:8px">'+(words?'כאן יש רק מילים. לחץ על יום כדי לראות את הסבבים שלו.':'כאן יש השלמת משפטים, ניסוח מחדש, הבנת הנקרא וסימולציות. לחץ על יום כדי להתחיל.')+'</div></div>';
+  var byWeek = {}, first = all[0].date;
+  rows.forEach(function(u){ var wk = Math.floor(dayDiff(first, u.d.date)/7); (byWeek[wk] = byWeek[wk]||[]).push(u); });
+  Object.keys(byWeek).map(Number).sort(function(a,b){ return a-b; }).forEach(function(wk){
+    var us = byWeek[wk];
+    html += '<div class="week-block"><div class="week-head"><h3 style="margin:0; font-size:15px">שבוע '+(wk+1)+'</h3><span class="w">'+fmtDate(us[0].d.date)+' – '+fmtDate(us[us.length-1].d.date)+'</span></div>';
+    us.forEach(function(u){
+      var d = u.d, isToday = d.date===todayStr(), test = words && (S.progress.dayTests||{})[d.date];
+      var t = words ? (u.n===1?'סבב אחד':u.n+' סבבים')+' · '+(u.n*DECK_SIZE)+' מילים' : esc(u.list.map(function(x){ return sessTitle(x.title); }).join(' + '));
+      var m = words ? 'מילים <bdi dir="ltr">'+(d.decks[0]*DECK_SIZE+1)+'–'+Math.min(d.decks[d.decks.length-1]*DECK_SIZE+DECK_SIZE, VOCAB.length)+'</bdi>'+(test?' · מבחן: <bdi>'+test.ok+'/'+test.n+'</bdi>':'') : u.list.reduce(function(a,x){ return a+(x.minutes||0); },0)+' דק׳';
+      html += '<div class="day-row '+(u.pct>=100?'done':'')+' '+(isToday?'today':'')+'" data-sched-day="'+d.date+'" style="cursor:pointer">'+
         '<div class="day-date mono">יום '+d.day+'<br><span style="font-size:11px">'+fmtDate(d.date)+'</span></div>'+
-        '<div class="day-info" style="flex:1; min-width:0"><div class="t">'+esc(p.sessions.map(function(s){return s.title;}).join(' + ') || 'למידה')+'</div>'+
-          '<div class="m">'+wordsLine+'</div>'+progressBarHTML(p.pct)+'</div>'+
-        '<span class="pill '+(p.pct>=100?'good':(p.pct>0?'accent':'flat'))+'" style="min-width:44px; text-align:center">'+p.pct+'%</span>'+
-      '</div>';
-      if(scheduleOpenDay===d.date) html += scheduleDayDetailHTML(d, p);
+        '<div class="day-info" style="flex:1; min-width:0"><div class="t">'+t+'</div><div class="m">'+m+'</div>'+progressBarHTML(u.pct)+'</div>'+
+        '<span class="pill '+(u.pct>=100?'good':(u.pct>0?'accent':'flat'))+'" style="min-width:44px; text-align:center">'+u.pct+'%</span></div>';
+      if(scheduleOpenDay===d.date) html += scheduleDayDetailHTML({date:d.date, decks:words?d.decks:[]}, {sessions:words?[]:u.list});
     });
     html += '</div>';
   });
@@ -7285,7 +7293,7 @@ function scheduleDayDetailHTML(d, p){
   }).join('');
   rows += p.sessions.map(function(s){
     return '<div class="day-row" style="margin-top:6px">'+
-      '<div class="day-info" style="flex:1; min-width:0"><div class="t">'+esc(s.title)+'</div><div class="m">'+(PHASE_META[s.phase]?PHASE_META[s.phase].he:'')+' · '+s.minutes+' דק׳</div></div>'+
+      '<div class="day-info" style="flex:1; min-width:0"><div class="t">'+esc(sessTitle(s.title))+'</div><div class="m">'+(PHASE_META[s.phase]?PHASE_META[s.phase].he:'')+' · '+s.minutes+' דק׳</div></div>'+
       '<button class="btn sm '+(s.done?'ghost':'primary')+'" data-sched-session="'+esc(s.id)+'">'+(s.done?'שוב':'להתחיל')+'</button>'+
       '<button class="check '+(s.done?'on':'')+'" data-toggle="'+esc(s.id)+'" title="סמן כהושלם">'+(s.done?'✓':'')+'</button></div>';
   }).join('');
@@ -7516,22 +7524,40 @@ function weakVocabWords(){
   return weak;
 }
 var mistakesSection = "list";
-function groupByDayRound(items, dayOf, roundOf){
-  var g = {};
+/* the day a word last gave trouble, and the day + round in which it was actually learned */
+function wordTroubleDate(w){
+  var r = S.progress.vocabSR[w], f = (S.progress.vocabManualFlags||{})[w], st = (S.progress.struggled||{})[w];
+  var a = r && r.lastResult==="wrong" ? r.lastSeen : null, b = f ? f.addedAt : null;
+  return [a, b].filter(Boolean).sort().pop() || (st && st.since) || null;
+}
+function wordRoundInfo(w){
+  var id = wordDeckId(w); if(id===null) return null;
+  var rec = deckRec(id), range = 'מילים '+(id*DECK_SIZE+1)+'–'+Math.min(id*DECK_SIZE+DECK_SIZE, VOCAB.length), date, ids;
+  var flow = studyFlow ? studyFlow.steps.filter(function(s){ return s.type==="newdeck"; }).map(function(s){ return s.deckId; }) : [];
+  var learned = function(dt){ return DECKS.map(function(_,i){ return i; }).filter(function(i){ var x = S.progress.deckState[i]; return x && x.drilled && x.date===dt; }); };
+  if(flow.indexOf(id)>=0 || (rec.drilled && rec.date===todayStr())){ date = todayStr(); ids = flow.concat(learned(date).filter(function(i){ return flow.indexOf(i)<0; })); }
+  else if(rec.drilled && rec.date){ date = rec.date; ids = learned(date); }
+  else return null; /* met outside a round, its round is still ahead */
+  return {key:"d"+id, date:date, n:ids.indexOf(id)+1, range:range};
+}
+function dayTitle(dt){ var t = todayStr(); return !dt ? 'ללא תאריך' : dt===t ? 'היום' : dt===addDays(t,-1) ? 'אתמול' : fmtDate(dt); }
+function mistakesViewHTML(){
+  var v = S.mistakesView==="day" ? "day" : "round";
+  return '<div class="trk" role="group" aria-label="סידור">'+[["round","לפי סבבים","באיזה סבב למדת את המילה"],["day","לפי ימים","מתי טעית בה לאחרונה"]].map(function(x){ return '<button class="'+(v===x[0]?'on':'')+'" aria-pressed="'+(v===x[0])+'" data-mview="'+x[0]+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>'; }).join('')+'</div>';
+}
+/* o: pre, date(x), round(x) -> {key,date,n,range} or null, row(x), btn, attr, color, plain */
+function mistakesGroupsHTML(items, o){
+  var byDay = S.mistakesView==="day" || !o.round, g = {}, n = 0;
   items.forEach(function(x){
-    var d = dayOf(x), r = roundOf(x);
-    var dk = (d===null || d===undefined) ? "?" : String(d);
-    var rk = (r===null || r===undefined) ? "0" : String(r);
-    g[dk] = g[dk] || {};
-    (g[dk][rk] = g[dk][rk] || []).push(x);
+    var i = byDay ? {key:"t"+(o.date(x)||""), date:o.date(x)||"", n:0} : (o.round(x) || {key:"none", date:"", n:0});
+    (g[i.key] = g[i.key] || {i:i, items:[]}).items.push(x);
   });
-  var days = Object.keys(g).filter(function(k){return k!=="?";}).map(Number).sort(function(a,b){return a-b;}).map(String);
-  if(g["?"]) days.push("?");
-  return days.map(function(dk){
-    var rounds = Object.keys(g[dk]).map(Number).sort(function(a,b){return a-b;});
-    return {day:dk, count: rounds.reduce(function(s,r){ return s+g[dk][String(r)].length; },0),
-      rounds: rounds.map(function(r){ return {round:r, items:g[dk][String(r)]}; })};
-  });
+  return Object.keys(g).map(function(k){ return g[k]; }).sort(function(a,b){ return a.i.date===b.i.date ? a.i.n-b.i.n : (a.i.date<b.i.date?1:-1); }).map(function(G){
+    var key = o.pre+G.i.key; if(!n++ && mistakesOpen[key]===undefined) mistakesOpen[key] = true;
+    var title = byDay ? dayTitle(G.i.date) : G.i.key==="none" ? 'מילים מסבבים שעוד לא הגעת אליהם' : (G.i.n ? 'סבב '+G.i.n+' · ' : '')+dayTitle(G.i.date);
+    return '<div class="card" style="margin-top:10px'+(o.color?'; border-color:'+o.color:'')+'">'+
+      foldHTML(key, title+' ('+G.items.length+')'+(G.i.range?'<div style="font-weight:400; font-size:12.5px; color:var(--ink-700); padding-inline-start:16px">'+G.i.range+'</div>':''), o.btn||'', o.attr ? o.attr+'="'+esc(G.items.join('|'))+'"' : '', true, G.items.map(o.row).join(''))+'</div>';
+  }).join('');
 }
 /* Collapsible panels in the Mistakes tab: closed by default, open state kept across re-renders. */
 var mistakesOpen = {};
@@ -7557,16 +7583,7 @@ function listWordRowHTML(w){
 }
 function listWordsSectionHTML(words){
   if(!words.length) return '<div class="empty">אין כרגע מילים מהרשימה שצריך לחזק. כל הכבוד!</div>';
-  return '<div class="hint" style="margin:4px 0 8px">מילים מרשימת המבחן שטעית בהן, סימנת, או שעדיין לא יושבות טוב — לפי היום והסבב שבהם הן בלוז.</div>'+
-    groupByDayRound(words, wordLearnedDayNumber, wordRoundNumber).map(function(G){
-      return '<div class="card" style="margin-top:10px">'+
-        foldHTML('L'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'בדקו אותי על היום', 'data-testday="'+G.day+'"', true,
-          G.rounds.map(function(R){
-            return foldHTML('L'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'בדקו אותי', 'data-testday="'+G.day+'" data-testround="'+R.round+'"', false,
-              R.items.map(listWordRowHTML).join(''));
-          }).join(''))+
-      '</div>';
-    }).join('');
+  return mistakesViewHTML()+mistakesGroupsHTML(words, {pre:'L', date:wordTroubleDate, round:wordRoundInfo, row:listWordRowHTML, btn:'בדקו אותי', attr:'data-mtest'});
 }
 function questionMistakesHTML(m, ids){
   var html = '<div class="card">'+
@@ -7581,10 +7598,10 @@ function questionMistakesHTML(m, ids){
   if(!ids.length){
     return html + '<div class="empty">'+(Object.keys(m).length?'כל הטעויות שלך נשלטות כרגע. כל הכבוד!':'עדיין אין לך טעויות רשומות — הן יצטברו כאן תוך כדי תרגול.')+'</div>';
   }
-  return html + ids.map(function(id){
+  return html + '<div class="hint" style="margin:12px 0 0; font-size:13.5px">מסודר לפי היום האחרון שענית על השאלה.</div>' + mistakesGroupsHTML(ids, {pre:'QD', date:function(id){ return m[id].lastDate||''; }, row:function(id){
     var mk = m[id];
     var preview = String(mk.qText||'').replace(/<[^>]*>/g,'').slice(0,60);
-    return '<div class="card" style="margin-top:12px; '+(mk.mastered?'opacity:.6':'border-color:var(--warn)')+'">'+
+    return '<div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--line); '+(mk.mastered?'opacity:.6':'')+'">'+
       foldHTML('Q'+id, '<span class="pill '+(mk.mastered?'good':'warn')+'">'+TYPE_HE[mk.type]+'</span> '+
           '<span class="pill flat">נכשלת '+mk.wrongCount+' '+(mk.wrongCount===1?'פעם':'פעמים')+(mk.mastered?' · נשלטה ✓':'')+'</span>'+
           '<div class="en" style="font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px">'+esc(preview)+'…</div>', '', '', true,
@@ -7592,7 +7609,7 @@ function questionMistakesHTML(m, ids){
         '<div class="hint" style="margin-bottom:8px">התשובה הנכונה: <b class="en" style="color:var(--good-ink)">'+esc(mk.correctText)+'</b></div>'+
         '<div class="explain">'+linkify(mk.explanation)+'</div>')+
     '</div>';
-  }).join('');
+  }});
 }
 function mistakesTab(){
   var m = S.progress.mistakes;
@@ -7626,30 +7643,14 @@ function mistakesTab(){
 function learnedSectionHTML(words, extraLearned){
   if(!words.length && !extraLearned.length) return '<div class="empty">עדיין אין כאן מילים. מילה שהייתה קשה וחיזקת אותה עד שהיא יושבת טוב תעבור לכאן, כדי שתוכל לחזור עליה בעתיד.</div>';
   var ew = extraWords();
-  var html = '<div class="hint" style="margin:4px 0 8px">מילים שהיה לך בהן קושי ועכשיו כבר יושבות טוב. הן לא נספרות במילים לחזק — זה ארכיון לחזרה בעתיד. אם תטעה באחת מהן שוב, היא תחזור אוטומטית ל"מילים ללמוד".</div>';
+  var html = '<div class="hint" style="margin:4px 0 8px">מילים שהיה לך בהן קושי ועכשיו כבר יושבות טוב. הן לא נספרות במילים לחזק — זה ארכיון לחזרה בעתיד. אם תטעה באחת מהן שוב, היא תחזור אוטומטית ל"מילים ללמוד".</div>'+mistakesViewHTML();
   if(words.length){
     html += '<div class="section-title" style="margin-top:8px">📘 מרשימת המבחן ('+words.length+')</div>'+
-      groupByDayRound(words, wordLearnedDayNumber, wordRoundNumber).map(function(G){
-        return '<div class="card" style="margin-top:10px; border-color:var(--good)">'+
-          foldHTML('G'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'חזרה', 'data-testday="'+G.day+'" data-testlearned="1"', true,
-            G.rounds.map(function(R){
-              return foldHTML('G'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'חזרה', 'data-testday="'+G.day+'" data-testround="'+R.round+'" data-testlearned="1"', false,
-                R.items.map(learnedRowHTML).join(''));
-            }).join(''))+
-        '</div>';
-      }).join('');
+      mistakesGroupsHTML(words, {pre:'G', date:function(w){ return ((S.progress.struggled||{})[w]||{}).since||''; }, round:wordRoundInfo, row:learnedRowHTML, btn:'חזרה', attr:'data-mtest', color:'var(--good)'});
   }
   if(extraLearned.length){
     html += '<div class="section-title" style="margin-top:16px">🔤 מחוץ לרשימה ('+extraLearned.length+')</div>'+
-      groupByDayRound(extraLearned, function(w){ return extraWordDay(ew[w]); }, function(w){ return extraWordRound(ew[w]); }).map(function(G){
-        return '<div class="card" style="margin-top:10px; border-color:#2FA8E0">'+
-          foldHTML('GX'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', '', '', true,
-            G.rounds.map(function(R){
-              return foldHTML('GX'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', '', '', false,
-                R.items.map(extraRowHTML).join(''));
-            }).join(''))+
-        '</div>';
-      }).join('');
+      mistakesGroupsHTML(extraLearned, {pre:'GX', date:function(w){ return ew[w].addedAt||''; }, round:extraRoundInfo, row:extraRowHTML, color:'#2FA8E0'});
   }
   return html;
 }
@@ -7662,6 +7663,7 @@ function learnedRowHTML(w){
 }
 function extraWordDay(e){ return e.day || dayNumberForDate(e.addedAt || todayStr()); }
 function extraWordRound(e){ return e.round || null; }
+function extraRoundInfo(w){ var e = extraWords()[w], n = extraWordRound(e); if(!n) return null; var d = roundMap().days.find(function(x){ return x.day===extraWordDay(e); }); return {key:'x'+extraWordDay(e)+'-'+n, date:e.addedAt || (d?d.date:''), n:n}; }
 function extraRowHTML(w){
   var e = extraWords()[w];
   return '<div class="day-row" style="margin-top:10px">'+
@@ -7677,21 +7679,14 @@ function extraWordsSectionHTML(){
   return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin:4px 0 8px">'+
       '<div class="hint">מילים עם קו תכלת ששמרת. התרגום אוטומטי. בתרגול: נזכרים, הופכים, ומסמנים אם ידעת; שתי הצלחות ברצף = המילה יוצאת.</div>'+
       '<button class="btn primary sm" id="xp-start">תרגול הכול →</button></div>'+
-    groupByDayRound(words, function(w){ return extraWordDay(ew[w]); }, function(w){ return extraWordRound(ew[w]); }).map(function(G){
-      return '<div class="card" style="margin-top:10px; border-color:#2FA8E0">'+
-        foldHTML('X'+G.day, (G.day==="?"?"ללא יום":"יום "+G.day)+' ('+G.count+')', 'תרגול היום', 'data-xpday="'+G.day+'"', true,
-          G.rounds.map(function(R){
-            return foldHTML('X'+G.day+'-'+R.round, (R.round?'סבב '+R.round:'כללי')+' ('+R.items.length+')', 'תרגול', 'data-xpday="'+G.day+'" data-xpround="'+R.round+'"', false,
-              R.items.map(extraRowHTML).join(''));
-          }).join(''))+
-      '</div>';
-    }).join('');
+    mistakesViewHTML()+mistakesGroupsHTML(words, {pre:'X', date:function(w){ return ew[w].addedAt||''; }, round:extraRoundInfo, row:extraRowHTML, btn:'תרגול', attr:'data-mxp', color:'#2FA8E0'});
 }
 var extraPractice = null;
-function startExtraPractice(day, round){
+function startExtraPractice(day, round, only){
   var ew = extraWords();
   var words = shuffle(Object.keys(ew).filter(function(w){
     if(ew[w].mastered) return false;
+    if(only) return only.indexOf(w)>=0;
     if(day!==undefined && day!==null && extraWordDay(ew[w])!==day) return false;
     if(round!==undefined && round!==null){ var r = extraWordRound(ew[w]); if(round===0 ? r!==null : r!==round) return false; }
     return true;
@@ -9278,6 +9273,10 @@ function wireTab(){
   if(!c) return;
   wireVocPhotoFallback(c);
 
+  c.querySelectorAll("[data-strack]").forEach(function(el){ el.onclick=function(){ S.schedTrack = el.getAttribute("data-strack"); scheduleSave(); renderTab(); }; });
+  c.querySelectorAll("[data-mview]").forEach(function(el){ el.onclick=function(){ S.mistakesView = el.getAttribute("data-mview"); scheduleSave(); renderTab(); }; });
+  c.querySelectorAll("[data-mtest]").forEach(function(el){ el.onclick=function(){ startStandaloneWordReview(el.getAttribute("data-mtest").split("|")); renderTab(); }; });
+  c.querySelectorAll("[data-mxp]").forEach(function(el){ el.onclick=function(){ startExtraPractice(null, null, el.getAttribute("data-mxp").split("|")); renderTab(); }; });
   c.querySelectorAll("[data-sched-day]").forEach(function(el){
     el.onclick=function(){ var dt = el.getAttribute("data-sched-day"); scheduleOpenDay = scheduleOpenDay===dt ? null : dt; renderTab(); };
   });
@@ -9328,28 +9327,6 @@ function wireTab(){
   c.querySelectorAll("[data-msec]").forEach(function(el){
     el.onclick=function(){ mistakesSection = el.getAttribute("data-msec"); renderTab(); };
   });
-  c.querySelectorAll("[data-xpday]").forEach(function(el){
-    el.onclick=function(){
-      var rk = el.getAttribute("data-xpround");
-      startExtraPractice(+el.getAttribute("data-xpday"), rk===null ? null : +rk);
-      renderTab();
-    };
-  });
-  c.querySelectorAll("[data-testday]").forEach(function(el){
-    el.onclick=function(){
-      var key = el.getAttribute("data-testday"), rk = el.getAttribute("data-testround");
-      var words = (el.getAttribute("data-testlearned") ? recoveredWords() : weakVocabWords()).filter(function(w){
-        var d = wordLearnedDayNumber(w);
-        if(key==="?" ? d!==null : d!==+key) return false;
-        if(rk===null) return true;
-        var r = wordRoundNumber(w);
-        return rk==="0" ? r===null : r===+rk;
-      });
-      startStandaloneWordReview(words);
-      renderTab();
-    };
-  });
-
   c.querySelectorAll("[data-game]").forEach(function(el){
     el.onclick=function(){
       var t = el.getAttribute("data-game");
