@@ -4244,7 +4244,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212115504";
+var BUILD_ID = "20261212120733";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5970,7 +5970,7 @@ function wireHebQuiz(app, q, onDone){
    worker keeps them for offline use. Progress is in S.courses (synced); the open lesson
    is remembered per device. */
 var COURSES = {
-  market:{title:"שוק ההון", icon:"📈", files:["courses/market_1.json","courses/market_1b.json","courses/market_2.json","courses/market_2b.json"], note:"החומר כאן לימודי בלבד ואינו ייעוץ השקעות או המלצה לפעולה."},
+  market:{title:"שוק ההון", icon:"📈", files:["courses/market_1.json","courses/market_1b.json","courses/market_2.json","courses/market_2b.json","courses/market_3.json"], note:"החומר כאן לימודי בלבד ואינו ייעוץ השקעות או המלצה לפעולה."},
   devops:{title:"DevOps מא׳ עד ת׳", icon:"⚙️", files:["courses/devops_1.json","courses/devops_1b.json","courses/devops_2.json","courses/devops_2b.json"]},
   hebnum:{title:"שם המספר", icon:"🔢", files:["courses/hebnum.json"]}
 };
@@ -6022,7 +6022,7 @@ function courseHTML(cid){
     var open = ui.open ? !!ui.open[m.id] : !!(next && ls.indexOf(next)>=0);
     html += '<details class="card course-mod" data-cmod="'+esc(m.id)+'" '+(open?'open':'')+' style="margin-bottom:10px"><summary style="cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center"><b>'+(mi+1)+'. '+esc(m.title)+'</b><span class="pill '+(md===ls.length?'good':'flat')+'">'+md+'/'+ls.length+'</span></summary>'+
       ls.map(function(l){
-        return '<div class="day-row '+(st.done[l.id]?'done':'')+'" data-lesson="'+esc(l.id)+'" style="cursor:pointer; margin-top:6px"><div class="day-info" style="flex:1"><div class="t"><bdi>'+l._num+'</bdi> · '+esc(l.title)+'</div><div class="m">'+(l.minutes||10)+' דק׳ · '+(l.ex||[]).length+' תרגילים</div></div><span class="pill '+(st.done[l.id]?'good':'flat')+'">'+(st.done[l.id]?'✓':'·')+'</span></div>';
+        return '<div class="day-row '+(st.done[l.id]?'done':'')+'" data-lesson="'+esc(l.id)+'" style="cursor:pointer; margin-top:6px"><div class="day-info" style="flex:1"><div class="t"><bdi>'+l._num+'</bdi> · '+esc(l.title)+'</div><div class="m">'+(l.minutes||10)+' דק׳ · '+(l.sim ? (l.sim[0]==='free' ? 'סימולטור' : l.sim.length+' גרפים אמיתיים') : (l.ex||[]).length+' תרגילים')+'</div></div><span class="pill '+(st.done[l.id]?'good':'flat')+'">'+(st.done[l.id]?'✓':'·')+'</span></div>';
       }).join('')+'</details>';
   });
   return html;
@@ -6031,6 +6031,7 @@ function lessonHTML(cid, d, st, l){
   var idx = d.lessons.indexOf(l), prev = d.lessons[idx-1], next = d.lessons[idx+1], ex = l.ex||[], es = st.ex[l.id] || {};
   var html = '<button class="btn ghost sm" data-lesson-back="1" style="margin-bottom:12px">→ לרשימת השיעורים</button>'+
     '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 10px">'+esc(l.title)+'</h2><div class="lesson">'+cleanHTML(l.body)+'</div></div>';
+  if(l.sim) html += '<div id="ws-body" style="margin-top:14px"></div>';
   if(ex.length){
     var answered = ex.filter(function(e,i){ return es[i]; }).length;
     html += '<div class="section-title" style="margin:18px 0 8px">✍️ תרגול · '+answered+'/'+ex.length+'</div>';
@@ -6088,6 +6089,7 @@ function wireCourse(root, cid){
     ui.open[dt.getAttribute('data-cmod')] = dt.open; saveCourseUi();
   }; });
   var l = ui.lesson && d.byId[ui.lesson]; if(!l) return;
+  if(l.sim) mountWorkshop(root.querySelector('#ws-body'), l);
   var ex = l.ex||[], es = st.ex[l.id] = st.ex[l.id] || {};
   root.querySelectorAll('[data-cex]').forEach(function(b){ b.onclick=function(){ es[+b.getAttribute('data-cex')] = {sel:+b.getAttribute('data-o')}; var e = ex[+b.getAttribute('data-cex')]; if(+b.getAttribute('data-o')===e.a) soundCorrect(); else soundWrong(); scheduleSave(); courseRerender(); }; });
   root.querySelectorAll('[data-cex-reset]').forEach(function(b){ b.onclick=function(){ delete es[+b.getAttribute('data-cex-reset')]; scheduleSave(); courseRerender(); }; });
@@ -6137,11 +6139,30 @@ function mountLab(el){
   sc.onerror = function(){ labState = "error"; sc.remove(); mountLab(document.getElementById('lab-body')); };
   document.head.appendChild(sc);
 }
+/* Trading workshop (real charts, courses/market_sim.js), loaded on demand */
+var wsState = "";
+function mountWorkshop(el, l){
+  if(!el) return;
+  if(window.HWSim){
+    var st = courseState("market"); if(!st.ws) st.ws = {};
+    HWSim.mount(el, {ids:l.sim, state:st.ws, today:todayStr(), save:scheduleSave, sound:function(ok){ if(ok) soundCorrect(); else soundWrong(); }});
+    return;
+  }
+  if(wsState==="error"){ el.innerHTML = '<div class="card"><p>לא הצלחתי לטעון את הגרפים. בפעם הראשונה צריך חיבור לאינטרנט.</p><button class="btn primary">נסה שוב</button></div>'; el.querySelector('button').onclick=function(){ wsState = ""; mountWorkshop(el, l); }; return; }
+  el.innerHTML = '<div class="card"><p class="hint">טוען את הגרפים…</p></div>';
+  if(wsState==="loading") return;
+  wsState = "loading";
+  var sc = document.createElement('script'); sc.src = "courses/market_sim.js";
+  function again(){ var e2 = document.getElementById('ws-body'), d = courseData.market, l2 = d && d.byId && d.byId[(courseUi.market||{}).lesson]; if(e2 && l2 && l2.sim) mountWorkshop(e2, l2); }
+  sc.onload = function(){ wsState = ""; again(); };
+  sc.onerror = function(){ wsState = "error"; sc.remove(); again(); };
+  document.head.appendChild(sc);
+}
 /* fetch every course file once per version so the lessons are available offline */
 setTimeout(function(){
   try{
     if(BUILD_ID==="dev" || navigator.onLine===false || localStorage.getItem(LS_KEY+"_coursefetch")===BUILD_ID) return;
-    var all = ["courses/lab.js"]; Object.keys(COURSES).forEach(function(cid){ all = all.concat(COURSES[cid].files); });
+    var all = ["courses/lab.js", "courses/market_sim.js"]; Object.keys(COURSES).forEach(function(cid){ all = all.concat(COURSES[cid].files); });
     Promise.all(all.map(function(f){ return fetch(f).then(function(r){ return r.ok; }).catch(function(){ return false; }); }))
       .then(function(oks){ if(oks.every(Boolean)) localStorage.setItem(LS_KEY+"_coursefetch", BUILD_ID); });
   }catch(e){}
