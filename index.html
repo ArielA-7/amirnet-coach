@@ -456,21 +456,6 @@
 #user-pick .up-card{width:min(340px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
 #user-pick form{display:flex;flex-direction:column;gap:8px}#user-pick input{height:50px;text-align:center;font-size:22px;letter-spacing:.2em;border:1px solid var(--line-strong);border-radius:12px;background:var(--paper);color:var(--ink-900)}#user-pick .up-err{color:var(--bad-ink,#c0392b);min-height:20px;font-size:14px}#user-pick .btn{justify-content:center;min-height:48px;font-size:16px}
 #app{padding-bottom:76px}
-::highlight(rd){background-color:rgba(216,162,76,.28)}
-::highlight(rdw){background-color:#D8A24C;color:#1a1a1a}
-.rd-on{background:rgba(216,162,76,.2);border-radius:6px}
-#rd{position:fixed;left:0;right:0;bottom:0;z-index:9990;margin:0 auto;max-width:640px;background:var(--paper-raised);color:var(--ink-900);border:1px solid var(--line-strong);border-bottom:none;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);padding:10px 14px calc(10px + env(safe-area-inset-bottom));direction:rtl}
-#rd .rd-pr{height:4px;border-radius:4px;background:var(--paper-sunk);overflow:hidden;margin-bottom:8px}#rd .rd-pr i{display:block;height:100%;background:var(--accent)}
-#rd .rd-cap{font-size:16px;line-height:1.5;height:4.5em;overflow-y:auto;overscroll-behavior:contain}#rd .rd-cap mark{background:var(--accent);color:#1a1a1a;border-radius:4px}
-#rd .rd-help{font-size:13.5px;line-height:1.5}
-#rd .rd-ct{direction:ltr;display:flex;align-items:center;gap:6px;margin-top:8px}#rd .rd-ct button,#rd .rd-ct select{min-width:42px;height:42px;border:1px solid var(--line-strong);border-radius:12px;background:none;color:var(--ink-900);font-size:15px;cursor:pointer;padding:0 6px}#rd .rd-ct select{max-width:84px;background:var(--paper-raised)}
-#rd .rd-ct .rd-play{background:var(--accent);border-color:var(--accent);color:#1a1a1a;min-width:54px}#rd .rd-left{flex:1;min-width:0;overflow:hidden;text-align:center;font-size:12px;color:var(--ink-700);white-space:nowrap}
-#rd .rd-set{font-size:14.5px;line-height:1.5;max-height:55vh;overflow-y:auto}#rd .rd-sh{display:flex;justify-content:space-between;align-items:center}#rd .rd-set label{display:block;padding:8px 0;cursor:pointer}#rd .rd-set ol{margin:4px 0;padding-inline-start:20px}
-#rd .rd-set button,#rd .rd-set select,#rd .rd-set input[type=password]{height:42px;border:1px solid var(--line-strong);border-radius:12px;background:var(--paper-raised);color:var(--ink-900);padding:0 12px;font:inherit;max-width:100%}#rd .rd-set .rd-play{background:var(--accent);color:#1a1a1a}
-#rd .rd-row{display:flex;gap:8px;margin:6px 0}#rd .rd-row input,#rd .rd-row select{flex:1;min-width:0}#rd .rd-sm{font-size:12.5px;color:var(--ink-700)}#rd .rd-err{color:var(--warn);font-weight:600}
-body.rd-setting #hb-btn{display:none}
-@media (max-width:360px){#rd .rd-ct{gap:4px}#rd .rd-ct button{min-width:38px;padding:0 2px}#rd .rd-left{white-space:normal;line-height:1.2;font-size:11px}}
-body.rd-open #hb-btn{bottom:calc(205px + env(safe-area-inset-bottom))}body.rd-open #app{padding-bottom:260px}
 #hb-btn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10000;width:52px;height:52px;border-radius:50%;border:none;background:var(--accent);color:#1a1a1a;font-size:24px;line-height:1;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer}
 #hb{position:fixed;z-index:10010;left:14px;bottom:14px;width:390px;height:min(600px,calc(100dvh - 28px));background:var(--paper-raised);color:var(--ink-900);border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);display:flex;flex-direction:column;direction:rtl;overflow:hidden}
 @media (max-width:600px){#hb{left:0;right:0;bottom:0;width:auto;height:min(78dvh,640px);border-radius:16px 16px 0 0}}
@@ -4294,7 +4279,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212144529";
+var BUILD_ID = "20261212145011";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4366,6 +4351,8 @@ function userPicker(canClose){
   if(!canClose && pre && Object.prototype.hasOwnProperty.call(USERS,pre)){ try{ history.replaceState(null,"",location.pathname); }catch(e){} ask(pre); return; }
   var f = d.querySelector("button"); if(f) f.focus();
 }
+/* left over from the removed read-aloud feature, including the key that was typed for it */
+try{ localStorage.removeItem("hw_gkey"); localStorage.removeItem("hw_read"); if(window.caches) caches.delete("hw-voice-v1"); }catch(e){}
 var saveTimer = null;
 var view = {tab:"dash"};
 var quiz = null;        // active practice/mock session object
@@ -6177,7 +6164,7 @@ function courseHTML(cid){
 function lessonHTML(cid, d, st, l){
   var idx = d.lessons.indexOf(l), prev = d.lessons[idx-1], next = d.lessons[idx+1], ex = l.ex||[], es = st.ex[l.id] || {};
   var html = '<button class="btn ghost sm" data-lesson-back="1" style="margin-bottom:12px">→ לרשימת השיעורים</button>'+
-    '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 10px">'+esc(l.title)+'</h2><button class="btn ghost sm" data-read="'+esc(l.id)+'" style="margin-bottom:10px">🔊 הקרא לי את השיעור</button><div class="lesson">'+cleanHTML(l.body)+'</div></div>';
+    '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 10px">'+esc(l.title)+'</h2><div class="lesson">'+cleanHTML(l.body)+'</div></div>';
   if(l.sim) html += '<div id="ws-body" style="margin-top:14px"></div>';
   if(ex.length){
     var answered = ex.filter(function(e,i){ return es[i]; }).length;
@@ -6236,7 +6223,6 @@ function wireCourse(root, cid){
     ui.open[dt.getAttribute('data-cmod')] = dt.open; saveCourseUi();
   }; });
   var l = ui.lesson && d.byId[ui.lesson]; if(!l) return;
-  rdMount(root, cid, l);
   if(l.sim) mountWorkshop(root.querySelector('#ws-body'), l);
   var ex = l.ex||[], es = st.ex[l.id] = st.ex[l.id] || {};
   root.querySelectorAll('[data-cex]').forEach(function(b){ b.onclick=function(){ es[+b.getAttribute('data-cex')] = {sel:+b.getAttribute('data-o')}; var e = ex[+b.getAttribute('data-cex')]; if(+b.getAttribute('data-o')===e.a) soundCorrect(); else soundWrong(); scheduleSave(); courseRerender(); }; });
@@ -6258,244 +6244,6 @@ function wireCourse(root, cid){
     ui.lesson = next ? next.id : null; saveCourseUi(); scheduleSave(); courseRerender(true);
   };
 }
-/* ---------------- read aloud ----------------
-   Reads a whole lesson in one natural voice, marks the sentence being read and shows it as a caption. */
-var rd_ = {on:false, play:false, id:null, i:0, u:[], tok:0, end:false, touch:0, msg:""};
-var rdPref = (function(){ try{ return JSON.parse(localStorage.getItem("hw_read")||"null") || {}; }catch(e){ return {}; } })();
-function rdSavePref(){ try{ localStorage.setItem("hw_read", JSON.stringify(rdPref)); }catch(e){} }
-var RD_SAY = {"÷":" חלקי ", "×":" כפול ", "=":" שווה ", "≈":" בערך ", "~":" בערך ", "→":", ", "←":", ", "↔":" ", "•":", ", "✓":" ", "✗":" ", "|":", "};
-function rdCollect(root){
-  var blocks = [], BL = /^(P|LI|DIV|H[1-6]|UL|OL|TABLE|TBODY|THEAD|TR|BLOCKQUOTE|DETAILS|SUMMARY|SECTION|FIGURE|FIGCAPTION|PRE|DL|DT|DD|HR)$/i, cur = null;
-  function add(s, n, o){ for(var k=0;k<s.length;k++){ cur.t += s[k]; cur.m.push(n ? [n, o] : null); } }
-  function open(el){ if(!cur) cur = {t:"", m:[], el:el}; }
-  function flush(){ if(cur && /[\u05d0-\u05eaA-Za-z0-9]/.test(cur.t)) blocks.push(cur); cur = null; }
-  function note(el, s){ flush(); open(el); add(s); flush(); }
-  function walk(el, row){
-    for(var c = el.firstChild; c; c = c.nextSibling){
-      if(c.nodeType===3){
-        if(!cur && !c.data.trim()) continue;
-        open(el); var d = c.data;
-        for(var k=0;k<d.length;k++){
-          var ch = d[k], code = d.charCodeAt(k);
-          if(RD_SAY[ch]) add(RD_SAY[ch], c, k);
-          else if((code>=0xD800 && code<=0xDFFF) || (code>=0x2190 && code<=0x2BFF) || code===0xFE0F || code===0x200D || /\s/.test(ch)) add(" ", c, k);
-          else add(ch, c, k);
-        }
-      } else if(c.nodeType===1){
-        var tag = c.tagName.toUpperCase();
-        if(c.className==="hint" && /^↔/.test(c.textContent)) continue;
-        if(/^(SCRIPT|STYLE|IFRAME|BUTTON|INPUT|SELECT|VIDEO|AUDIO|IMG)$/.test(tag)) continue;
-        if(tag==="SVG"){ var lb = c.getAttribute("aria-label") || (c.querySelector("title")||{}).textContent; if(lb) note(el, "בתרשים: "+lb+"."); else flush(); continue; }
-        if(tag==="PRE"){ note(c, "כאן יש דוגמה כתובה על המסך."); continue; }
-        if(tag==="BR"){ if(cur) add(", "); continue; }
-        if(tag==="TR"){ flush(); open(c); [].forEach.call(c.children, function(td, n){ if(n){ open(c); add(", "); } walk(td, true); }); flush(); continue; }
-        if(/^H[1-6]$/.test(tag) && /^\s*מקורות/.test(c.textContent)){ flush(); var nx = c.nextElementSibling; if(nx && /^(UL|OL|P)$/.test(nx.tagName)) c = nx; continue; } /* a list of links is not worth hearing */
-        if(BL.test(tag) && !row){ flush(); walk(c); flush(); } else walk(c, row);
-      }
-    }
-  }
-  var h = root.querySelector("#course-body h2"); if(h){ walk(h); flush(); }
-  var letters = "אבגדהו", n = 0;
-  root.querySelectorAll("#course-body .lesson, #course-body .opt.he").forEach(function(el){
-    if(el.closest("#ws-body")) return;
-    if(el.classList.contains("opt")){ open(el); add("תשובה "+(letters[n++]||"")+". "); walk(el, true); flush(); return; }
-    if(el.classList.contains("ex-q")){ n = 0; var k = el.parentNode.querySelector(".kicker"); if(k){ walk(k); flush(); } }
-    walk(el); flush();
-  });
-  var units = [];
-  blocks.forEach(function(b){
-    var a = 0, t = b.t;
-    function push(z){
-      while(a<z && /[\s,]/.test(t[a])) a++;
-      var s = t.slice(a, z); if(/[\u05d0-\u05eaA-Za-z0-9]/.test(s)){
-        var lat = (s.match(/[A-Za-z]/g)||[]).length, heb = (s.match(/[\u05d0-\u05ea]/g)||[]).length;
-        units.push({t:s, m:b.m.slice(a, z), el:b.el, en:lat>3 && heb===0});
-      }
-      a = z;
-    }
-    for(var k=0;k<t.length;k++){
-      if(/[.!?:;]/.test(t[k]) && (k+1===t.length || /\s/.test(t[k+1])) && k-a>14) push(k+1);
-      else if(k-a>=150 && (/[,–—]/.test(t[k]) || (k-a>=190 && /\s/.test(t[k])))) push(k+1);
-    }
-    push(t.length);
-  });
-  return units;
-}
-function rdRange(u, a, z){
-  while(a<z && !u.m[a]) a++; while(z>a && !u.m[z-1]) z--;
-  if(a>=z || !u.m[a][0].isConnected) return null;
-  var r = document.createRange(); r.setStart(u.m[a][0], u.m[a][1]); r.setEnd(u.m[z-1][0], u.m[z-1][1]+1); return r;
-}
-var RD_HL = !!(window.CSS && CSS.highlights && window.Highlight);
-function rdClear(){ document.querySelectorAll(".rd-on").forEach(function(e){ e.classList.remove("rd-on"); }); if(RD_HL){ CSS.highlights.delete("rd"); CSS.highlights.delete("rdw"); } }
-function rdMark(){
-  rdClear(); var u = rd_.u[rd_.i]; if(!u || !rd_.on || rd_.end) return;
-  var r = rdRange(u, 0, u.m.length), det = u.el.closest && u.el.closest("details"); if(det) det.open = true;
-  if(r && RD_HL) CSS.highlights.set("rd", new Highlight(r)); else u.el.classList.add("rd-on");
-  if(Date.now()-rd_.touch<5000) return; /* the person is scrolling: do not fight them */
-  var b = (r || u.el).getBoundingClientRect(), bar = document.querySelector(".modebar"), top = bar ? bar.getBoundingClientRect().bottom : 0;
-  if(b.height && (b.top<top+10 || b.bottom>window.innerHeight-230)) window.scrollTo({top:window.scrollY+b.top-top-90, behavior:"smooth"});
-}
-var rdLock = null;
-function rdWake(on){ try{ if(on && navigator.wakeLock && !rdLock) navigator.wakeLock.request("screen").then(function(l){ if(rd_.play) rdLock = l; else l.release(); }, function(){}); else if(!on && rdLock){ rdLock.release(); rdLock = null; } }catch(e){} }
-function rdSay(){
-  if(!rd_.u[rd_.i]){ rdEnd(); return; }
-  if(!rdKey()){ rd_.set = true; rdBar(); return; }
-  rdNat();
-}
-function rdEnd(){ rd_.tok++; rd_.play = false; rd_.load = false; rd_.end = true; rd_.i = rd_.u.length; rdWake(false); rdClear(); rdBar(); }
-/* Natural voice: Gemini text-to-speech with the person's own key, kept only on this device. Several sentences go together so
-   the intonation flows, the next part is fetched while this one plays, and finished parts are kept for listening again. */
-var RD_KEY = "hw_gkey", RD_VOICE = "Sulafat";
-function rdKey(){ try{ return localStorage.getItem(RD_KEY) || ""; }catch(e){ return ""; } }
-var rdA = null, rdFly = {}, rdTick = 0;
-function rdAudio(){ if(!rdA){ rdA = new Audio(); rdA.preload = "auto"; } return rdA; }
-function rdAudioOff(){ clearInterval(rdTick); if(rdA){ rdA.onended = rdA.onerror = null; rdA.pause(); } }
-function rdUnlock(){ /* phones allow sound only from a tap, and the audio itself arrives later */
-  var a = rdAudio(); if(a._ok || !rdKey()) return; a._ok = true;
-  a.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="; var p = a.play(); if(p) p.catch(function(){ a._ok = false; });
-}
-function rdParts(){ var out = [], a = 0, n = 0; rd_.u.forEach(function(u, k){ if(k>a && n+u.t.length>(out.length ? 650 : 220)){ out.push([a,k]); a = k; n = 0; } n += u.t.length; }); out.push([a, rd_.u.length]); return out; }
-function rdPart(i){ return rdParts().filter(function(p){ return i>=p[0] && i<p[1]; })[0]; }
-function rdText(p){ return rd_.u.slice(p[0], p[1]).map(function(u){ var t = u.t.trim(); return /[.!?:;,]$/.test(t) ? t : t+"."; }).join(" "); }
-function rdFail(kind){ var e = new Error(kind); e.kind = kind; return e; }
-function rdAsk(model, text, voice){
-  var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 75000);
-  return fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {method:"POST", signal:ctl.signal, headers:{"Content-Type":"application/json","x-goog-api-key":rdKey()},
-    body:JSON.stringify({model:model, input:[{type:"user_input", content:[{type:"text", text:text, annotations:[{type:"speech_metadata", style:"a warm native Israeli Hebrew speaker, explaining to a friend in a natural, flowing, conversational way"}]}]}], response_format:{type:"audio"}, generation_config:{speech_config:[{voice:voice}]}})
-  }).then(function(r){
-    if(r.ok) return r.json();
-    return r.text().then(function(t){ throw rdFail(r.status===429 ? "quota" : (r.status===401 || r.status===403 || /API.?key/i.test(t)) ? "key" : "server"); });
-  }, function(){ throw rdFail("net"); }).then(function(j){
-    var data = ""; (function f(o){ if(!o || typeof o!=="object") return; if(typeof o.data==="string" && o.data.length>400 && (o.type==="audio" || /^audio\//.test(o.mime_type||""))) data = o.data; Object.keys(o).forEach(function(k){ f(o[k]); }); })(j);
-    if(!data) throw rdFail("server");
-    var b = atob(data), a = new Uint8Array(b.length); for(var i=0;i<b.length;i++) a[i] = b.charCodeAt(i);
-    return new Blob([a], {type:"audio/wav"});
-  }).finally(function(){ clearTimeout(tm); });
-}
-function rdFetch(p){
-  var text = rdText(p), voice = RD_VOICE, id = voice+"|"+text;
-  if(rdFly[id]) return rdFly[id];
-  var job = crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)).then(function(h){
-    var url = "./voice-cache/"+[].map.call(new Uint8Array(h), function(n){ return (n<16?"0":"")+n.toString(16); }).join(""), store = window.caches ? caches.open("hw-voice-v1").catch(function(){ return null; }) : Promise.resolve(null);
-    return store.then(function(c){
-      return (c ? c.match(url) : Promise.resolve(null)).then(function(hit){
-        if(hit) return hit.blob();
-        return rdAsk("gemini-3.8-flash-tts", text, voice).catch(function(e){ if(e.kind==="quota" || e.kind==="server") return rdAsk("gemini-3.8-flash-lite-tts", text, voice); throw e; }).then(function(b){
-          if(c) c.put(url, new Response(b)).then(function(){ return c.keys(); }).then(function(ks){ return Promise.all(ks.slice(0, Math.max(0, ks.length-150)).map(function(k){ return c.delete(k); })); }).catch(function(){});
-          return b;
-        });
-      });
-    });
-  });
-  rdFly[id] = job; var done = function(){ delete rdFly[id]; }; job.then(done, done); return job;
-}
-/* where each sentence starts: by its share of the text, then moved to the quietest moment nearby (the pause between sentences) */
-function rdTimes(buf, p){
-  var d = new DataView(buf), at = 12, rate = 24000, off = 44, len = buf.byteLength-44;
-  while(at+8<=buf.byteLength){ var id = String.fromCharCode(d.getUint8(at),d.getUint8(at+1),d.getUint8(at+2),d.getUint8(at+3)), sz = d.getUint32(at+4,true); if(id==="fmt ") rate = d.getUint32(at+12,true); if(id==="data"){ off = at+8; len = Math.min(sz, buf.byteLength-off); break; } at += 8+sz+(sz&1); }
-  var dur = len/2/rate, step = Math.round(rate*0.04), e = [];
-  for(var i=0;i+step<=len/2;i+=step){ var s = 0; for(var k=0;k<step;k+=6) s += Math.abs(d.getInt16(off+2*(i+k), true)); e.push(s); }
-  var us = rd_.u.slice(p[0], p[1]), tot = us.reduce(function(a,u){ return a+u.t.length+6; }, 0), n = 0, out = [];
-  us.forEach(function(u, k){
-    var t = dur*n/tot; n += u.t.length+6; if(!k){ out.push(0); return; }
-    var c = Math.round(t/0.04), best = c, bv = Infinity;
-    for(var j=Math.max(2,c-35); j<Math.min(e.length-5,c+35); j++){ var v = e[j]+e[j+1]+e[j+2]+e[j+3]+e[j+4]; v *= 1+Math.abs(j-c)/70; if(v<bv){ bv = v; best = j+4; } }
-    out.push(Math.max(out[k-1]+0.2, best*0.04));
-  });
-  return out;
-}
-function rdNat(){
-  var tok = ++rd_.tok, p = rdPart(rd_.i), a = rdAudio();
-  try{ speechSynthesis.cancel(); }catch(e){} rdAudioOff();
-  rd_.play = true; rd_.end = false; rd_.load = true; rd_.msg = ""; rdWake(true); rdMark(); rdBar(); rd_.p = p;
-  rdFetch(p).then(function(b){ return b.arrayBuffer().then(function(buf){ return [b, buf]; }); }).then(function(x){
-    if(tok!==rd_.tok) return;
-    var times = rdTimes(x[1], p), url = URL.createObjectURL(x[0]), old = a._url; a._url = url; a.src = url; if(old) URL.revokeObjectURL(old);
-    a.onended = function(){ if(tok!==rd_.tok) return; rd_.i = rd_.p[1]; rdSay(); };
-    a.onerror = function(){ if(tok===rd_.tok) rdTrouble("server"); };
-    a.onloadedmetadata = function(){ var k = rd_.i-rd_.p[0]; if(k>0 && times[k]) a.currentTime = times[k]; };
-    a.defaultPlaybackRate = a.playbackRate = rdPref.rate || 1; if("preservesPitch" in a) a.preservesPitch = true;
-    rd_.load = false; rdBar();
-    return a.play().then(function(){
-      if(tok!==rd_.tok){ return; }
-      var nx = rdPart(rd_.p[1]); if(nx) rdFetch(nx).catch(function(){});
-      rdTick = setInterval(function(){ if(tok!==rd_.tok){ return; } var k = 0; while(k+1<times.length && a.currentTime>=times[k+1]) k++; if(rd_.p[0]+k!==rd_.i && a.currentTime>0){ rd_.i = rd_.p[0]+k; rdMark(); rdBar(); } }, 120);
-    });
-  }).catch(function(e){ if(tok!==rd_.tok) return; if(e && e.name==="NotAllowedError"){ a._ok = false; rdPause(); toast("לחץ ▶ כדי להתחיל"); return; } rdTrouble(e && e.kind || "server"); });
-}
-function rdTrouble(kind){
-  if(kind==="key"){ rdPause(); rd_.set = true; rd_.kerr = "Google לא קיבל את המפתח. בדוק שהעתקת את כולו."; rdBar(); return; }
-  rdPause(); rd_.msg = {quota:"נגמרה מכסת ההקראה של Google להיום. נסה שוב מאוחר יותר, ההקראה תמשיך מאותו מקום.", net:"אין חיבור לאינטרנט. לחץ ▶ כשיחזור, ונמשיך מאותו מקום."}[kind] || "הקול לא נטען. לחץ ▶ כדי לנסות שוב."; rdBar();
-}
-function rdSetHTML(){
-  return '<div class="rd-set"><div class="rd-sh"><b>'+(rdKey() && !rd_.kerr ? '🔑 מפתח ההקראה' : '🔊 חיבור חד־פעמי להקראה')+'</b><button data-rd="setx" aria-label="סגור">✕</button></div>'+
-    (rdKey() && !rd_.kerr ? '<div class="rd-row"><button data-rd="keyrm">מחק את המפתח מהמכשיר</button></div>' :
-      '<ol><li>נכנסים ל־<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> עם חשבון Google.</li><li>לוחצים <bdi dir="ltr">Create API key</bdi> ומעתיקים.</li><li>מדביקים כאן:</li></ol><div class="rd-row"><input id="rd-key" type="password" dir="ltr" autocomplete="off" placeholder="API key"><button class="rd-play" data-rd="keysv">שמור והקרא</button></div>'+(rd_.kerr?'<div class="rd-err" role="alert">'+rd_.kerr+'</div>':'')+
-      '<div class="rd-sm">המפתח נשמר רק במכשיר הזה. טקסט השיעור נשלח ל־Google, ובמסלול החינמי היא רשאית להשתמש בו לשיפור השירות.</div>')+'</div>';
-}
-function rdSetWire(p){
-  var $ = function(s){ return p.querySelector(s); };
-  $('[data-rd="setx"]').onclick = function(){ if(!rdKey()){ rdStop(); return; } rd_.set = false; rd_.kerr = ""; rdBar(); };
-  if($('[data-rd="keysv"]')) $('[data-rd="keysv"]').onclick = function(){ var v = $("#rd-key").value.trim(); if(v.length<20 || /\s/.test(v)){ rd_.kerr = "זה לא נראה כמו מפתח מלא."; $("#rd-key").value = ""; rdBar(); return; } try{ localStorage.setItem(RD_KEY, v); }catch(e){} rd_.set = false; rd_.kerr = ""; rdUnlock(); rdSay(); };
-  if($('[data-rd="keyrm"]')) $('[data-rd="keyrm"]').onclick = function(){ try{ localStorage.removeItem(RD_KEY); }catch(e){} rdStop(); toast("המפתח נמחק מהמכשיר"); };
-}
-function rdPause(){ rd_.tok++; rd_.play = rd_.load = false; rdAudioOff(); rdWake(false); rdBar(); }
-function rdStop(){ if(!rd_.on) return; rd_.tok++; rd_.on = rd_.play = rd_.end = rd_.load = rd_.set = false; rd_.msg = rd_.kerr = ""; rdAudioOff(); rdWake(false); rdClear(); rdBar(); }
-function rdStart(cid, id, at){
-  rdStop(); rd_.on = true; rd_.cid = cid; rd_.id = id; rd_.touch = 0; rd_.u = rdCollect(document); rd_.i = at||0;
-  rdUnlock();
-  rdSay();
-}
-function rdGo(i){ rd_.i = Math.max(0, Math.min(rd_.u.length-1, i)); rd_.end = false; rd_.touch = 0; rdSay(); }
-function rdBar(){
-  var p = document.getElementById("rd");
-  document.body.classList.toggle("rd-open", rd_.on); document.body.classList.toggle("rd-setting", !!(rd_.on && rd_.set));
-  if(!rd_.on){ if(p) p.remove(); return; }
-  if(!p){ p = document.createElement("div"); p.id = "rd"; p.setAttribute("role","region"); p.setAttribute("aria-label","הקראת השיעור"); document.body.appendChild(p); }
-  var typed = document.getElementById("rd-key"); if(typed && typed.value && rd_.set && !rd_.kerr && document.activeElement===typed) return;
-  var u = rd_.u[rd_.i], left = rd_.u.slice(rd_.i).reduce(function(a,x){ return a+x.t.length; }, 0), min = Math.max(1, Math.round(left/(13*60*(rdPref.rate||1))));
-  var d = courseData[rd_.cid], nx = d && d.lessons && d.lessons[d.lessons.indexOf(d.byId[rd_.id])+1], foc = document.activeElement && p.contains(document.activeElement) && document.activeElement.getAttribute("data-rd");
-  p.innerHTML = '<div class="rd-pr"><i style="width:'+Math.round(100*(rd_.end ? 1 : rd_.i/Math.max(1,rd_.u.length)))+'%"></i></div>'+
-    (rd_.set ? rdSetHTML() : rd_.msg ? '<div class="rd-help" role="alert">'+rd_.msg+'</div>'
-      : '<div class="rd-cap" dir="'+(u && u.en ? 'ltr' : 'rtl')+'">'+(rd_.end ? '🎉 סוף השיעור' : esc(u ? u.t : ''))+'</div>')+
-    '<div class="rd-ct"><button data-rd="back" aria-label="משפט קודם">⏮</button><button class="rd-play" data-rd="play" aria-label="'+(rd_.play?'השהה':'המשך')+'">'+(rd_.play?'⏸':'▶')+'</button><button data-rd="fwd" aria-label="משפט הבא">⏭</button>'+
-    '<button data-rd="rate" aria-label="מהירות"><bdi>×'+(rdPref.rate||1)+'</bdi></button>'+
-    '<button data-rd="set" aria-label="מפתח ההקראה">🔑</button>'+
-    '<span class="rd-left" dir="rtl">'+(rd_.end ? '' : rd_.load ? 'מכין קול…' : 'עוד כ־'+min+' דק׳')+'</span><button data-rd="stop" aria-label="סגור הקראה">✕</button></div>'+
-    (rd_.end && nx ? '<button class="btn primary" style="width:100%;margin-top:8px" data-rd="next">להקריא את השיעור הבא ←</button>' : '');
-  var act = {
-    back:function(){ rdGo(rd_.i-1); }, fwd:function(){ rdGo(rd_.i+1); }, stop:rdStop,
-    play:function(){ if(rd_.play) rdPause(); else { rd_.touch = 0; if(rd_.end) rd_.i = 0; rdUnlock(); rdSay(); } },
-    rate:function(){ var R = [1,1.25,1.5,0.75,0.9]; rdPref.rate = R[(R.indexOf(rdPref.rate||1)+1)%R.length]; rdSavePref(); if(rd_.play && rdA && !rd_.load){ rdA.playbackRate = rdPref.rate; rdBar(); } else rdBar(); },
-    set:function(){ rd_.set = !rd_.set; rd_.kerr = ""; rdBar(); },
-    next:function(){ var cid = rd_.cid, id = nx.id; rdStop(); courseUi[cid].lesson = id; saveCourseUi(); courseRerender(true); rdStart(cid, id); }
-  };
-  p.querySelectorAll("button[data-rd]").forEach(function(b){ b.onclick = act[b.getAttribute("data-rd")]; });
-  if(rd_.set) rdSetWire(p);
-  if(foc){ var f = p.querySelector('[data-rd="'+foc+'"]'); if(f) f.focus(); }
-}
-/* after every lesson render: wire the button, and keep reading from the same sentence when only the exercises were redrawn */
-function rdMount(root, cid, l){
-  var b = root.querySelector("[data-read]"); if(!b) return;
-  b.onclick = function(){ if(rd_.on && rd_.id===l.id) rdStop(); else rdStart(cid, l.id); };
-  if(rd_.on && rd_.id===l.id){
-    var t = (rd_.u[rd_.i]||{}).t, old = rd_.i; rd_.u = rdCollect(document);
-    var best = -1; rd_.u.forEach(function(u,k){ if(u.t===t && (best<0 || Math.abs(k-old)<Math.abs(best-old))) best = k; });
-    if(rd_.p && best>=0) rd_.p = [rd_.p[0]+best-old, rd_.p[1]+best-old];
-    rd_.i = best>=0 ? best : Math.min(old, rd_.u.length); if(rd_.end) rd_.i = rd_.u.length; else rdMark(); rdBar();
-  }
-  root.querySelectorAll("#course-body .lesson, #course-body h2").forEach(function(el){ el.addEventListener("click", function(e){ /* while reading: tap a sentence to continue from it */
-    if(!rd_.on || e.target.closest("a,button,input,select,summary,.svgx") || String(window.getSelection())) return;
-    var y = e.clientY, x = e.clientX, hit = -1;
-    rd_.u.forEach(function(u,k){ if(hit>=0) return; var r = rdRange(u, 0, u.m.length); if(r && [].some.call(r.getClientRects(), function(c){ return y>=c.top-3 && y<=c.bottom+3 && x>=c.left-3 && x<=c.right+3; })) hit = k; });
-    if(hit>=0) rdGo(hit);
-  }); });
-}
-function rdSync(){ if(rd_.on && !document.querySelector('[data-read="'+rd_.id+'"]')) rdStop(); } /* left the lesson */
-["wheel","touchmove"].forEach(function(n){ window.addEventListener(n, function(){ rd_.touch = Date.now(); }, {passive:true}); });
-window.addEventListener("pagehide", rdStop);
-
 /* speaking modes: lessons, quick card, practice tools and videos (courses/speech.js, loaded on demand) */
 var voiceState = "";
 function withVoice(el, fn){
@@ -7076,7 +6824,7 @@ function hbSend(q){
 /* ============================== RENDER SHELL ============================== */
 
 function render(){
-  hbDraw(); setTimeout(rdSync, 0);
+  hbDraw();
   var app=document.getElementById("app");
   var mode = appMode();
   if(mode==="fitness"){ app.innerHTML = modeBarHTML(); wireModeBar(); renderFitness(app); return; }
