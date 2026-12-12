@@ -4308,7 +4308,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212155222";
+var BUILD_ID = "20261212155822";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5843,7 +5843,9 @@ var LOCAL_MODES = {speech:1, calm:1};
 var localMode = (function(){ try{ var m = localStorage.getItem(LS_KEY+"_lmode"); return LOCAL_MODES[m] && userCan(m) ? m : ""; }catch(e){ return ""; } })();
 function setLocalMode(m){ localMode = m; try{ if(m) localStorage.setItem(LS_KEY+"_lmode", m); else localStorage.removeItem(LS_KEY+"_lmode"); }catch(e){} }
 var localCourses = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY+"_voice")||"null") || {}; }catch(e){ return {}; } })();
-function saveLocalCourses(){ try{ localStorage.setItem(LS_KEY+"_voice", JSON.stringify(localCourses)); }catch(e){} }
+function saveLocalCourses(){ try{ localStorage.setItem(LS_KEY+"_voice", JSON.stringify(localCourses)); return true; }catch(e){ return false; } }
+var saveWarned = 0;
+function saveNotes(){ var ok = saveLocalCourses(); if(!ok && Date.now()-saveWarned>20000){ saveWarned = Date.now(); toast("לא הצלחתי לשמור במכשיר. אולי נגמר המקום, או שזו גלישה פרטית"); } return ok; }
 function appMode(){ if(localMode) return localMode; var m = S.appMode; return (m==="psycho" || m==="fitness" || m==="market" || m==="devops") && userCan(m) ? m : "amirnet"; }
 function modeBarHTML(){
   var m = appMode();
@@ -6292,9 +6294,10 @@ function renderVoiceMode(app, cid){
   app.insertAdjacentHTML('beforeend', '<nav class="tabs">'+[["course","📚 שיעורים"],["sos","🆘 עכשיו"],["tools","🎯 תרגול"],["vids","🎬 סרטונים"]].map(function(x){ return '<button data-vtab="'+x[0]+'" style="flex:1 1 auto; padding-left:6px; padding-right:6px" class="'+(x[0]===tab?'active':'')+'">'+x[1]+'</button>'; }).join('')+'</nav><div class="wrap" style="padding-top:16px"><div id="course-body"></div></div>');
   app.querySelectorAll('[data-vtab]').forEach(function(b){ b.onclick=function(){ ui.tab = b.getAttribute('data-vtab'); if(ui.tab==="tools") ui.tool = null; saveCourseUi(); courseRerender(true); }; });
   var el = document.getElementById('course-body');
-  if(tab==="course"){ el.innerHTML = courseHTML(cid); wireCourse(app, cid); withVoice(null, function(){ HWVoice.decorate(el, go); }); return; }
   var st = courseState(cid); if(!st.notes) st.notes = {};
-  withVoice(el, function(){ HWVoice.mount(el, {cid:cid, tab:tab, tool:ui.tool, store:st.notes, save:saveLocalCourses, go:go}); });
+  var ctx = {cid:cid, tab:tab, tool:ui.tool, store:st.notes, save:saveNotes, go:go, uid:LS_KEY};
+  if(tab==="course"){ el.innerHTML = courseHTML(cid); wireCourse(app, cid); withVoice(null, function(){ HWVoice.decorate(el, go, ctx); }); return; }
+  withVoice(el, function(){ HWVoice.mount(el, ctx); });
 }
 function renderCourseMode(app, cid){
   if(LOCAL_MODES[cid]){ renderVoiceMode(app, cid); return; }
