@@ -9,6 +9,10 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>hw</title>
+<script>/* dark unless the person chose light on this device; runs before the first paint so there is no white flash */
+(function(){ var t="dark"; try{ if(localStorage.getItem("hw_theme")==="light") t="light"; }catch(e){}
+  document.documentElement.setAttribute("data-theme", t);
+  document.querySelector('meta[name="theme-color"]').content = t==="dark" ? "#161A20" : "#EEF1EC"; })();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -45,6 +49,7 @@
     --warn:#E0806C; --warn-soft:#3A221D; --warn-ink:#F2C3B5;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
   }
+  :root[data-theme="dark"]{color-scheme:dark} :root[data-theme="light"]{color-scheme:light}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0; overflow-x:hidden;}
   body{
@@ -4265,7 +4270,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212135054";
+var BUILD_ID = "20261212135545";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -5785,13 +5790,20 @@ function saveLocalCourses(){ try{ localStorage.setItem(LS_KEY+"_voice", JSON.str
 function appMode(){ if(localMode) return localMode; var m = S.appMode; return (m==="psycho" || m==="fitness" || m==="market" || m==="devops") && userCan(m) ? m : "amirnet"; }
 function modeBarHTML(){
   var m = appMode();
-  return '<div class="modebar"><div class="modebar-inner"><span class="hw-logo">hw</span><button class="user-chip" data-user aria-label="החלפת יוזר">👤 '+USERS[WHO].name+'</button>'+
+  return '<div class="modebar"><div class="modebar-inner"><span class="hw-logo">hw</span><button class="user-chip" data-user aria-label="החלפת יוזר">👤 '+USERS[WHO].name+'</button><button class="user-chip" data-theme-btn></button>'+
     MODES.filter(function(x){ return userCan(x.k); }).map(function(x){ return '<button class="mode-btn'+(x.k===m?' on':'')+'" data-mode="'+x.k+'">'+x.t+'</button>'; }).join('')+
   '</div></div>';
 }
 function wireModeBar(){
   var onBtn = document.querySelector('.modebar .mode-btn.on'), inner = document.querySelector('.modebar-inner');
   if(onBtn && inner && inner.scrollWidth > inner.clientWidth){ inner.scrollLeft += onBtn.getBoundingClientRect().left - inner.getBoundingClientRect().left - (inner.clientWidth - onBtn.offsetWidth)/2; }
+  var tb = document.querySelector('[data-theme-btn]'), root = document.documentElement;
+  if(tb){
+    var label = function(){ var d = root.getAttribute("data-theme")==="dark"; tb.textContent = d ? "☀️" : "🌙"; tb.setAttribute("aria-label", d ? "מעבר למצב בהיר" : "מעבר למצב כהה"); };
+    label();
+    tb.onclick = function(){ var t = root.getAttribute("data-theme")==="dark" ? "light" : "dark"; root.setAttribute("data-theme", t);
+      document.querySelector('meta[name="theme-color"]').content = t==="dark" ? "#161A20" : "#EEF1EC"; try{ localStorage.setItem("hw_theme", t); }catch(e){} label(); };
+  }
   var uc = document.querySelector('[data-user]'); if(uc) uc.onclick=function(){ userPicker(true); };
   document.querySelectorAll('[data-mode]').forEach(function(b){
     b.onclick=function(){
