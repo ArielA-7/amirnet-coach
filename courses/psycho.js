@@ -206,3 +206,50 @@ window.HWPsy = {
   reset:function(){ view = {m:null, day:null, res:null}; }
 };
 })();
+
+/* ---------------- animated explanations inside psychometric lessons ----------------
+   <div class="hwvid" data-t="title" data-c='["caption 1",...]'><svg>…<g data-s="2-4">…</g></svg></div>
+   works offline: the "video" is a drawing that builds itself step by step, with captions and optional voice */
+(function(){
+var pos = {}, live = null, VOICE = "hw_vid_voice";
+var CSS = '.hwvid{margin:18px 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--paper-raised)}.hwvid .hv-t{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;font-weight:700}.hwvid svg{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}.hwvid .hv-s{cursor:pointer;position:relative}.hwvid [data-s]{opacity:0;transition:opacity .5s}.hwvid [data-s].on{opacity:1}.hwvid [data-move]{transition:transform .9s ease-in-out}.hwvid .draw{stroke-dasharray:1;stroke-dashoffset:1}.hwvid .on.draw,.hwvid .on .draw{stroke-dashoffset:0;transition:stroke-dashoffset 1s ease-out}.hwvid .hv-c{min-height:5.1em;padding:10px 14px 4px;line-height:1.7}.hwvid .hv-b{display:flex;gap:8px;padding:6px 12px 12px;align-items:center}.hwvid .hv-b button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}.hwvid .hv-b .hv-play{flex:1;background:var(--accent,#D9A24A);color:#1b1b1b;border:0;font-weight:700}.hwvid .hv-p{display:flex;gap:4px;padding:0 14px}.hwvid .hv-p i{flex:1;height:4px;border-radius:2px;background:var(--line)}.hwvid .hv-p i.on{background:var(--accent,#D9A24A)}.hwvid .hv-big{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}.hwvid .hv-big b{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center}.hwpic{margin:16px 0;text-align:center}.hwpic svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}.hwpic .cap{opacity:.8;font-size:.92em;margin-top:6px;line-height:1.6}@media (prefers-reduced-motion:reduce){.hwvid *{transition:none!important}}';
+function heb(){ try{ return speechSynthesis.getVoices().filter(function(v){ return /^(he|iw)/i.test(v.lang); })[0]; }catch(e){ return null; } }
+function want(){ try{ return localStorage.getItem(VOICE)==="1"; }catch(e){ return false; } }
+function stop(){ if(!live) return; clearTimeout(live.t); try{ speechSynthesis.cancel(); }catch(e){} var l = live; live = null; l.paint(); }
+function inRange(r, n){ return r.split(",").some(function(x){ var p = x.split("-"); return p.length<2 ? +p[0]===n : n>=+p[0] && (p[1]==="" || n<=+p[1]); }); }
+function setup(box, key){
+  if(box.querySelector(".hv-b")) return;
+  var caps = JSON.parse(box.getAttribute("data-c")), svg = box.querySelector("svg"), N = caps.length, me = {}; var at = pos[key]||0;
+  var mk = function(c, h){ var d = document.createElement("div"); d.className = c; d.innerHTML = h||""; return d; };
+  var t = mk("hv-t", "<span></span>"), s = mk("hv-s"), p = mk("hv-p", caps.map(function(){ return "<i></i>"; }).join("")), c = mk("hv-c"), b = mk("hv-b", '<button data-a="prev" aria-label="הקודם">→</button><button class="hv-play" data-a="play"></button><button data-a="next" aria-label="הבא">←</button><button data-a="voice"></button>');
+  t.firstChild.textContent = "🎬 "+box.getAttribute("data-t"); c.setAttribute("aria-live", "polite");
+  box.insertBefore(t, svg); box.insertBefore(s, svg); s.appendChild(svg); var big = mk("hv-big", "<b>▶</b>"); s.appendChild(big); box.appendChild(p); box.appendChild(c); box.appendChild(b);
+  svg.querySelectorAll(".draw").forEach(function(x){ x.setAttribute("pathLength", "1"); });
+  me.paint = function(){
+    var n = at+1, on = live===me; pos[key] = at;
+    svg.querySelectorAll("[data-s]").forEach(function(g){ g.classList.toggle("on", inRange(g.getAttribute("data-s"), n)); });
+    svg.querySelectorAll("[data-move]").forEach(function(g){ var v = "0,0"; g.getAttribute("data-move").split(";").forEach(function(x){ var q = x.split(":"); if(+q[0]<=n) v = q[1]; }); v = v.split(","); g.style.transform = "translate("+v[0]+"px,"+v[1]+"px)"; });
+    p.querySelectorAll("i").forEach(function(x, i){ x.className = i<=at ? "on" : ""; });
+    c.innerHTML = caps[at].c || caps[at]; big.style.display = on || at ? "none" : "flex";
+    b.querySelector(".hv-play").textContent = on ? "⏸ עצור" : at===N-1 ? "↻ שוב" : at ? "▶ המשך" : "▶ נגן";
+    var v = b.querySelector("[data-a=voice]"); v.textContent = want() ? "🔊" : "🔇"; v.setAttribute("aria-label", want() ? "לכבות קריינות" : "להפעיל קריינות"); v.style.display = heb() ? "" : "none";
+  };
+  function step(){
+    me.paint(); if(live!==me) return; var txt = caps[at].say || c.textContent, ms = Math.max(2600, txt.length*75), go = function(){ clearTimeout(me.t); if(live!==me) return; if(!document.contains(box)){ live = null; return; } if(at>=N-1){ live = null; me.paint(); return; } at++; step(); };
+    if(want() && heb()){ var u = new SpeechSynthesisUtterance(txt); u.voice = heb(); u.lang = "he-IL"; u.rate = .95; u.onend = function(){ if(live===me){ clearTimeout(me.t); me.t = setTimeout(go, 500); } }; speechSynthesis.cancel(); speechSynthesis.speak(u); me.t = setTimeout(go, ms*2.5+3000); }
+    else me.t = setTimeout(go, ms);
+  }
+  function act(a){
+    if(a==="voice"){ try{ localStorage.setItem(VOICE, want() ? "0" : "1"); }catch(e){} if(live===me){ clearTimeout(me.t); try{ speechSynthesis.cancel(); }catch(e){} step(); } else me.paint(); return; }
+    if(a==="play"){ if(live===me) return stop(); stop(); if(at===N-1) at = 0; live = me; step(); return; }
+    stop(); at = Math.max(0, Math.min(N-1, at+(a==="next"?1:-1))); me.paint();
+  }
+  b.onclick = function(e){ var x = e.target.closest("button"); if(x) act(x.getAttribute("data-a")); }; s.onclick = function(){ act("play"); };
+  me.paint();
+}
+window.HWVis = {stop:stop, mount:function(root, key){
+  if(!document.getElementById("hv-css")){ var s = document.createElement("style"); s.id = "hv-css"; s.textContent = CSS; document.head.appendChild(s); }
+  stop(); root.querySelectorAll(".hwvid").forEach(function(b, i){ try{ setup(b, key+"|"+i); }catch(e){} });
+}};
+try{ speechSynthesis.getVoices(); }catch(e){}
+})();
