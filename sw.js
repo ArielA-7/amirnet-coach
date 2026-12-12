@@ -13,7 +13,7 @@ self.addEventListener("activate", function(e){
   e.waitUntil(
     caches.keys().then(function(keys){
       return Promise.all(keys.map(function(k){
-        if(k !== SHELL_CACHE && k !== IMG_CACHE && k !== FONT_CACHE){
+        if(k !== SHELL_CACHE && k !== IMG_CACHE && k !== FONT_CACHE && k !== "hw-voice-v1"){
           return caches.delete(k);
         }
       }));
