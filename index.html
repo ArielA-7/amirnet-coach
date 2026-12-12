@@ -4338,7 +4338,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212193459";
+var BUILD_ID = "20261212194923";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -7172,7 +7172,7 @@ function renderTab(){
     } else if(wordReviewStandalone){
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button><div id="mistakes-review-body"></div>';
       vocabTab(c.querySelector("#mistakes-review-body"));
-    } else if(quiz && quiz.kind==="practice" && quiz.qtype==="mistakes"){
+    } else if(quiz && quiz.kind==="practice" && (quiz.qtype==="mistakes" || quiz.qtype==="flagged")){
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + quizHTML(quiz);
     } else {
       c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללימוד</button>' + mistakesTab();
@@ -7494,12 +7494,19 @@ function endScheduleRun(){
 function practiceTab(container){
   if(quiz && quiz.kind==="practice"){ container.innerHTML = quizHTML(quiz); return; }
   var openCount = openMistakeCount();
+  var flaggedCount = Object.keys(S.progress.vocabManualFlags||{}).length;
   container.innerHTML =
     (openCount ? '<div class="card" style="border:1.5px solid var(--warn); margin-bottom:16px">'+
       '<div class="kicker" style="color:var(--warn-ink); font-weight:700; font-size:12px">טעון חזרה</div>'+
       '<h2 style="margin:4px 0 8px; font-size:19px">יש לך '+openCount+' שאלות שטעית בהן</h2>'+
       '<p style="color:var(--ink-700); margin:0 0 12px">הן יוזרקו אוטומטית גם לתרגולים הרגילים, או שאפשר לתרגל רק אותן עכשיו.</p>'+
       '<button class="btn primary" data-practice="mistakes">תרגול ממוקד טעויות</button>'+
+    '</div>' : '')+
+    (flaggedCount ? '<div class="card" style="border:1.5px solid var(--warn); margin-bottom:16px">'+
+      '<div class="kicker" style="color:var(--warn-ink); font-weight:700; font-size:12px">מילים שדיגלת 🚩</div>'+
+      '<h2 style="margin:4px 0 8px; font-size:19px">יש לך '+flaggedCount+' מילים מדוגלות</h2>'+
+      '<p style="color:var(--ink-700); margin:0 0 12px">תרגול ממוקד רק על המילים האלה — בדיוק '+flaggedCount+' שאלות, לא יותר.</p>'+
+      '<button class="btn primary" data-practice="flagged">תרגול המילים שדיגלתי ('+flaggedCount+')</button>'+
     '</div>' : '')+
     '<div class="card">'+
     '<div class="section-title">בחר סוג תרגול</div>'+
@@ -7524,6 +7531,25 @@ function maxViewedVocabTier(){
   });
   return maxT;
 }
+/* builds one sentence-completion question on the fly from a flagged word's own example
+   sentence, reusing the same safe-distractor logic the games use for quality options */
+function buildFlaggedWordItem(v){
+  var re = new RegExp("\\b"+v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i");
+  var q = v.ex && re.test(v.ex) ? v.ex.replace(re, "____") : "____ ("+v.pos+")";
+  var opts = safeDistractors(v, 3).map(function(d){ return d.w; });
+  if(opts.length<3) return null;
+  var options = shuffle([v.w].concat(opts));
+  var a = options.indexOf(v.w);
+  var e = v.w+" = "+v.he+(v.ex ? " — \""+v.ex+"\"" : "");
+  return {type:"sentence", data:{q:q, o:options, a:a, e:e}};
+}
+/* scope is exactly the words the user flagged (🚩) — no auto-detected mistakes mixed in,
+   and no padding: the session size is simply however many words are flagged right now */
+function flaggedPracticeItems(){
+  var words = Object.keys(S.progress.vocabManualFlags||{});
+  var entries = shuffle(words.map(function(w){ var i=VOCAB_INDEX[w]; return i===undefined?null:VOCAB[i]; }).filter(Boolean));
+  return entries.map(buildFlaggedWordItem).filter(Boolean);
+}
 function startPractice(kind){
   var levelTier = Math.max(1, Math.min(3, Math.round((S.startLevelIdx+S.targetLevelIdx)/2/5*3) || 2));
   var seenTier = maxViewedVocabTier();
@@ -7534,6 +7560,10 @@ function startPractice(kind){
     var ids = Object.keys(S.progress.mistakes).filter(function(id){return !S.progress.mistakes[id].mastered;});
     items = shuffle(ids.map(function(id){ return ITEMS_BY_ID[id]; }).filter(Boolean));
     if(!items.length){ toast("אין טעויות פתוחות כרגע — כל הכבוד!"); return; }
+  }
+  else if(kind==="flagged"){
+    items = flaggedPracticeItems();
+    if(!items.length){ toast("אין לך מילים מדוגלות (🚩) לתרגול כרגע"); return; }
   }
   else if(kind==="sentence"){ items = pickNWithReview(SENTENCES,6,tier).map(function(x){return {type:"sentence",data:x};}); }
   else if(kind==="restatement"){ items = pickNWithReview(RESTATEMENTS,6,tier).map(function(x){return {type:"restatement",data:x};}); }
@@ -7735,7 +7765,9 @@ function listWordRowHTML(w){
 }
 function listWordsSectionHTML(words){
   if(!words.length) return '<div class="empty">אין כרגע מילים מהרשימה שצריך לחזק. כל הכבוד!</div>';
-  return mistakesViewHTML()+mistakesGroupsHTML(words, {pre:'L', date:wordTroubleDate, round:wordRoundInfo, row:listWordRowHTML, btn:'בדקו אותי', attr:'data-mtest'});
+  var flaggedCount = Object.keys(S.progress.vocabManualFlags||{}).length;
+  var flagBtn = flaggedCount ? '<div class="card" style="margin-bottom:12px"><button class="btn primary" style="width:100%" data-practice="flagged">תרגול המילים שדיגלתי ('+flaggedCount+')</button></div>' : '';
+  return flagBtn+mistakesViewHTML()+mistakesGroupsHTML(words, {pre:'L', date:wordTroubleDate, round:wordRoundInfo, row:listWordRowHTML, btn:'בדקו אותי', attr:'data-mtest'});
 }
 function questionMistakesHTML(m, ids){
   var html = '<div class="card">'+
@@ -9576,7 +9608,7 @@ function wireTab(){
   };
 
   c.querySelectorAll("[data-practice]").forEach(function(el){
-    el.onclick=function(){ startPractice(el.getAttribute("data-practice")); };
+    el.onclick=function(){ startPractice(el.getAttribute("data-practice")); renderTab(); };
   });
 
   wireQuizOptions(c, false);
