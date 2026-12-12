@@ -308,6 +308,35 @@
   .wcenter .sent{direction:ltr; font-size:15px; line-height:1.4; font-weight:600;}
   .wcenter .sent.long{font-size:13px;}
   .wcenter .wbtns{display:flex; gap:8px;}
+  /* flashcards: drag right = knew it, left = didn't */
+  #flashcard{touch-action:pan-y; user-select:none; -webkit-user-select:none; will-change:transform;}
+  #flashcard.drag{z-index:3; cursor:grabbing !important;}
+  #flashcard.yes{border-color:var(--good); box-shadow:0 0 0 4px var(--good-soft);}
+  #flashcard.no{border-color:var(--warn); box-shadow:0 0 0 4px var(--warn-soft);}
+  .swipe-row{display:flex; gap:10px; margin-top:14px;}
+  .swipe-row .btn{flex:1; justify-content:center; min-height:52px;}
+  .swipe-row .yes{border-color:var(--good); color:var(--good-ink, var(--good));}
+  .swipe-row .no{border-color:var(--warn); color:var(--warn-ink, var(--warn));}
+  /* the question alone on the screen */
+  body.qp{overflow:hidden;}
+  body.qp #hb-btn{display:none;}
+  body.qp .toast{z-index:160;}
+  .qpane{position:fixed; inset:0; z-index:150; background:var(--paper); display:flex; flex-direction:column; direction:rtl;}
+  .qpane-top{display:flex; align-items:center; gap:12px; padding:calc(10px + env(safe-area-inset-top)) 16px 8px;}
+  .qpane-top .sp{flex:1; height:8px; border-radius:6px; background:var(--paper-sunk); overflow:hidden;}
+  .qpane-top .sp i{display:block; height:100%; background:var(--accent);}
+  .qpane-x{width:44px; height:44px; border-radius:50%; border:1px solid var(--line-strong); background:transparent; color:var(--ink-900); font-size:18px; cursor:pointer;}
+  .qpane-mid{flex:1; min-height:0; overflow-y:auto; padding:6px 16px 14px; width:100%; max-width:620px; margin:0 auto; box-sizing:border-box;}
+  .qpane-mid.ask{display:flex; flex-direction:column; justify-content:center;}
+  .qpane-mid .voc-photo{height:min(150px,20vh);}
+  .qpane-bar{padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); display:flex; gap:10px; width:100%; max-width:620px; margin:0 auto; box-sizing:border-box;}
+  .qpane-bar .btn{min-height:50px; justify-content:center;}
+  .fin-ov{position:fixed; inset:0; z-index:10020; background:rgba(0,0,0,.6); display:flex; align-items:flex-end; justify-content:center; direction:rtl;}
+  .fin-box{background:var(--paper-raised); color:var(--ink-900); border-radius:20px 20px 0 0; padding:20px 18px calc(18px + env(safe-area-inset-bottom)); width:100%; max-width:520px; max-height:88vh; overflow-y:auto; box-sizing:border-box;}
+  .fin-w{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0;}
+  .fin-w button{border:1px solid var(--line-strong); background:transparent; color:var(--ink-900); border-radius:12px; padding:8px 10px; font:inherit; cursor:pointer; min-height:52px; text-align:center; min-width:0; overflow-wrap:anywhere;}
+  .fin-w button.on{background:var(--warn-soft); border-color:var(--warn); color:var(--warn-ink, var(--ink-900));}
+  .fin-w small{display:block; font-size:12px; opacity:.85;}
   .wring-tot{display:flex; justify-content:center; gap:16px; flex-wrap:wrap; font-size:13.5px; color:var(--ink-700); margin:4px 0 10px;}
   .wring-tot b{font-family:var(--font-mono); color:var(--ink-900, inherit);}
   .vocab-actions{display:flex; gap:10px; justify-content:center; margin-top:14px;}
@@ -4279,7 +4308,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212153101";
+var BUILD_ID = "20261212155222";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -6879,6 +6908,7 @@ function wireShell(){
 var secondaryView = null; // null | "settings" | "schedule" | "mistakes" | "games"
 
 function renderTab(){
+  document.body.classList.remove('qp');
   var c=document.getElementById("tabcontent");
   if(!c) return;
   if(secondaryView!=="mistakes"){ endStandaloneWordReview(); extraPractice = null; }
@@ -7907,7 +7937,7 @@ function markWordViewed(deckId, word){
 }
 function completeDeckDrill(deckId){
   var rec = deckRec(deckId);
-  rec.drilled = true;
+  rec.drilled = true; delete rec.miss;
   rec.date = todayStr();
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct", lastSeen:todayStr()};
@@ -8050,7 +8080,23 @@ function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
 
 var vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
 
+/* While answering, the question fills the screen, so nothing has to be scrolled to. */
+var quizPane = false;
+function paneHTML(label, idx, total, inner, bar){
+  return '<div class="qpane" role="dialog" aria-label="'+esc(label)+'"><div class="qpane-top"><button class="qpane-x" id="qp-x" aria-label="סגירה">✕</button><div style="flex:1"><div class="hint" style="margin-bottom:5px">'+label+' · <bdi>'+(idx+1)+'/'+total+'</bdi></div><div class="sp"><i style="width:'+Math.round(100*idx/total)+'%"></i></div></div></div>'+
+    '<div class="qpane-mid'+(bar?'':' ask')+'">'+inner+'</div>'+(bar?'<div class="qpane-bar">'+bar+'</div>':'')+'</div>';
+}
+function openPane(container, rerender){
+  document.body.classList.add('qp');
+  container.querySelector('#qp-x').onclick=function(){ quizPane = false; document.body.classList.remove('qp'); rerender(); };
+}
+function paneGate(container, label, idx, total, rerender){
+  container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">'+label+'</div><div style="font-size:40px; font-weight:700">'+(total-idx)+'</div><div class="hint">'+(total-idx===1?'שאלה':'שאלות')+(idx?' נשארו':'')+'</div><button class="btn primary" id="qp-go" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">'+(idx?'להמשיך':'להתחיל')+'</button></div>';
+  container.querySelector('#qp-go').onclick=function(){ quizPane = true; rerender(); };
+}
 function vocabTab(container){
+  document.body.classList.remove('qp');
+  if(["drill","deckQuiz","deckRetest","reviewQuiz"].indexOf(vocabState.mode)<0) quizPane = false;
   if(vocabState.mode==="drill") return renderDrill(container);
   if(vocabState.mode==="deckDone") return renderDeckDone(container);
   if(vocabState.mode==="dailyDone") return renderDailyDone(container);
@@ -8092,6 +8138,7 @@ var wordReviewStandalone = null;
 function startStandaloneWordReview(words){
   if(!words.length) return;
   wordReviewStandalone = {saved: JSON.parse(JSON.stringify(vocabState))};
+  quizPane = true;
   startYesterdayReview(words);
 }
 function endStandaloneWordReview(){
@@ -8130,6 +8177,7 @@ function nextDeckQuizQuestion(){
       if(vocabState.weakList.length){
         gameWordOverride = vocabState.weakList.slice();
         game = null;
+        deckRec(dq.deckId).miss = vocabState.weakList.slice(); scheduleSave();
         vocabState.mode="deckGames";
       } else {
         completeDeckDrill(dq.deckId);
@@ -8146,7 +8194,7 @@ function nextDeckQuizQuestion(){
 }
 function finalizeDeckAfterRetest(deckId){
   var rec = deckRec(deckId);
-  rec.drilled = true;
+  rec.drilled = true; delete rec.miss;
   rec.date = todayStr();
   var stillWeak = {};
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
@@ -8163,30 +8211,25 @@ function renderDeckQuiz(container){
   var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
   var label = vocabState.mode==="deckRetest" ? "בדיקה חוזרת" :
     (vocabState.mode==="reviewQuiz" ? (wordReviewStandalone ? "בדיקה על מילים לחזק" : "חזרה על מילים מאתמול") : "בדיקת מילים חדשות");
-  var isSentence = !!item.sentence;
-  var inRound = dq.deckId!==null && dq.deckId!==undefined, qText = isSentence?item.sentence:item.prompt;
-  var html = '<div class="card">'+
-    '<div class="section-title">'+label+' · שאלה '+(dq.idx+1)+' מתוך '+dq.queue.length+'</div>'+
-    (inRound ? wordRingHTML(dq.deckId, '<div class="wcenter"><div class="k">סבב '+ringNumber(ringDecks(dq.deckId), dq.deckId)+' · בדיקה</div>'+
-      '<div class="sent '+(qText.length>95?'long':'')+'" '+(isSentence?'':'dir="auto" style="direction:rtl; font-size:20px"')+'>'+esc(qText)+'</div></div>') : '')+
-    '<div class="q-card">'+
-      (inRound ? '' : '<div class="q-text '+(isSentence?'en':'')+'" style="text-align:center; font-size:'+(isSentence?'18px':'22px')+'">'+esc(qText)+'</div>')+
-      (isSentence ? '' : '<div class="hint" style="text-align:center; margin-bottom:10px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
+  var isSentence = !!item.sentence, again = function(){ renderTab(); };
+  var qText = isSentence?item.sentence:item.prompt;
+  if(!quizPane) return paneGate(container, label, dq.idx, dq.queue.length, again);
+  var html = '<div class="q-card">'+
+      '<div class="q-text '+(isSentence||item.toHebrew?'en':'')+'" style="text-align:center; font-size:'+(dq.answered?'18px':(isSentence?'20px':'30px'))+'">'+esc(qText)+'</div>'+
+      (isSentence || dq.answered ? '' : '<div class="hint" style="text-align:center; margin-bottom:14px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, !!item.toHebrew)+
-    '</div>';
+    '</div>', bar = '';
   if(dq.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[dq.selected]===item.answer;
-    html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+
-      '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+(wasCorrect?'':hintHTML(v))+
-        '<div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center">'+
-        '<button class="btn ghost sm" id="deckq-flag">'+(dq.flaggedThis?'✓ מסומן כלא ידעתי':'לא ידעתי')+'</button>'+
-        '<button class="btn primary" id="deckq-next">'+(dq.idx+1<dq.queue.length?'המשך →':'סיום')+'</button>'+
-      '</div>';
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+(wasCorrect?'':hintHTML(v))+
+      '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
+    bar = '<button class="btn ghost" id="deckq-flag" style="flex:1">'+(dq.flaggedThis?'✓ סומן':'לא ידעתי')+'</button>'+
+      '<button class="btn primary" id="deckq-next" style="flex:2">'+(dq.idx+1<dq.queue.length?'המשך →':'סיום')+'</button>';
   }
-  html += '</div>';
-  container.innerHTML = html; wireWordRing(container);
+  html = paneHTML(label, dq.idx, dq.queue.length, html, bar);
+  container.innerHTML = html; openPane(container, again);
 
   if(!dq.answered){
     container.querySelectorAll(".opt").forEach(function(btn,i){
@@ -8201,12 +8244,15 @@ function renderDeckQuiz(container){
 function renderDeckGames(container){
   if(!gameWordOverride && vocabState.weakList && vocabState.weakList.length) gameWordOverride = vocabState.weakList.slice();
   container.innerHTML = '<div class="card" style="margin-bottom:14px">'+
-    '<div class="section-title">תרגול ממוקד על מילים שסימנתם ('+vocabState.weakList.length+')</div>'+
-    '<div class="hint">שחקו כמה שתרצו באחד מהמשחקים למטה. כשתרגישו מוכנים — לחצו "בדקו אותי שוב" כדי להמשיך.</div>'+
-    '<button class="btn primary" id="deckq-retest" style="margin-top:10px; width:100%">בדקו אותי שוב →</button>'+
+    '<h2 style="margin:0 0 4px">סיימת את הבדיקה</h2>'+
+    '<div style="line-height:1.6">'+(vocabState.weakList.length===1?'מילה אחת עוד לא יושבת':vocabState.weakList.length+' מילים עוד לא יושבות')+': <bdi dir="ltr"><b>'+esc(vocabState.weakList.join(', '))+'</b></bdi></div>'+
+    '<button class="btn primary" id="deckq-finish" style="margin-top:12px; width:100%; justify-content:center">✓ לסיים את הסבב ולהוסיף לטעויות</button>'+
+    '<button class="btn" id="deckq-retest" style="margin-top:10px; width:100%; justify-content:center">להיבחן שוב רק עליהן</button>'+
+    '<div class="hint" style="margin-top:10px">אפשר גם לתרגל אותן קודם במשחקים שלמטה.</div>'+
   '</div>' + gamesHTML();
   var rb = container.querySelector("#deckq-retest");
-  if(rb) rb.onclick=function(){ gameWordOverride=null; exitGame(); startDeckRetest(); renderTab(); };
+  if(rb) rb.onclick=function(){ gameWordOverride=null; exitGame(); startDeckRetest(); quizPane=true; renderTab(); };
+  container.querySelector("#deckq-finish").onclick=function(){ var w = vocabState.weakList.slice(); gameWordOverride=null; exitGame(); finishDeck(vocabState.deckId, w); vocabState.weakList = []; vocabState.mode = "deckDone"; toast(w.length===1?'המילה נוספה לטעויות':'המילים נוספו לטעויות'); render(); };
 }
 
 function renderDecksList(container){
@@ -8240,7 +8286,7 @@ function renderDecksList(container){
   container.innerHTML = html;
 
   var startDaily=container.querySelector("#start-daily");
-  if(startDaily) startDaily.onclick=function(){ startDailyReview(); vocabTab(container); };
+  if(startDaily) startDaily.onclick=function(){ startDailyReview(); quizPane = true; vocabTab(container); };
   container.querySelectorAll("[data-deck]").forEach(function(el){
     el.onclick=function(){
       vocabState.deckId=+el.getAttribute("data-deck");
@@ -8291,7 +8337,7 @@ function wordRingHTML(deckId, center, all, attr){
     var a = 2*Math.PI*k/n, st = deckStatus(id), done = st==="learned", seen = Math.min(deckRec(id).viewed.length, DECKS[id].words.length);
     /* seeing the cards is most of the circle; only the quiz closes it */
     var pc = Math.round(80*seen/DECKS[id].words.length), num = ringNumber(ids, id);
-    return '<button class="wnode '+(done?'done ':'')+(id===deckId?'cur':'')+'" '+(attr||"data-ring")+'="'+id+'" '+(id===deckId?'aria-current="step" ':'')+
+    return '<button class="wnode '+(done?'done ':'')+(id===deckId?'cur':'')+'" '+(attr||"data-ring")+'="'+id+'" data-rid="'+id+'" '+(id===deckId?'aria-current="step" ':'')+
       'aria-label="סבב '+num+', '+(done?'הושלם':seen+' מתוך '+DECKS[id].words.length+' מילים נצפו')+'" style="width:'+size+'px; height:'+size+'px; left:'+(50+43*Math.sin(a)).toFixed(2)+'%; top:'+(50-43*Math.cos(a)).toFixed(2)+'%; --p:'+pc+'%;'+(size<30?' font-size:11px;':'')+'"><i></i><b>'+(done?'✓':num)+'</b></button>';
   }).join('');
   var dn = 0, w = 0, wt = 0;
@@ -8308,6 +8354,50 @@ function ringOverviewHTML(ids, attr){
     '<button class="btn primary sm" '+attr+'="'+next+'">ללמוד</button>';
   return wordRingHTML(next===undefined ? -1 : next, '<div class="wcenter">'+mid+'</div>', ids, attr);
 }
+/* A round that was started but not closed: ask whether to close it. The words that were missed go to the mistakes list. */
+function finishDeck(deckId, wrong){
+  var rec = deckRec(deckId), bad = {};
+  wrong.forEach(function(w){ bad[w] = true; });
+  if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
+  DECKS[deckId].words.forEach(function(v){
+    if(rec.viewed.indexOf(v.w)===-1) rec.viewed.push(v.w);
+    S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:bad[v.w]?"wrong":"correct", lastSeen:todayStr()};
+    if(bad[v.w]){ S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()}; markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
+  });
+  rec.drilled = true; rec.date = todayStr(); delete rec.miss;
+  logActivity(); soundMastered(); scheduleSave();
+}
+function askFinishDeck(deckId, onLearn){
+  var rec = deckRec(deckId), words = DECKS[deckId].words, sc = S.progress.selfCheck || {}, on = {};
+  words.forEach(function(v){ if((rec.miss||[]).indexOf(v.w)>=0 || rec.viewed.indexOf(v.w)<0 || (sc[v.w] && sc[v.w].knew===false) || isVocabFlagged(v.w)) on[v.w] = true; });
+  var ov = document.createElement('div'); ov.className = 'fin-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','לסיים את הסבב?');
+  ov.innerHTML = '<div class="fin-box"><h2 style="margin:0 0 6px">לסיים את סבב '+ringNumber(ringDecks(deckId), deckId)+'?</h2>'+
+    '<div style="color:var(--ink-700); line-height:1.55">הסבב התחיל ועוד לא נסגר. סמן את המילים שטעית בהן: הן יעברו לטעויות, והסבב יסומן כהושלם.</div>'+
+    '<div class="fin-w">'+words.map(function(v){ return '<button data-fw="'+esc(v.w)+'" class="'+(on[v.w]?'on':'')+'" aria-pressed="'+!!on[v.w]+'"><b class="en">'+esc(v.w)+'</b><small>'+esc(v.he)+'</small></button>'; }).join('')+'</div>'+
+    '<button class="btn primary" id="fin-ok" style="width:100%; justify-content:center; min-height:50px"></button>'+
+    '<div style="display:flex; gap:10px; margin-top:10px"><button class="btn" id="fin-learn" style="flex:1; justify-content:center">להמשיך ללמוד</button><button class="btn ghost" id="fin-no" style="flex:1; justify-content:center">ביטול</button></div></div>';
+  function label(){ var n = Object.keys(on).length; ov.querySelector('#fin-ok').textContent = n ? '✓ לסיים ולהוסיף '+(n===1?'מילה אחת':n+' מילים')+' לטעויות' : '✓ לסיים, ידעתי את כולן'; }
+  function close(){ ov.remove(); document.removeEventListener('keydown', key); }
+  function key(e){ if(e.key==='Escape') close(); }
+  label(); document.body.appendChild(ov); document.addEventListener('keydown', key); ov.querySelector('#fin-ok').focus();
+  ov.querySelectorAll('[data-fw]').forEach(function(b){ b.onclick=function(){ var w = b.getAttribute('data-fw'); if(on[w]) delete on[w]; else on[w] = true; b.classList.toggle('on', !!on[w]); b.setAttribute('aria-pressed', !!on[w]); label(); }; });
+  ov.onclick=function(e){ if(e.target===ov) close(); };
+  ov.querySelector('#fin-no').onclick = close;
+  ov.querySelector('#fin-learn').onclick=function(){ close(); if(onLearn) onLearn(); };
+  ov.querySelector('#fin-ok').onclick=function(){
+    close(); finishDeck(deckId, Object.keys(on)); gameWordOverride = null; quizPane = false;
+    if(vocabState.deckId===deckId && ["browse","deckQuiz","deckGames","deckRetest"].indexOf(vocabState.mode)>=0){ exitGame(); vocabState.weakList = []; vocabState.mode = "deckDone"; }
+    toast('הסבב הושלם'); render();
+  };
+}
+/* tapping a partly filled circle asks first, wherever the ring is shown */
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('.wnode'); if(!b) return;
+  var id = +b.getAttribute('data-rid'), st = deckStatus(id);
+  if(st!=="learning" && st!=="ready") return;
+  e.preventDefault(); e.stopPropagation();
+  askFinishDeck(id, function(){ if(b.onclick) b.onclick(); });
+}, true);
 function wireWordRing(container){
   container.querySelectorAll('[data-ring]').forEach(function(b){ b.onclick=function(){
     var id = +b.getAttribute('data-ring'); if(id===vocabState.deckId) return;
@@ -8319,8 +8409,56 @@ function wireWordRing(container){
     renderTab();
   }; });
 }
+/* Cards are sorted by dragging: right = knew it, left = didn't (goes to the mistakes list). */
+function browseSort(container, deck, knew){
+  var vs = vocabState, i = vs.browseIdx;
+  setSelfCheck(deck.words[i].w, knew);
+  (vs.hist = vs.hist||[]).push(i); vs.flipped = false;
+  if(vs.pile.length) vs.browseIdx = vs.pile.shift(); else vs.sum = true;
+  vocabTab(container);
+}
+function wireSwipe(el, done){
+  var x0 = 0, y0 = 0, id = null, dx = 0, moving = false, skip = false;
+  function reset(){ el.classList.remove('drag','yes','no'); el.style.transition = 'transform .18s'; el.style.transform = ''; id = null; moving = false; }
+  el.addEventListener('pointerdown', function(e){ skip = false; if(e.button || e.target.closest('button')) return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; moving = false; });
+  el.addEventListener('pointermove', function(e){
+    if(e.pointerId!==id) return; dx = e.clientX-x0;
+    if(!moving){ if(Math.abs(dx)<9 || Math.abs(dx)<Math.abs(e.clientY-y0)) return; moving = true; el.classList.add('drag'); el.style.transition = 'none'; try{ el.setPointerCapture(id); }catch(x){} }
+    el.style.transform = 'translateX('+dx+'px) rotate('+(dx/18)+'deg)';
+    el.classList.toggle('yes', dx>60); el.classList.toggle('no', dx<-60);
+  });
+  el.addEventListener('pointerup', function(e){
+    if(e.pointerId!==id) return; var d = dx, m = moving; if(!m){ id = null; return; } skip = true; setTimeout(function(){ skip = false; }, 350);
+    if(Math.abs(d)<=60) return reset();
+    id = null; el.style.transition = 'transform .16s, opacity .16s'; el.style.opacity = 0; el.style.transform = 'translateX('+(d>0?320:-320)+'px) rotate('+(d>0?18:-18)+'deg)';
+    setTimeout(function(){ if(el.isConnected) done(d>0); }, 150);
+  });
+  el.addEventListener('pointercancel', reset);
+  el.addEventListener('click', function(e){ if(skip){ e.stopImmediatePropagation(); e.preventDefault(); skip = false; } }, true);
+}
+function renderBrowseSum(container, deck){
+  var no = [], yes = 0;
+  deck.words.forEach(function(v,i){ if(selfCheckMark(v.w)===false) no.push(i); else if(selfCheckMark(v.w)===true) yes++; });
+  container.innerHTML = '<div class="card">'+wordRingHTML(deck.id, '<div class="wcenter"><div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div><div style="font-size:30px; font-weight:700">'+yes+' / '+deck.words.length+'</div><div class="k">מילים שידעת</div></div>')+
+    (no.length ? '<div style="text-align:center; margin-bottom:6px"><b>לא הכרת:</b></div>'+no.map(function(i){ var v = deck.words[i]; return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(v.w)+'</bdi></div><div class="m">'+esc(v.he)+'</div></div></div>'; }).join('')+'<div class="hint" style="text-align:center">הן נוספו לטעויות, ויצאו משם כשתזרוק אותן ימינה.</div>' : '<p style="text-align:center">הכרת את כולן 👏</p>')+
+    (no.length ? '<button class="btn" id="br-again" style="width:100%; margin-top:12px; min-height:50px; justify-content:center">לחזור על '+(no.length===1?'המילה שלא הכרתי':no.length+' המילים שלא הכרתי')+'</button>' : '')+
+    '<button class="btn primary" id="go-drill" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">בדקו אותי על הסבב</button>'+
+    '<button class="btn ghost sm" id="br-all" style="width:100%; margin-top:10px; justify-content:center">לעבור שוב על כולן</button></div>';
+  wireWordRing(container);
+  function go(list){ vocabState.sum = false; vocabState.flipped = false; vocabState.hist = []; vocabState.browseIdx = list[0]; vocabState.pile = list.slice(1); vocabTab(container); }
+  var ag = container.querySelector('#br-again'); if(ag) ag.onclick=function(){ go(no); };
+  container.querySelector('#br-all').onclick=function(){ go(deck.words.map(function(v,i){ return i; })); };
+  container.querySelector('#go-drill').onclick=function(){ startDeckQuiz(deck.id); quizPane = true; vocabTab(container); };
+}
 function renderBrowse(container){
   var deck = DECKS[vocabState.deckId];
+  if(!vocabState.pile){
+    var left = deck.words.map(function(v,i){ return i; }).filter(function(i){ return selfCheckMark(deck.words[i].w)===undefined; });
+    vocabState.hist = []; vocabState.sum = !left.length;
+    if(left.length){ if(left.indexOf(vocabState.browseIdx)<0) vocabState.browseIdx = left[0]; left = left.filter(function(i){ return i!==vocabState.browseIdx; }); }
+    vocabState.pile = left;
+  }
+  if(vocabState.sum) return renderBrowseSum(container, deck);
   var card = deck.words[vocabState.browseIdx];
   markWordViewed(deck.id, card.w);
   var allViewed = deckRec(deck.id).viewed.length>=deck.words.length;
@@ -8328,7 +8466,7 @@ function renderBrowse(container){
   container.innerHTML = '<div class="card">'+
     '<div style="display:flex; justify-content:space-between; align-items:center">'+
       '<button class="btn ghost sm" id="back-decks">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button>'+
-      '<span class="pill flat">כרטיס '+(vocabState.browseIdx+1)+'/'+deck.words.length+'</span>'+
+      '<span class="pill flat">'+(vocabState.pile.length?'נשארו עוד '+vocabState.pile.length:'כרטיס אחרון')+'</span>'+
     '</div>'+
     wordRingHTML(deck.id, '<div class="wcenter" id="flashcard" style="cursor:pointer">'+
       '<div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div>'+
@@ -8341,10 +8479,9 @@ function renderBrowse(container){
     '</div>')+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' :
       (isVocabFlagged(card.w)?'<div style="font-size:12px; color:var(--warn-ink); text-align:center">מסומנת לתרגול נוסף (בטעויות)</div>':''))+
-    '<div class="vocab-actions">'+
-      '<button class="btn" id="v-prev">← קודם</button>'+
-      '<button class="btn primary" id="v-next">הבא →</button>'+
-    '</div>'+
+    '<div class="swipe-row"><button class="btn yes" id="v-yes">✓ אני יודע →</button><button class="btn no" id="v-no">← לא הכרתי ✗</button></div>'+
+    '<div class="hint" style="text-align:center; margin-top:8px">גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת</div>'+
+    (vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
     (allViewed ? '<button class="btn primary" id="go-drill" style="width:100%; margin-top:14px; justify-content:center; text-align:center">בדקו אותי על הכרטיסיה הזו</button>' :
       '<div class="hint" style="text-align:center; margin-top:10px">עברו על כל המילים כדי לפתוח את התרגול</div>')+
   '</div>';
@@ -8362,32 +8499,33 @@ function renderBrowse(container){
     vocabTab(container);
   };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
-  container.querySelector("#v-prev").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx-1+deck.words.length)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
-  container.querySelector("#v-next").onclick=function(){ vocabState.browseIdx=(vocabState.browseIdx+1)%deck.words.length; vocabState.flipped=false; vocabTab(container); };
+  container.querySelector("#v-yes").onclick=function(){ browseSort(container, deck, true); };
+  container.querySelector("#v-no").onclick=function(){ browseSort(container, deck, false); };
+  wireSwipe(container.querySelector("#flashcard"), function(knew){ browseSort(container, deck, knew); });
+  var pv = container.querySelector("#v-prev"); if(pv) pv.onclick=function(){ vocabState.pile.unshift(vocabState.browseIdx); vocabState.browseIdx = vocabState.hist.pop(); vocabState.flipped = false; vocabTab(container); };
   var goDrill=container.querySelector("#go-drill");
-  if(goDrill) goDrill.onclick=function(){ startDeckQuiz(deck.id); vocabTab(container); };
+  if(goDrill) goDrill.onclick=function(){ startDeckQuiz(deck.id); quizPane = true; vocabTab(container); };
 }
 
 function renderDrill(container){
   var d = vocabState.drill, item = d.queue[d.idx];
   var progressLabel = d.source==="deck" ? "בדיקת כרטיסיה" : "חזרה יומית";
-  var html = '<div class="card">'+
-    '<div class="section-title">'+progressLabel+' · שאלה '+(d.idx+1)+' מתוך '+d.queue.length+'</div>'+
-    '<div class="q-card">'+
-      '<div class="q-text '+(item.toHebrew?'en':'')+'" style="text-align:center; font-size:22px">'+esc(item.prompt)+'</div>'+
-      '<div class="hint" style="text-align:center; margin-bottom:10px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>'+
+  var again = function(){ vocabTab(container); };
+  if(!quizPane) return paneGate(container, progressLabel, d.idx, d.queue.length, again);
+  var html = '<div class="q-card">'+
+      '<div class="q-text '+(item.toHebrew?'en':'')+'" style="text-align:center; font-size:'+(d.answered?'18px':'30px')+'">'+esc(item.prompt)+'</div>'+
+      (d.answered ? '' : '<div class="hint" style="text-align:center; margin-bottom:14px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, d.answered, d.selected, item.toHebrew)+
-    '</div>';
+    '</div>', bar = '';
   if(d.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[d.selected]===item.answer;
-    html += '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
-      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+
-      '<div class="explain">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+' — <span class="en">'+linkify(v.ex)+'</span></div>'+(wasCorrect?'':hintHTML(v))+
-      '<div style="margin-top:14px; text-align:left"><button class="btn primary" id="drill-next">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button></div>';
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+(wasCorrect?'':hintHTML(v))+
+      '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
+    bar = '<button class="btn primary" id="drill-next" style="flex:1">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button>';
   }
-  html += '</div>';
-  container.innerHTML = html;
+  container.innerHTML = paneHTML(progressLabel, d.idx, d.queue.length, html, bar); openPane(container, again);
 
   if(!d.answered){
     container.querySelectorAll(".opt").forEach(function(btn,i){
