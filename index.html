@@ -4270,7 +4270,7 @@ var FIREBASE_CONFIG = {
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
 var APP_VERSION = "1.13.0";
-var BUILD_ID = "20261212135545";
+var BUILD_ID = "20261212141003";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 function checkForUpdate(){
@@ -4297,7 +4297,10 @@ setInterval(checkForUpdate, 10*60*1000);
    The password keeps people from opening each other's user by mistake. It is checked in the browser, so it is not real protection for secrets. */
 var USERS = {
   ariel:{name:"אריאל", key:"amirnet_coach_state_v1", doc:"state", modes:null, pw:"f890646abdf73c028545f1bcb13fdd77be9f183130f9b36ba019344864721718"},
-  yarden:{name:"ירדן", key:"amirnet_coach_state_v1__yarden", doc:"state_yarden", modes:["amirnet","market"], pw:"8874753f3d153fddc705bb071ccc95b717e7aeb42d7e385807bf4489b79d850a"}
+  yarden:{name:"ירדן", key:"amirnet_coach_state_v1__yarden", doc:"state_yarden", modes:["amirnet","market"], pw:"8874753f3d153fddc705bb071ccc95b717e7aeb42d7e385807bf4489b79d850a"},
+  dido:{name:"דידו", key:"amirnet_coach_state_v1__dido", doc:"state_dido", modes:["amirnet","market"], pw:"1b2a946e19689696bb57c18759ac34a83fda629bc7cbeed2a85cbefdc5b44b2f"},
+  hana:{name:"חנה", key:"amirnet_coach_state_v1__hana", doc:"state_hana", modes:["amirnet","market"], pw:"819b14804d754774c6981c9c13b895dadf95cda42b875d35ee11e5d3cf43c39e"},
+  ron:{name:"רון", key:"amirnet_coach_state_v1__ron", doc:"state_ron", modes:["amirnet","market"], pw:"4dff70d3723262c0f010462f4183b3026336fbbfd30748663b175b2de4797164"}
 };
 var WHO = (function(){
   /* set only after the password was typed on this device; a device from before there were users is asked once */
