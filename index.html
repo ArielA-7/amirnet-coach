@@ -4408,8 +4408,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.22";
-var BUILD_ID = "20261214202058";
+var APP_VERSION = "1.23";
+var BUILD_ID = "20261214203639";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8499,11 +8499,6 @@ function makeItem(w, t){
   else if(t==="tiles"){ var L = w.split(''), k = 0; do{ it.l = shuffle(L.slice()); }while(it.l.join('')===w && ++k<6); it.p = []; }
   else if(t==="pic"){ it.o = shuffle(coachOthers(v,3,"w").concat([v.w])); it.a = v.w; }
   else if(t==="syn"){ it.a = synFor(v); it.o = shuffle(safeDistractors(v,3,[it.a]).map(function(x){ return x.w; }).concat([it.a])); }
-  else if(t==="miss"){
-    var idx = shuffle(w.split('').map(function(_,i){ return i; }).slice(1)), n = Math.min(5, Math.max(2, Math.round(w.length/2)));
-    it.m = idx.slice(0,n).sort(function(a,b){ return a-b; });
-    it.l = shuffle(it.m.map(function(i){ return w[i]; }).concat(shuffle('aeiourstnl'.split('').filter(function(x){ return w.indexOf(x)<0; })).slice(0,2))); it.p = [];
-  }
   else if(t==="ctype"){ var f2 = buildFillBlankItem(w); it.sent = f2 && f2.sentence; if(!it.sent) it.t = "type"; it.cue = true; }
   else if(t==="tf"){ it.yes = Math.random()<0.5; it.he = it.yes ? v.he : coachOthers(v,1,"he")[0]; }
   return it;
@@ -8542,12 +8537,6 @@ function itemHTML(it){
   }
   else if(it.t==="pic") h = '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="" data-emo="'+esc(v.emo)+'"></div>'+(ans?'':ask('איזו מילה התמונה מזכירה לך?'));
   else if(it.t==="syn") h = big(v.w, true)+(ans?'':ask('איזו מילה הכי קרובה אליה במשמעות?'));
-  else if(it.t==="miss"){
-    h = big(v.he)+(ans?'':ask('השלם את האותיות החסרות'))+
-      '<div class="tl-out" dir="ltr">'+it.w.split('').map(function(ch, i){ var k = it.m.indexOf(i); return '<span class="'+(k<0||k<it.p.length?'on':'')+'"'+(k<0?' style="border-color:transparent"':'')+'>'+(k<0 ? esc(ch) : k<it.p.length ? esc(it.l[it.p[k]]) : '')+'</span>'; }).join('')+'</div>'+
-      (ans?'':'<div class="tl-in" dir="ltr">'+it.l.map(function(ch,i){ return '<button data-tile="'+i+'" '+(it.p.indexOf(i)>=0?'disabled':'')+'>'+esc(ch)+'</button>'; }).join('')+'</div>'+
-      '<div style="text-align:center; margin-top:12px"><button class="btn ghost sm" data-tile-del="1" '+(it.p.length?'':'disabled')+'>⌫ למחוק אות</button></div>');
-  }
   else if(it.t==="type" || it.t==="ctype"){
     h = (it.t==="ctype" ? '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+esc(it.sent)+'</div>'+(ans?'':'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.he)+'</div>') : big(v.he))+
       (ans ? (it.txt ? '<div style="text-align:center; direction:rtl">כתבת: <b class="en">'+esc(it.txt)+'</b>'+(it.ok && it.near ? ' · כמעט מושלם, שים לב לאיות' : '')+'</div>' : '') :
@@ -8584,8 +8573,7 @@ function wireItem(root, it, redraw, done){
   root.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){ it.open = true; redraw(); speak(it.w); }; });
   root.querySelectorAll('[data-tile]').forEach(function(b){ b.onclick=function(){
     it.p.push(+b.getAttribute('data-tile'));
-    var need = it.m ? it.m.length : it.l.length, want = it.m ? it.m.map(function(i){ return it.w[i]; }).join('') : it.w;
-    if(it.p.length===need) end(it.p.map(function(i){ return it.l[i]; }).join('')===want); else redraw();
+    if(it.p.length===it.l.length) end(it.p.map(function(i){ return it.l[i]; }).join('')===it.w); else redraw();
   }; });
   root.querySelectorAll('[data-tile-del]').forEach(function(b){ b.onclick=function(){ it.p.pop(); redraw(); }; });
 }
@@ -8594,7 +8582,7 @@ function wireItem(root, it, redraw, done){
 /* opt.miss: words that were wrong in the check; opt.pre: straight after the cards, before the check;
    opt.after: the round is already closed, or the words came from the day test */
 var G_GOAL = 4, gTimer = null;
-var G_NAME = {mcq:'🎯 מה הפירוש', listen:'👂 לפי השמיעה', pic:'🖼️ לפי התמונה', rev:'🔁 מעברית לאנגלית', cloze:'📝 השלמת משפט', syn:'🧲 מילה קרובה', miss:'🧩 אותיות חסרות', tiles:'🧱 בונים את המילה', ctype:'✍️ כותבים במשפט', type:'✍️ כותבים מהזיכרון', recall:'🗣️ אומרים בקול'};
+var G_NAME = {mcq:'🎯 מה הפירוש', listen:'👂 לפי השמיעה', pic:'🖼️ לפי התמונה', rev:'🔁 מעברית לאנגלית', cloze:'📝 השלמת משפט', syn:'🧲 מילה קרובה', ctype:'✍️ כותבים במשפט', type:'✍️ כותבים מהזיכרון', recall:'🗣️ אומרים בקול'};
 function gotTick(deckId, w){ var o = deckRec(deckId).ok; return !!(o && o.d===todayStr() && o.w.indexOf(w)>=0); }
 function startCoach(deckId, words, opt){
   opt = opt||{};
@@ -8610,10 +8598,10 @@ function coachFill(c){
   return shuffle(f.filter(function(w){ return c.last.slice(-2).indexOf(w)<0; }));
 }
 function coachPool(w, lv){
-  var v = vocByWord(w), t = canTile(w);
+  var v = vocByWord(w);
   if(lv===0) return ["mcq","pic"].concat(canListen()?["listen"]:[]);
   if(lv===1) return ["rev","cloze"].concat(synFor(v)?["syn"]:[]);
-  if(lv===2) return t ? ["miss","tiles"] : ["cloze","recall"];
+  if(lv===2) return ["cloze","rev","recall"];
   return ["ctype","recall"];
 }
 function coachNext(c){
@@ -8704,6 +8692,7 @@ function renderCoach(container){
   }
   var inner = '', bar = '', ask = false, it = null, go = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
   var name = function(t){ return '<div class="g-name">'+t+'</div>'; };
+  if(c.item && !c.item.done && (c.item.t==="tiles" || c.item.t==="miss")) c.item = makeItem(c.item.w, "recall"); /* saved before the letter games were removed */
   if(c.phase==="drill" && !c.item) coachNext(c);
   if(c.phase==="intro"){
     var v = vocByWord(c.words[c.i]);
@@ -8725,7 +8714,7 @@ function renderCoach(container){
       return '<button class="match-card '+(up ? (k.s==="e"?'en':'he')+(ok?' matched':bad?' wrongflash':' flipped') : 'hidden')+'" data-mm="'+i+'" '+(ok?'disabled':'')+(up?'':' aria-label="קלף הפוך"')+'>'+(up ? (k.s==="e" ? esc(k.w) : bidiText(heParts(vocByWord(k.w).he)[0] || vocByWord(k.w).he)) : '?')+'</button>'; }).join('')+'</div>';
     if(fin) bar = go;
   } else if(c.phase==="drill"){
-    it = c.item; inner = name(it.fill ? '🔄 חזרה קצרה' : G_NAME[it.t])+itemHTML(it); ask = !it.done && !/type$/.test(it.t);
+    it = c.item; inner = name(it.fill ? '🔄 חזרה קצרה' : (G_NAME[it.t]||''))+itemHTML(it); ask = !it.done && !/type$/.test(it.t);
     if(it.done) bar = go;
   } else if(c.phase==="flash"){
     it = c.fl[c.fi]; ask = !it.done;
@@ -8788,7 +8777,7 @@ function dayTestWords(){
 }
 function startDayTest(full){
   var p = dayTestWords(), n = full ? p.all : Math.min(20, p.all), h = p.hard.slice(0, full ? p.all : Math.max(12, n-p.rest.length));
-  var ws = shuffle(h.concat(p.rest).slice(0,n)), kinds = ["rev","tiles","cloze","mcq"]; if(canListen()) kinds.push("listen");
+  var ws = shuffle(h.concat(p.rest).slice(0,n)), kinds = ["rev","cloze","mcq"]; if(canListen()) kinds.push("listen");
   vocabState.dt = {phase:"q", i:0, items:ws.map(function(w,i){ return makeItem(w, kinds[i%kinds.length]); })}; quizPane = true;
 }
 function renderDayTest(container){
