@@ -6429,6 +6429,12 @@ function loadCourse(cid){
 function cleanHTML(h){
   return String(h===undefined||h===null ? '' : h).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'').replace(/javascript:/gi,'');
 }
+/* a typed number counts by its value: "78.40", "78.4%" and "78.4 אחוז" are the same answer, and so are "1,000" and "1000" */
+function ansNum(s){
+  var t = normAns(s).replace(/[\u200e\u200f\u2066-\u2069]/g,'').replace(/אחוזים|אחוז|ש"?ח|שקלים|שקל|דולרים|דולר|[₪$%]/g,'').replace(/\s+/g,'').replace(/^\+/,'').replace(/^−/,'-');
+  if(!/^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(t)) return null;
+  return parseFloat(t.replace(/,/g,''));
+}
 function normAns(s){ return String(s||'').replace(/[\u0591-\u05C7]/g,'').replace(/[״"׳'`]/g,'').replace(/\s+/g,' ').trim().replace(/[.,!?;:]+$/,'').trim().toLowerCase(); }
 function courseHTML(cid){
   var meta = COURSES[cid];
@@ -6549,7 +6555,7 @@ function wireCourse(root, cid){
   root.querySelectorAll('[data-cex-reset]').forEach(function(b){ b.onclick=function(){ delete es[+b.getAttribute('data-cex-reset')]; scheduleSave(); courseRerender(); }; });
   function check(i){
     var inp = root.querySelector('[data-cin="'+i+'"]'); if(!inp || !inp.value.trim()) return;
-    var e = ex[i], v = normAns(inp.value), ok = (e.answers||[]).some(function(a){ return normAns(a)===v; });
+    var e = ex[i], v = normAns(inp.value), n = ansNum(inp.value), ok = (e.answers||[]).some(function(a){ var m = ansNum(a); return normAns(a)===v || (n!==null && m!==null && Math.abs(n-m)<1e-9); });
     es[i] = {val:inp.value, ok:ok}; if(ok) soundCorrect(); else soundWrong(); scheduleSave(); courseRerender();
   }
   root.querySelectorAll('[data-ccheck]').forEach(function(b){ b.onclick=function(){ check(+b.getAttribute('data-ccheck')); }; });
