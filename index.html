@@ -4405,8 +4405,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.26";
-var BUILD_ID = "20261214204627";
+var APP_VERSION = "1.27";
+var BUILD_ID = "20261216164855";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8604,17 +8604,18 @@ function wireItem(root, it, redraw, done){
 /* ---------- coach: many games on the words that did not sit, until every one has a tick ---------- */
 /* opt.miss: words that were wrong in the check; opt.pre: straight after the cards, before the check;
    opt.after: the round is already closed, or the words came from the day test */
-/* a circle per word: it gets its tick after right answers in G_GOAL different games (easy ones first, writing last),
-   and the practice ends only when every circle has its tick. A wrong answer takes nothing away; the word just comes back. */
-var G_GOAL = 4;
-var G_TIER = {mcq:0, pic:0, tf:0, listen:0, rev:1, cloze:1, recall:1, syn:1, type:2};
+/* a circle per word: after right answers in G_GOAL different games (easy ones first) the learner is asked whether the word sits;
+   only a yes gives the tick, a "not yet" asks for one more game. The practice ends only when every circle has its tick.
+   A wrong answer takes nothing away; the word just comes back. No typing: writing the words is not part of the practice. */
+var G_GOAL = 2;
+var G_TIER = {mcq:0, pic:0, tf:0, listen:0, rev:1, cloze:1, recall:1, syn:1};
 var G_NAME = {mcq:'🎯 מה הפירוש', listen:'👂 לפי השמיעה', pic:'🖼️ לפי התמונה', rev:'🔁 מעברית לאנגלית', cloze:'📝 השלמת משפט', syn:'🧲 מילה קרובה', ctype:'✍️ כותבים במשפט', type:'✍️ כותבים מהזיכרון', recall:'🗣️ אומרים בקול', tf:'⚡ נכון או לא נכון'};
 function gotTick(deckId, w){ var o = deckRec(deckId).ok; return !!(o && o.d===todayStr() && o.w.indexOf(w)>=0); }
 function startCoach(deckId, words, opt){
   opt = opt||{};
   var st = {}; words.forEach(function(w){ st[w] = {ok:[], bad:0, n:0, t:[]}; });
   vocabState.mode = "coach";
-  vocabState.coach = {v:4, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:"intro", i:0, n:0, last:[], lt:[]};
+  vocabState.coach = {v:5, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:"intro", i:0, n:0, last:[], lt:[]};
   gameWordOverride = null; quizPane = true;
 }
 function coachActive(c){ return c.words.filter(function(w){ return !c.ok[w] && !c.stop[w]; }); }
@@ -8627,13 +8628,16 @@ function canCloze(v){ return new RegExp("\\b"+v.w.replace(/[.*+?^${}()|[\]\\]/g,
 /* the games this word can be asked in */
 function coachKinds(w){
   var v = vocByWord(w);
-  return ["mcq","tf","rev","recall","type"].concat(v.img?["pic"]:[], canListen()?["listen"]:[], canCloze(v)?["cloze"]:[], synFor(v)?["syn"]:[]);
+  return ["mcq","tf","rev","recall"].concat(v.img?["pic"]:[], canListen()?["listen"]:[], canCloze(v)?["cloze"]:[], synFor(v)?["syn"]:[]);
 }
 function coachGot(c, w){ return (c.st[w].ok||[]).length; }
+function coachNeed(c, w){ return c.st[w].need || G_GOAL; }
 function coachNext(c){
   c.item = null;
   var need = coachActive(c);
   if(!need.length){ c.phase = "done"; return; }
+  var ready = need.filter(function(w){ return coachGot(c, w)>=coachNeed(c, w); });
+  if(ready.length){ c.phase = "confirm"; c.cf = ready[0]; return; }
   if(!c.mem && c.words.length>2 && need.length>1 && c.words.every(function(w){ return c.ok[w] || c.stop[w] || coachGot(c, w)>=1; })) return coachMem(c);
   var gap = need.length>2 ? 2 : 1, free = need.filter(function(w){ return c.last.slice(-gap).indexOf(w)<0; });
   if(!free.length){
@@ -8643,9 +8647,9 @@ function coachNext(c){
   }
   if(!c.item){
     var low = Math.min.apply(null, free.map(function(w){ return coachGot(c, w); })), w = shuffle(free.filter(function(x){ return coachGot(c, x)<=low+1; }))[0], s = c.st[w];
-    /* a game this word has not been right in yet, about as hard as its progress (easy first, writing last),
+    /* a game this word has not been right in yet, about as hard as its progress (recognising first, then recalling),
        the one it has met least, and not the one that was just on the screen */
-    var got = coachGot(c, w), aim = [0,1,1,2][Math.min(3, got)], score = {}, pool = shuffle(coachKinds(w).filter(function(t){ return s.ok.indexOf(t)<0; }));
+    var got = coachGot(c, w), aim = Math.min(1, got), score = {}, pool = shuffle(coachKinds(w).filter(function(t){ return s.ok.indexOf(t)<0; }));
     if(!pool.length) pool = shuffle(coachKinds(w));
     pool.forEach(function(t){ score[t] = Math.abs(G_TIER[t]-aim)*4 + s.t.filter(function(x){ return x===t; }).length*3 + (c.lt.indexOf(t)>=0 ? 1 : 0); });
     c.item = makeItem(w, pool.sort(function(a,b){ return score[a]-score[b]; })[0]);
@@ -8681,12 +8685,12 @@ function coachEnd(c, unsure){
   quizPane = c.back==="daytest"; vocabState.mode = c.back; vocabState.coach = null; vocabState.weakList = [];
 }
 var COACH_WHY = '<details style="margin-top:16px"><summary style="cursor:pointer; font-size:14px">למה דווקא ככה?</summary><div style="font-size:14px; line-height:1.65; color:var(--ink-700); margin-top:6px">'+
-  '<b>לשלוף, לא לקרוא.</b> להיזכר במילה מחזק אותה יותר מלקרוא אותה שוב.<br><b>עד שמצליחים, ואז עוצרים.</b> ארבע תשובות נכונות, כל אחת במשחק אחר, והמילה מקבלת ✓. התרגול נגמר רק כשלכל המילים יש ✓.<br><b>עם הפסקה באמצע.</b> מילה שטעית בה חוזרת רק אחרי מילים אחרות.<br><b>מהקל לקשה.</b> קודם לזהות, אחר כך להיזכר, ובסוף לכתוב מהזיכרון.<br><b>משחקים שונים.</b> כשמצליחים במילה בכמה דרכים שונות, יודעים אותה באמת ולא רק את המשחק.<br><b>וגם מחר.</b> מה שמחזיק באמת הוא לחזור בימים אחרים, ולכן המילים יחזרו מחר.'+
+  '<b>לשלוף, לא לקרוא.</b> להיזכר במילה מחזק אותה יותר מלקרוא אותה שוב.<br><b>עד שמצליחים, ואז עוצרים.</b> שתי תשובות נכונות, כל אחת במשחק אחר, ואז שאלה אחת: המילה יושבת? רק אחרי "כן" היא מקבלת ✓, ואחרי "עוד לא" מגיע עוד משחק. התרגול נגמר רק כשלכל המילים יש ✓.<br><b>עם הפסקה באמצע.</b> מילה שטעית בה חוזרת רק אחרי מילים אחרות.<br><b>מהקל לקשה.</b> קודם לזהות את המילה, ואחר כך להיזכר בה בעצמך.<br><b>משחקים שונים.</b> כשמצליחים במילה בכמה דרכים שונות, יודעים אותה באמת ולא רק את המשחק.<br><b>וגם מחר.</b> מה שמחזיק באמת הוא לחזור בימים אחרים, ולכן המילים יחזרו מחר.'+
   '<div style="margin-top:8px"><a href="https://journals.sagepub.com/doi/full/10.1177/09637214221100484" target="_blank" rel="noopener">מחקר על חזרה עד הצלחה</a> · <a href="https://www.purdue.edu/uns/x/2008a/080214KarpickeTest.html" target="_blank" rel="noopener">מחקר על שליפה</a> · <a href="https://link.springer.com/10.3758/s13421-019-00936-2" target="_blank" rel="noopener">מחקר על קישור יחד עם שליפה</a> · <a href="https://journals.sagepub.com/doi/10.1177/0963721417691356" target="_blank" rel="noopener">מחקר על אמירה בקול</a></div></div></details>';
 function coachTrack(c, cur){
   var n = c.words.filter(function(w){ return c.ok[w]; }).length;
   return '<div class="gt" role="img" aria-label="'+n+' מתוך '+c.words.length+' מילים קיבלו וי">'+c.words.map(function(w){
-    return c.ok[w] ? '<i class="ok'+(w===cur?' cur':'')+'">✓</i>' : c.stop[w] ? '<i style="--p:0%"><b style="display:grid; place-items:center; font-size:11px">⏸</b></i>' : '<i class="'+(w===cur?'cur':'')+'" style="--p:'+Math.round(100*Math.min(G_GOAL,coachGot(c, w))/G_GOAL)+'%"><b></b></i>'; }).join('')+
+    return c.ok[w] ? '<i class="ok'+(w===cur?' cur':'')+'">✓</i>' : c.stop[w] ? '<i style="--p:0%"><b style="display:grid; place-items:center; font-size:11px">⏸</b></i>' : '<i class="'+(w===cur?'cur':'')+'" style="--p:'+Math.round(100*Math.min(coachNeed(c, w),coachGot(c, w))/coachNeed(c, w))+'%"><b></b></i>'; }).join('')+
     '<span><b><bdi>'+n+'/'+c.words.length+'</bdi></b> קיבלו ✓</span></div>';
 }
 function renderCoach(container){
@@ -8696,13 +8700,16 @@ function renderCoach(container){
     c.v = 3; c.stop = {}; c.item = null; c.words.forEach(function(w){ c.st[w].lv = Math.min(2, c.st[w].lv); c.st[w].n = 0; });
     if(c.phase==="flash" || c.phase==="boss") c.phase = "drill";
   }
-  if(c.v!==3 && c.v!==4){ /* saved in the middle of an older version */
+  if(c.v!==3 && c.v!==4 && c.v!==5){ /* saved in the middle of an older version */
     c.v = 3; c.ok = {}; c.stop = {}; c.lt = []; c.item = null; c.words = c.all || c.words; c.words.forEach(function(w){ c.st[w] = c.st[w] || {lv:0, bad:0}; c.st[w].t = []; c.st[w].n = 0; c.st[w].lv = Math.min(2, c.st[w].lv); });
     if(c.phase!=="intro" && c.phase!=="pairs") c.phase = "drill";
   }
   if(c.v===3){ /* saved in 1.24 or 1.25: progress was counted another way, so the open words start their games again; a paused word is back */
     c.v = 4; c.stop = {}; c.words.forEach(function(w){ c.st[w] = c.st[w] || {bad:0, n:0, t:[]}; c.st[w].ok = []; c.st[w].t = c.st[w].t || []; });
     if(c.phase==="done" && coachActive(c).length){ c.phase = "drill"; c.item = null; }
+  }
+  if(c.v===4){ /* saved in 1.26: writing no longer counts, and a word that already has two games waits for the question */
+    c.v = 5; c.words.forEach(function(w){ var s = c.st[w]; s.ok = (s.ok||[]).filter(function(t){ return t!=="type" && t!=="ctype"; }); });
   }
   var left = coachActive(c), sit = c.words.length-left.length, title = c.deckId!==null ? 'סבב '+ringNumber(ringDecks(c.deckId), c.deckId)+' · משחקים' : 'משחקים אחרי המבחן';
   if(!quizPane){
@@ -8716,11 +8723,12 @@ function renderCoach(container){
   var inner = '', bar = '', ask = false, it = null, go = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
   var name = function(t){ return '<div class="g-name">'+t+'</div>'; };
   if(c.item && !c.item.done && (c.item.t==="tiles" || c.item.t==="miss")) c.item = makeItem(c.item.w, "recall"); /* saved before the letter games were removed */
-  if(c.item && !c.item.done && c.item.t==="ctype") c.item = makeItem(c.item.w, "type"); /* saved before the letter hint was removed */
+  if(c.item && !c.item.done && (c.item.t==="ctype" || c.item.t==="type")) c.item = makeItem(c.item.w, "recall"); /* saved before writing was removed */
+  if(c.phase==="confirm" && (!c.cf || c.ok[c.cf] || !c.st[c.cf])){ c.phase = "drill"; c.cf = null; c.item = null; }
   if(c.phase==="drill" && !c.item) coachNext(c);
   if(c.phase==="intro"){
     var v = vocByWord(c.words[c.i]);
-    inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת לחרוש עליה':c.words.length+' מילים לחרוש עליהן')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים. לכל מילה יש עיגול: 4 תשובות נכונות, כל אחת במשחק אחר, והעיגול מקבל ✓. מסיימים כשכל העיגולים ב־✓.</div>' : '')+
+    inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת לחרוש עליה':c.words.length+' מילים לחרוש עליהן')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים. לכל מילה יש עיגול: אחרי 2 תשובות נכונות, כל אחת במשחק אחר, אשאל אם המילה יושבת לך. אם כן, העיגול מקבל ✓. מסיימים כשכל העיגולים ב־✓.</div>' : '')+
       '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v)+(c.i===0?COACH_WHY:'');
     bar = '<button class="btn" id="co-say" style="flex:1" aria-label="להשמיע">🔊</button><button class="btn primary" id="co-next" style="flex:3">אמרתי בקול, הלאה</button>';
@@ -8737,6 +8745,11 @@ function renderCoach(container){
       var ok = m.ok.indexOf(k.w)>=0, up = ok || m.up.indexOf(i)>=0, bad = !ok && m.up.length===2 && up;
       return '<button class="match-card '+(up ? (k.s==="e"?'en':'he')+(ok?' matched':bad?' wrongflash':' flipped') : 'hidden')+'" data-mm="'+i+'" '+(ok?'disabled':'')+(up?'':' aria-label="קלף הפוך"')+'>'+(up ? (k.s==="e" ? esc(k.w) : bidiText(heParts(vocByWord(k.w).he)[0] || vocByWord(k.w).he)) : '?')+'</button>'; }).join('')+'</div>';
     if(fin) bar = go;
+  } else if(c.phase==="confirm"){
+    var cv = vocByWord(c.cf), cg = coachGot(c, c.cf);
+    inner = name('🤔 שאלה אחת')+'<div style="text-align:center"><img class="voc-photo" src="'+esc(cv.img)+'" alt="'+esc(cv.w)+'" data-emo="'+esc(cv.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(cv.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(cv.he)+'</div></div>'+
+      '<h2 style="text-align:center; margin:12px 0 4px">המילה הזאת יושבת לך?</h2><div class="hint" style="text-align:center; font-size:14px">הצלחת בה ב־<bdi>'+cg+'</bdi> משחקים שונים. כן, והעיגול מקבל ✓. עוד לא, ויגיע עוד משחק איתה.</div>';
+    bar = '<button class="btn" id="co-cf-no" style="flex:1">עוד לא</button><button class="btn primary" id="co-cf-yes" style="flex:2">✓ כן, יושבת</button>';
   } else if(c.phase==="drill"){
     it = c.item; inner = name(it.fill ? '🔄 חזרה קצרה' : (G_NAME[it.t]||''))+itemHTML(it); ask = !it.done && !/type$/.test(it.t);
     if(it.done) bar = go;
@@ -8748,14 +8761,15 @@ function renderCoach(container){
       '<div class="hint" style="text-align:center">'+(c.pre ? 'נשארה בדיקה קצרה על כל מילות הסבב, והסבב נסגר.' : c.after ? '' : 'המילים יחזרו אליך גם מחר, כדי לוודא שהן נשארו.')+'</div>';
     bar = '<button class="btn primary" id="co-done" style="flex:1">'+(c.pre ? 'לבדיקת הסבב' : 'לסיים')+'</button>';
   }
-  var pts = c.words.reduce(function(a,w){ return a+(c.ok[w] || c.stop[w] ? G_GOAL : Math.min(G_GOAL,coachGot(c, w))); },0), cur = c.phase==="intro" ? c.words[c.i] : it && !it.fill ? it.w : null;
-  container.innerHTML = roundPaneHTML(title, 100*pts/(G_GOAL*c.words.length), coachTrack(c, cur), inner, bar, ask); openPane(container, redraw); wireVocPhotoFallback(container);
+  var pts = c.words.reduce(function(a,w){ return a+(c.ok[w] || c.stop[w] ? 1 : Math.min(coachNeed(c, w),coachGot(c, w))/(coachNeed(c, w)+1)); },0), cur = c.phase==="intro" ? c.words[c.i] : c.phase==="confirm" ? c.cf : it && !it.fill ? it.w : null;
+  container.innerHTML = roundPaneHTML(title, 100*pts/c.words.length, coachTrack(c, cur), inner, bar, ask); openPane(container, redraw); wireVocPhotoFallback(container);
   if(it) wireItem(container, it, redraw, function(ok){
     if(it.fill) return;
     var s = c.st[it.w]; s.n = (s.n||0)+1;
     if(ok){ if(s.ok.indexOf(it.t)<0) s.ok.push(it.t); } else s.bad++;
-    if(s.ok.length>=G_GOAL && !c.ok[it.w]){ c.ok[it.w] = true; soundMastered(); }
   });
+  var cy = container.querySelector('#co-cf-yes'); if(cy) cy.onclick=function(){ c.ok[c.cf] = true; c.cf = null; soundMastered(); c.phase = "drill"; coachNext(c); redraw(); };
+  var cn = container.querySelector('#co-cf-no'); if(cn) cn.onclick=function(){ var s = c.st[c.cf]; s.need = coachGot(c, c.cf)+1; c.cf = null; c.phase = "drill"; coachNext(c); redraw(); };
   var say = container.querySelector('#co-say'); if(say) say.onclick=function(){ speak(c.words[c.i]); };
   var nx = container.querySelector('#co-next');
   if(nx) nx.onclick=function(){
