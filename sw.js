@@ -37,7 +37,7 @@ async function notifyClients(msg){
 var precaching = false;
 /* Saves every word photo and every course file (their drawings are inside them) for the modes this user has.
    Only what is missing or changed is fetched, and the page hears about it only when there is something to fetch. */
-var COURSE_OF = {psycho:"psycho", hebnum:"psycho", market:"market", devops:"devops", lab:"devops", speech:"speech", calm:"calm"};
+var COURSE_OF = {psycho:"psycho", hebnum:"psycho", market:"market", devops:"devops", lab:"devops", speech:"speech", calm:"calm", amirnet:"amirnet"};
 async function precacheAll(modes){
   if(precaching) return;
   precaching = true;

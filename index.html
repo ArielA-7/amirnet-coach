@@ -4405,8 +4405,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.27";
-var BUILD_ID = "20261216164855";
+var APP_VERSION = "1.28";
+var BUILD_ID = "20261216165748";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8407,7 +8407,17 @@ function buildDrillItem(word, forceToHebrew){
    so it's available for every word, not just the small curated SENTENCES bank. */
 /* Example sentence with the word itself in bold; other vocab words stay clickable. */
 /* Memory hint: ties the word to something already familiar (word family, synonym/antonym, loanword, common phrase). */
-function hintHTML(v){ return v && v.mn ? '<div class="mnemonic">🔗 '+bidiText(v.mn)+'</div>' : ''; }
+/* a memory tip per English word, in its own file (courses/amirnet_tips.json): loaded once at startup, saved for offline use */
+var enTips = null;
+function loadEnTips(){
+  if(enTips) return; enTips = {};
+  fetch("courses/amirnet_tips.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ enTips = j; }, function(){ enTips = null; });
+}
+function hintHTML(v){
+  if(!enTips) loadEnTips();
+  var t = v && enTips && enTips[v.w];
+  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '');
+}
 /* Hebrew translation of a word's example sentence (VOCAB.exh). */
 function exHeHTML(v, inline){
   if(!v || !v.exh) return '';
@@ -10151,6 +10161,7 @@ initPersistence(function(){
     }
   }
   if(!imported){ restoreUiSnapshot(); restoreSimRun(); render(); }
+  loadEnTips();
 });
 
 })();
