@@ -4405,7 +4405,7 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.25";
+var APP_VERSION = "1.26";
 var BUILD_ID = "20261214204627";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
@@ -5439,7 +5439,6 @@ function gamesMenuHTML(){
     '<div class="choice-grid">'+
       '<div class="choice" data-game="match"><div class="t">🧠 זיכרון קלפים</div><div class="d">למצוא זוגות מילה-תרגום</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
-      '<div class="choice" data-game="spell"><div class="t">⌨️ השלמת אותיות</div><div class="d">לכתוב את המילה באנגלית</div></div>'+
       '<div class="choice" data-game="tf"><div class="t">✅ אמת או שקר</div><div class="d">60 שניות: מילה + תרגום — נכון או לא?'+bestTxt('tf')+'</div></div>'+
       '<div class="choice" data-game="syn"><div class="t">🔁 נרדפות והפכים</div><div class="d">מילה נרדפת, הפך ויוצא דופן</div></div>'+
       '<div class="choice" data-game="survival"><div class="t">❤️ הישרדות</div><div class="d">שאלות מעורבות עד 3 טעויות, השעון מתקצר'+bestTxt('survival')+'</div></div>'+
@@ -8408,17 +8407,7 @@ function buildDrillItem(word, forceToHebrew){
    so it's available for every word, not just the small curated SENTENCES bank. */
 /* Example sentence with the word itself in bold; other vocab words stay clickable. */
 /* Memory hint: ties the word to something already familiar (word family, synonym/antonym, loanword, common phrase). */
-/* a memory tip per English word, in its own file (courses/amirnet_tips.json): loaded once at startup, saved for offline use */
-var enTips = null;
-function loadEnTips(){
-  if(enTips) return; enTips = {};
-  fetch("courses/amirnet_tips.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ enTips = j; }, function(){ enTips = null; });
-}
-function hintHTML(v){
-  if(!enTips) loadEnTips();
-  var t = v && enTips && enTips[v.w];
-  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '');
-}
+function hintHTML(v){ return v && v.mn ? '<div class="mnemonic">🔗 '+bidiText(v.mn)+'</div>' : ''; }
 /* Hebrew translation of a word's example sentence (VOCAB.exh). */
 function exHeHTML(v, inline){
   if(!v || !v.exh) return '';
@@ -8615,16 +8604,17 @@ function wireItem(root, it, redraw, done){
 /* ---------- coach: many games on the words that did not sit, until every one has a tick ---------- */
 /* opt.miss: words that were wrong in the check; opt.pre: straight after the cards, before the check;
    opt.after: the round is already closed, or the words came from the day test */
-/* three right answers, each harder than the one before, and the word is out with a tick.
-   A word that still fails after G_MAX questions rests for today and comes back tomorrow. */
-var G_GOAL = 3, G_MAX = 8;
+/* a circle per word: it gets its tick after right answers in G_GOAL different games (easy ones first, writing last),
+   and the practice ends only when every circle has its tick. A wrong answer takes nothing away; the word just comes back. */
+var G_GOAL = 4;
+var G_TIER = {mcq:0, pic:0, tf:0, listen:0, rev:1, cloze:1, recall:1, syn:1, type:2};
 var G_NAME = {mcq:'🎯 מה הפירוש', listen:'👂 לפי השמיעה', pic:'🖼️ לפי התמונה', rev:'🔁 מעברית לאנגלית', cloze:'📝 השלמת משפט', syn:'🧲 מילה קרובה', ctype:'✍️ כותבים במשפט', type:'✍️ כותבים מהזיכרון', recall:'🗣️ אומרים בקול', tf:'⚡ נכון או לא נכון'};
 function gotTick(deckId, w){ var o = deckRec(deckId).ok; return !!(o && o.d===todayStr() && o.w.indexOf(w)>=0); }
 function startCoach(deckId, words, opt){
   opt = opt||{};
-  var st = {}; words.forEach(function(w){ st[w] = {lv:0, bad:0, n:0, t:[]}; });
+  var st = {}; words.forEach(function(w){ st[w] = {ok:[], bad:0, n:0, t:[]}; });
   vocabState.mode = "coach";
-  vocabState.coach = {v:3, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:"intro", i:0, n:0, last:[], lt:[]};
+  vocabState.coach = {v:4, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:"intro", i:0, n:0, last:[], lt:[]};
   gameWordOverride = null; quizPane = true;
 }
 function coachActive(c){ return c.words.filter(function(w){ return !c.ok[w] && !c.stop[w]; }); }
@@ -8633,16 +8623,18 @@ function coachFill(c){
   var f = (c.deckId!==null ? DECKS[c.deckId].words.map(function(v){ return v.w; }) : []).filter(function(w){ return c.words.indexOf(w)<0; }).concat(c.words.filter(function(w){ return !!c.ok[w]; }));
   return shuffle(f.filter(function(w){ return c.last.slice(-2).indexOf(w)<0; }));
 }
-function coachPool(w, lv){
-  if(lv===0) return ["mcq","pic","tf"].concat(canListen()?["listen"]:[]);
-  if(lv===1) return ["rev","cloze","recall"].concat(synFor(vocByWord(w))?["syn"]:[]);
-  return ["type","ctype"];
+function canCloze(v){ return new RegExp("\\b"+v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\w*\\b","i").test(v.ex||""); }
+/* the games this word can be asked in */
+function coachKinds(w){
+  var v = vocByWord(w);
+  return ["mcq","tf","rev","recall","type"].concat(v.img?["pic"]:[], canListen()?["listen"]:[], canCloze(v)?["cloze"]:[], synFor(v)?["syn"]:[]);
 }
+function coachGot(c, w){ return (c.st[w].ok||[]).length; }
 function coachNext(c){
   c.item = null;
   var need = coachActive(c);
   if(!need.length){ c.phase = "done"; return; }
-  if(!c.mem && c.words.length>2 && need.length>1 && c.words.every(function(w){ return c.ok[w] || c.stop[w] || c.st[w].lv>=1; })) return coachMem(c);
+  if(!c.mem && c.words.length>2 && need.length>1 && c.words.every(function(w){ return c.ok[w] || c.stop[w] || coachGot(c, w)>=1; })) return coachMem(c);
   var gap = need.length>2 ? 2 : 1, free = need.filter(function(w){ return c.last.slice(-gap).indexOf(w)<0; });
   if(!free.length){
     var fill = coachFill(c);
@@ -8650,10 +8642,12 @@ function coachNext(c){
     else { free = need.filter(function(w){ return c.last[c.last.length-1]!==w; }); if(!free.length) free = need; }
   }
   if(!c.item){
-    var low = Math.min.apply(null, free.map(function(w){ return c.st[w].lv; })), w = shuffle(free.filter(function(x){ return c.st[x].lv<=low+1; }))[0], s = c.st[w];
-    /* the kind this word has met least, and not the one that was just on the screen */
-    var score = {}, pool = shuffle(coachPool(w, s.lv));
-    pool.forEach(function(t){ score[t] = s.t.filter(function(x){ return x===t; }).length*3 + (c.lt.indexOf(t)>=0 ? 1 : 0); });
+    var low = Math.min.apply(null, free.map(function(w){ return coachGot(c, w); })), w = shuffle(free.filter(function(x){ return coachGot(c, x)<=low+1; }))[0], s = c.st[w];
+    /* a game this word has not been right in yet, about as hard as its progress (easy first, writing last),
+       the one it has met least, and not the one that was just on the screen */
+    var got = coachGot(c, w), aim = [0,1,1,2][Math.min(3, got)], score = {}, pool = shuffle(coachKinds(w).filter(function(t){ return s.ok.indexOf(t)<0; }));
+    if(!pool.length) pool = shuffle(coachKinds(w));
+    pool.forEach(function(t){ score[t] = Math.abs(G_TIER[t]-aim)*4 + s.t.filter(function(x){ return x===t; }).length*3 + (c.lt.indexOf(t)>=0 ? 1 : 0); });
     c.item = makeItem(w, pool.sort(function(a,b){ return score[a]-score[b]; })[0]);
     s.t.push(c.item.t); c.lt = c.lt.concat([c.item.t]).slice(-2);
   }
@@ -8687,12 +8681,12 @@ function coachEnd(c, unsure){
   quizPane = c.back==="daytest"; vocabState.mode = c.back; vocabState.coach = null; vocabState.weakList = [];
 }
 var COACH_WHY = '<details style="margin-top:16px"><summary style="cursor:pointer; font-size:14px">למה דווקא ככה?</summary><div style="font-size:14px; line-height:1.65; color:var(--ink-700); margin-top:6px">'+
-  '<b>לשלוף, לא לקרוא.</b> להיזכר במילה מחזק אותה יותר מלקרוא אותה שוב.<br><b>עד שמצליחים, ואז עוצרים.</b> שלוש תשובות נכונות, כל אחת קשה מהקודמת, והמילה יוצאת עם ✓. מילה שלא נכנסת היום נחה וחוזרת מחר.<br><b>עם הפסקה באמצע.</b> מילה שטעית בה חוזרת רק אחרי מילים אחרות.<br><b>מהקל לקשה.</b> קודם לזהות, אחר כך להשלים, ובסוף לכתוב מהזיכרון.<br><b>קישור ותמונה.</b> רמז בעברית יחד עם שליפה עוזר לזכור לאורך זמן.<br><b>וגם מחר.</b> מה שמחזיק באמת הוא לחזור בימים אחרים, ולכן המילים יחזרו מחר.'+
+  '<b>לשלוף, לא לקרוא.</b> להיזכר במילה מחזק אותה יותר מלקרוא אותה שוב.<br><b>עד שמצליחים, ואז עוצרים.</b> ארבע תשובות נכונות, כל אחת במשחק אחר, והמילה מקבלת ✓. התרגול נגמר רק כשלכל המילים יש ✓.<br><b>עם הפסקה באמצע.</b> מילה שטעית בה חוזרת רק אחרי מילים אחרות.<br><b>מהקל לקשה.</b> קודם לזהות, אחר כך להיזכר, ובסוף לכתוב מהזיכרון.<br><b>משחקים שונים.</b> כשמצליחים במילה בכמה דרכים שונות, יודעים אותה באמת ולא רק את המשחק.<br><b>וגם מחר.</b> מה שמחזיק באמת הוא לחזור בימים אחרים, ולכן המילים יחזרו מחר.'+
   '<div style="margin-top:8px"><a href="https://journals.sagepub.com/doi/full/10.1177/09637214221100484" target="_blank" rel="noopener">מחקר על חזרה עד הצלחה</a> · <a href="https://www.purdue.edu/uns/x/2008a/080214KarpickeTest.html" target="_blank" rel="noopener">מחקר על שליפה</a> · <a href="https://link.springer.com/10.3758/s13421-019-00936-2" target="_blank" rel="noopener">מחקר על קישור יחד עם שליפה</a> · <a href="https://journals.sagepub.com/doi/10.1177/0963721417691356" target="_blank" rel="noopener">מחקר על אמירה בקול</a></div></div></details>';
 function coachTrack(c, cur){
   var n = c.words.filter(function(w){ return c.ok[w]; }).length;
   return '<div class="gt" role="img" aria-label="'+n+' מתוך '+c.words.length+' מילים קיבלו וי">'+c.words.map(function(w){
-    return c.ok[w] ? '<i class="ok'+(w===cur?' cur':'')+'">✓</i>' : c.stop[w] ? '<i style="--p:0%"><b style="display:grid; place-items:center; font-size:11px">⏸</b></i>' : '<i class="'+(w===cur?'cur':'')+'" style="--p:'+Math.round(100*Math.min(G_GOAL,c.st[w].lv)/G_GOAL)+'%"><b></b></i>'; }).join('')+
+    return c.ok[w] ? '<i class="ok'+(w===cur?' cur':'')+'">✓</i>' : c.stop[w] ? '<i style="--p:0%"><b style="display:grid; place-items:center; font-size:11px">⏸</b></i>' : '<i class="'+(w===cur?'cur':'')+'" style="--p:'+Math.round(100*Math.min(G_GOAL,coachGot(c, w))/G_GOAL)+'%"><b></b></i>'; }).join('')+
     '<span><b><bdi>'+n+'/'+c.words.length+'</bdi></b> קיבלו ✓</span></div>';
 }
 function renderCoach(container){
@@ -8702,9 +8696,13 @@ function renderCoach(container){
     c.v = 3; c.stop = {}; c.item = null; c.words.forEach(function(w){ c.st[w].lv = Math.min(2, c.st[w].lv); c.st[w].n = 0; });
     if(c.phase==="flash" || c.phase==="boss") c.phase = "drill";
   }
-  if(c.v!==3){ /* saved in the middle of the previous version */
+  if(c.v!==3 && c.v!==4){ /* saved in the middle of an older version */
     c.v = 3; c.ok = {}; c.stop = {}; c.lt = []; c.item = null; c.words = c.all || c.words; c.words.forEach(function(w){ c.st[w] = c.st[w] || {lv:0, bad:0}; c.st[w].t = []; c.st[w].n = 0; c.st[w].lv = Math.min(2, c.st[w].lv); });
     if(c.phase!=="intro" && c.phase!=="pairs") c.phase = "drill";
+  }
+  if(c.v===3){ /* saved in 1.24 or 1.25: progress was counted another way, so the open words start their games again; a paused word is back */
+    c.v = 4; c.stop = {}; c.words.forEach(function(w){ c.st[w] = c.st[w] || {bad:0, n:0, t:[]}; c.st[w].ok = []; c.st[w].t = c.st[w].t || []; });
+    if(c.phase==="done" && coachActive(c).length){ c.phase = "drill"; c.item = null; }
   }
   var left = coachActive(c), sit = c.words.length-left.length, title = c.deckId!==null ? 'סבב '+ringNumber(ringDecks(c.deckId), c.deckId)+' · משחקים' : 'משחקים אחרי המבחן';
   if(!quizPane){
@@ -8718,10 +8716,11 @@ function renderCoach(container){
   var inner = '', bar = '', ask = false, it = null, go = '<button class="btn primary" id="co-next" style="flex:1">המשך</button>';
   var name = function(t){ return '<div class="g-name">'+t+'</div>'; };
   if(c.item && !c.item.done && (c.item.t==="tiles" || c.item.t==="miss")) c.item = makeItem(c.item.w, "recall"); /* saved before the letter games were removed */
+  if(c.item && !c.item.done && c.item.t==="ctype") c.item = makeItem(c.item.w, "type"); /* saved before the letter hint was removed */
   if(c.phase==="drill" && !c.item) coachNext(c);
   if(c.phase==="intro"){
     var v = vocByWord(c.words[c.i]);
-    inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת לחרוש עליה':c.words.length+' מילים לחרוש עליהן')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים. שלוש תשובות נכונות, והמילה יוצאת.</div>' : '')+
+    inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת לחרוש עליה':c.words.length+' מילים לחרוש עליהן')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים. לכל מילה יש עיגול: 4 תשובות נכונות, כל אחת במשחק אחר, והעיגול מקבל ✓. מסיימים כשכל העיגולים ב־✓.</div>' : '')+
       '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v)+(c.i===0?COACH_WHY:'');
     bar = '<button class="btn" id="co-say" style="flex:1" aria-label="להשמיע">🔊</button><button class="btn primary" id="co-next" style="flex:3">אמרתי בקול, הלאה</button>';
@@ -8749,13 +8748,13 @@ function renderCoach(container){
       '<div class="hint" style="text-align:center">'+(c.pre ? 'נשארה בדיקה קצרה על כל מילות הסבב, והסבב נסגר.' : c.after ? '' : 'המילים יחזרו אליך גם מחר, כדי לוודא שהן נשארו.')+'</div>';
     bar = '<button class="btn primary" id="co-done" style="flex:1">'+(c.pre ? 'לבדיקת הסבב' : 'לסיים')+'</button>';
   }
-  var pts = c.words.reduce(function(a,w){ return a+(c.ok[w] || c.stop[w] ? G_GOAL : Math.min(G_GOAL,c.st[w].lv)); },0), cur = c.phase==="intro" ? c.words[c.i] : it && !it.fill ? it.w : null;
+  var pts = c.words.reduce(function(a,w){ return a+(c.ok[w] || c.stop[w] ? G_GOAL : Math.min(G_GOAL,coachGot(c, w))); },0), cur = c.phase==="intro" ? c.words[c.i] : it && !it.fill ? it.w : null;
   container.innerHTML = roundPaneHTML(title, 100*pts/(G_GOAL*c.words.length), coachTrack(c, cur), inner, bar, ask); openPane(container, redraw); wireVocPhotoFallback(container);
   if(it) wireItem(container, it, redraw, function(ok){
     if(it.fill) return;
     var s = c.st[it.w]; s.n = (s.n||0)+1;
-    if(ok) s.lv++; else { s.lv = Math.max(0, s.lv-1); s.bad++; }
-    if(s.lv>=G_GOAL){ c.ok[it.w] = true; soundMastered(); } else if(s.n>=G_MAX) c.stop[it.w] = true;
+    if(ok){ if(s.ok.indexOf(it.t)<0) s.ok.push(it.t); } else s.bad++;
+    if(s.ok.length>=G_GOAL && !c.ok[it.w]){ c.ok[it.w] = true; soundMastered(); }
   });
   var say = container.querySelector('#co-say'); if(say) say.onclick=function(){ speak(c.words[c.i]); };
   var nx = container.querySelector('#co-next');
@@ -10138,7 +10137,6 @@ initPersistence(function(){
     }
   }
   if(!imported){ restoreUiSnapshot(); restoreSimRun(); render(); }
-  loadEnTips();
 });
 
 })();
