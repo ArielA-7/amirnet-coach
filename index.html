@@ -402,8 +402,6 @@
   .g-name{text-align:center; font-size:13.5px; font-weight:700; color:var(--ink-700); margin-bottom:10px;}
   .g-type{width:100%; box-sizing:border-box; min-height:56px; font:700 24px var(--font-body); text-align:center; border-radius:14px; border:2px solid var(--line-strong); background:var(--paper-raised); color:var(--ink-900); direction:ltr;}
   .g-type:focus{border-color:var(--accent); outline:none;}
-  .mm{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}
-  .mm .match-card{width:100%; min-height:84px; aspect-ratio:auto; font-size:14px; padding:4px; overflow-wrap:anywhere;}
   .g-done{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:14px 0;}
   .g-done div{background:var(--good-soft); color:var(--good-ink); border-radius:12px; padding:8px 10px; text-align:center; overflow-wrap:anywhere; min-width:0;}
   .g-done small{display:block; color:var(--ink-700);}
@@ -4405,8 +4403,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.33";
-var BUILD_ID = "20261217080917";
+var APP_VERSION = "1.34";
+var BUILD_ID = "20261217093508";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8657,7 +8655,7 @@ function canCloze(v){ return new RegExp("\\b"+v.w.replace(/[.*+?^${}()|[\]\\]/g,
 /* the games this word can be asked in */
 function coachKinds(w){
   var v = vocByWord(w);
-  return ["mcq","tf","rev","recall"].concat(v.img?["pic"]:[], canListen()?["listen"]:[], canCloze(v)?["cloze"]:[], synFor(v)?["syn"]:[]);
+  return ["mcq","tf","rev","recall"].concat(canListen()?["listen"]:[], canCloze(v)?["cloze"]:[], synFor(v)?["syn"]:[]);
 }
 function coachGot(c, w){ return (c.st[w].ok||[]).length; }
 function coachNeed(c, w){ return c.st[w].need || G_GOAL; }
@@ -8667,7 +8665,6 @@ function coachNext(c){
   if(!need.length){ c.phase = "done"; return; }
   var ready = need.filter(function(w){ return coachGot(c, w)>=coachNeed(c, w); });
   if(ready.length){ c.phase = "confirm"; c.cf = ready[0]; return; }
-  if(!c.mem && c.words.length>2 && need.length>1 && c.words.every(function(w){ return c.ok[w] || c.stop[w] || coachGot(c, w)>=1; })) return coachMem(c);
   var gap = need.length>2 ? 2 : 1, free = need.filter(function(w){ return c.last.slice(-gap).indexOf(w)<0; });
   if(!free.length){
     var fill = coachFill(c);
@@ -8694,11 +8691,6 @@ function padWords(c, n){
 function coachPairs(c){
   var ws = padWords(c, Math.max(4, Math.min(5, c.words.length)));
   c.phase = "pairs"; c.pr = {l:shuffle(ws.slice()), r:shuffle(ws.slice()), ok:[], pick:null, bad:null};
-}
-function coachMem(c){
-  var ws = padWords(c, c.words.length<=3 ? 3 : 6), k = [];
-  ws.forEach(function(w){ k.push({w:w, s:"e"}); k.push({w:w, s:"h"}); });
-  c.phase = "mem"; c.mem = {k:shuffle(k), up:[], ok:[], n:0};
 }
 function coachEnd(c, unsure){
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
@@ -8753,6 +8745,8 @@ function renderCoach(container){
   var name = function(t){ return '<div class="g-name">'+t+'</div>'; };
   if(c.item && !c.item.done && (c.item.t==="tiles" || c.item.t==="miss")) c.item = makeItem(c.item.w, "recall"); /* saved before the letter games were removed */
   if(c.item && !c.item.done && (c.item.t==="ctype" || c.item.t==="type")) c.item = makeItem(c.item.w, "recall"); /* saved before writing was removed */
+  if(c.item && !c.item.done && c.item.t==="pic") c.item = makeItem(c.item.w, "mcq"); /* saved before the picture game was removed */
+  if(c.phase==="mem"){ c.phase = "drill"; c.item = null; } /* saved before the memory card game was removed */
   if(c.phase==="confirm" && (!c.cf || c.ok[c.cf] || !c.st[c.cf])){ c.phase = "drill"; c.cf = null; c.item = null; }
   if(c.phase==="drill" && !c.item) coachNext(c);
   if(c.phase==="intro"){
@@ -8768,12 +8762,6 @@ function renderCoach(container){
       return '<button class="match-card '+(side==="l"?'en':'he')+(p.ok.indexOf(w)>=0?' matched':on?' flipped':bad?' wrongflash':'')+'" data-pr="'+side+'" data-pw="'+esc(w)+'" '+(p.ok.indexOf(w)>=0?'disabled':'')+'>'+(side==="l"?esc(w):bidiText(vocByWord(w).he))+'</button>'; }).join('')+'</div>'; };
     inner = name('🔗 זוגות')+'<h2 style="text-align:center; margin:4px 0 12px">חבר מילה לפירוש</h2><div class="pr" dir="ltr">'+col(p.l,"l")+col(p.r,"r")+'</div>';
     if(all) bar = go;
-  } else if(c.phase==="mem"){
-    var m = c.mem, fin = m.ok.length*2===m.k.length;
-    inner = name('🃏 משחק הזיכרון')+'<div class="hint" style="text-align:center; font-size:14px; margin-bottom:12px">'+(fin ? 'מצאת את כל הזוגות ב־'+m.n+' ניסיונות.' : 'הפוך שני קלפים ומצא מילה והפירוש שלה.')+'</div><div class="mm">'+m.k.map(function(k, i){
-      var ok = m.ok.indexOf(k.w)>=0, up = ok || m.up.indexOf(i)>=0, bad = !ok && m.up.length===2 && up;
-      return '<button class="match-card '+(up ? (k.s==="e"?'en':'he')+(ok?' matched':bad?' wrongflash':' flipped') : 'hidden')+'" data-mm="'+i+'" '+(ok?'disabled':'')+(up?'':' aria-label="קלף הפוך"')+'>'+(up ? (k.s==="e" ? esc(k.w) : bidiText(heParts(vocByWord(k.w).he)[0] || vocByWord(k.w).he)) : '?')+'</button>'; }).join('')+'</div>';
-    if(fin) bar = go;
   } else if(c.phase==="confirm"){
     var cv = vocByWord(c.cf), cg = coachGot(c, c.cf);
     inner = name('🤔 שאלה אחת')+'<div style="text-align:center"><img class="voc-photo" src="'+esc(cv.img)+'" alt="'+esc(cv.w)+'" data-emo="'+esc(cv.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(cv.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(cv.he)+'</div></div>'+
@@ -8803,7 +8791,7 @@ function renderCoach(container){
   var nx = container.querySelector('#co-next');
   if(nx) nx.onclick=function(){
     if(c.phase==="intro"){ c.i++; if(c.i>=c.words.length) coachPairs(c); }
-    else if(c.phase==="pairs" || c.phase==="mem"){ c.phase = "drill"; c.item = null; }
+    else if(c.phase==="pairs"){ c.phase = "drill"; c.item = null; }
     else if(c.phase==="drill") coachNext(c);
     redraw();
   };
@@ -8812,12 +8800,6 @@ function renderCoach(container){
     if(!p.pick || p.pick.s===s) p.pick = {s:s, w:w};
     else { if(p.pick.w===w){ p.ok.push(w); soundCorrect(); } else { p.bad = {}; p.bad[s] = w; p.bad[p.pick.s] = p.pick.w; soundWrong(); } p.pick = null; }
     if(s==="l") speak(w); redraw();
-  }; });
-  container.querySelectorAll('[data-mm]').forEach(function(b){ b.onclick=function(){
-    var m = c.mem, i = +b.getAttribute('data-mm'); if(m.up.length===2) m.up = []; else if(m.up[0]===i) return;
-    m.up.push(i); if(m.k[i].s==="e") speak(m.k[i].w);
-    if(m.up.length===2){ m.n++; if(m.k[m.up[0]].w===m.k[i].w){ m.ok.push(m.k[i].w); m.up = []; soundCorrect(); } else soundWrong(); }
-    redraw();
   }; });
   var dn = container.querySelector('#co-done'); if(dn) dn.onclick=function(){ coachEnd(c, []); render(); };
 }
