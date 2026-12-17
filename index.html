@@ -4405,8 +4405,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.30";
-var BUILD_ID = "20261216214842";
+var APP_VERSION = "1.31";
+var BUILD_ID = "20261217063742";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -4972,12 +4972,19 @@ function decksLearnedTodayIds(){
    decks doesn't move the goalposts. */
 /* all the words are learned a full week before the exam; that last week is for review and simulations */
 var WORDS_DONE_DAYS_BEFORE = 7;
+/* Friday and Saturday carry twice the new words of a regular day. Days before
+   WEEKEND_X2_FROM keep the even split they were planned with, so past days and
+   their "יום N סבב K" labels don't move. */
+var WEEKEND_X2_FROM = "2026-12-17";
+function wordDayWeight(dt){ var g = new Date(dt+"T00:00:00").getDay(); return (g===5 || g===6) ? 2 : 1; }
+function wordDaysWeightFrom(dt){ var w = 0; for(var d=dt; dayDiff(d, S.examDate)>WORDS_DONE_DAYS_BEFORE; d=addDays(d,1)) w += wordDayWeight(d); return w; }
 function decksNeededToday(){
   var learned = 0;
   for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)==="learned") learned++; }
   var remainingAtStart = DECKS.length - learned + decksLearnedTodayIds().length;
   if(remainingAtStart<=0) return 0;
-  return Math.max(1, Math.ceil(remainingAtStart / Math.max(1, daysLeft()-WORDS_DONE_DAYS_BEFORE)));
+  var t = todayStr(), w = wordDayWeight(t);
+  return Math.max(1, Math.ceil(remainingAtStart * w / Math.max(w, wordDaysWeightFrom(t))));
 }
 /* Review-type steps leave no trace once done (their word lists empty out), so
    record which ones were completed today to keep them listed as done. */
@@ -5319,7 +5326,7 @@ function introducedWords(){
    "round" (סבב). So "יום 3 סבב 4" is always the same 8 words, whenever you study them. */
 var _roundCache = {key:null, val:null};
 function roundMap(){
-  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE;
+  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE+"|"+WEEKEND_X2_FROM;
   if(_roundCache.key===key) return _roundCache.val;
   var byDate = wordsByDateInfo().byDate;
   var dates = Object.keys(byDate).sort();
@@ -7454,7 +7461,7 @@ function avgQuizScore(){
 
 /* ============================== TIMELINE ============================== */
 
-/* Spreads ALL decks evenly across every non-taper CALENDAR day from the plan's
+/* Spreads ALL decks across every non-taper CALENDAR day (Friday and Saturday count double, see WEEKEND_X2_FROM) from the plan's
    start to the exam (minus the 2-day taper window) — not just 1 deck/day, since
    that pace would leave most of the 3601-word curriculum uncovered by the exam.
    Matches decksNeededToday()'s "finish everything in time" goal. Days where
@@ -7470,12 +7477,18 @@ function wordsByDateInfo(){
   var n = days.length || 1;
   var dayDeckIds = {};
   var assigned = 0;
+  var take = function(dt, targetCum){ var ids = []; for(var id=assigned; id<targetCum; id++) ids.push(id); assigned = Math.max(assigned, targetCum); dayDeckIds[dt] = ids; };
+  /* before WEEKEND_X2_FROM: the even split those days were planned with */
+  var from = days.length;
   days.forEach(function(dt, i){
-    var targetCum = Math.min(totalDecks, Math.round(totalDecks*(i+1)/n));
-    var ids = [];
-    for(var id=assigned; id<targetCum; id++) ids.push(id);
-    assigned = targetCum;
-    dayDeckIds[dt] = ids;
+    if(dt>=WEEKEND_X2_FROM){ if(from===days.length) from = i; return; }
+    take(dt, Math.min(totalDecks, Math.round(totalDecks*(i+1)/n)));
+  });
+  /* from then on: what is left, with Friday and Saturday weighing twice a regular day */
+  var rest = days.slice(from), W = rest.reduce(function(a, dt){ return a+wordDayWeight(dt); }, 0), base = assigned, left = totalDecks-assigned, acc = 0;
+  rest.forEach(function(dt){
+    acc += wordDayWeight(dt);
+    take(dt, Math.min(totalDecks, base + Math.round(left*acc/(W||1))));
   });
   var planDates = days; /* every day has words; only the exam practice follows the chosen days per week */
   var byDate = {}, cumByDate = {}, wordCum = 0, dayIdx = 0;
@@ -7536,7 +7549,7 @@ function calendarHTML(){
   var now = schedDay(t, td);
   return '<div class="card cal"><div class="cal-top"><button class="cal-nav" data-cal-move="-1" aria-label="החודש הקודם" '+(m<=first?'disabled':'')+'>›</button><h2>'+MONTHS_HE[k-1]+' '+y+'</h2><button class="cal-nav" data-cal-move="1" aria-label="החודש הבא" '+(m>=last?'disabled':'')+'>‹</button></div>'+
     '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
-    '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div></div>'+
+    '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">בשישי ובשבת: כפול מילים מיום רגיל</div></div>'+
     '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
     (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+'</div>';
 }
