@@ -4403,8 +4403,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.35";
-var BUILD_ID = "20261217164944";
+var APP_VERSION = "1.36";
+var BUILD_ID = "20261218085508";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -4976,13 +4976,29 @@ var WORDS_DONE_DAYS_BEFORE = 7;
 var WEEKEND_X2_FROM = "2026-12-17";
 function wordDayWeight(dt){ var g = new Date(dt+"T00:00:00").getDay(); return (g===5 || g===6) ? 2 : 1; }
 function wordDaysWeightFrom(dt){ var w = 0; for(var d=dt; dayDiff(d, S.examDate)>WORDS_DONE_DAYS_BEFORE; d=addDays(d,1)) w += wordDayWeight(d); return w; }
+/* The word schedule can start over on a chosen day (S.wordsFrom): that day becomes day 1, the words already
+   learned count as if they were learned on it (its first rounds), and all the rest spread from it to a week
+   before the exam, Friday and Saturday double. */
+function wordsFromDate(){ return S.wordsFrom && S.plan.length && S.wordsFrom>S.plan[0].date ? S.wordsFrom : null; }
+function decksBeforeWordsFrom(){
+  var R = wordsFromDate(), ids = []; if(!R) return ids;
+  for(var i=0;i<DECKS.length;i++){ var r = S.progress.deckState[i]; if(r && r.drilled && (!r.date || r.date<R)) ids.push(i); }
+  return ids;
+}
+function startWordsFrom(dt){
+  S.wordsFrom = dt;
+  var ex = S.progress.extraWords || {}; /* words added by hand before the restart belong to its first day too */
+  Object.keys(ex).forEach(function(w){ if(ex[w] && (ex[w].addedAt||"")<dt) ex[w].day = 1; });
+  _roundCache.key = null;
+}
 function decksNeededToday(){
   var learned = 0;
   for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)==="learned") learned++; }
-  var remainingAtStart = DECKS.length - learned + decksLearnedTodayIds().length;
+  var t = todayStr(), pre = wordsFromDate()===t ? decksBeforeWordsFrom().length : 0; /* on the restart day, what was learned before counts as that day's */
+  var remainingAtStart = DECKS.length - learned + decksLearnedTodayIds().length + pre;
   if(remainingAtStart<=0) return 0;
-  var t = todayStr(), w = wordDayWeight(t);
-  return Math.max(1, Math.ceil(remainingAtStart * w / Math.max(w, wordDaysWeightFrom(t))));
+  var w = wordDayWeight(t);
+  return Math.max(1, Math.ceil(remainingAtStart * w / Math.max(w, wordDaysWeightFrom(t))) - pre);
 }
 /* Review-type steps leave no trace once done (their word lists empty out), so
    record which ones were completed today to keep them listed as done. */
@@ -5324,7 +5340,7 @@ function introducedWords(){
    "round" (סבב). So "יום 3 סבב 4" is always the same 8 words, whenever you study them. */
 var _roundCache = {key:null, val:null};
 function roundMap(){
-  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE+"|"+WEEKEND_X2_FROM;
+  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE+"|"+WEEKEND_X2_FROM+"|"+(wordsFromDate()||"")+"|"+decksBeforeWordsFrom().join(",");
   if(_roundCache.key===key) return _roundCache.val;
   var byDate = wordsByDateInfo().byDate;
   var dates = Object.keys(byDate).sort();
@@ -7468,14 +7484,16 @@ function avgQuizScore(){
 function wordsByDateInfo(){
   if(!S.plan.length) return {byDate:{}, cumByDate:{}};
   var days = [];
-  var cur = S.plan[0].date;
+  var cur = wordsFromDate() || S.plan[0].date;
   while(dayDiff(cur, S.examDate) > WORDS_DONE_DAYS_BEFORE){ days.push(cur); cur = addDays(cur,1); }
   if(!days.length) days.push(S.plan[0].date);
   var totalDecks = DECKS.length;
   var n = days.length || 1;
   var dayDeckIds = {};
   var assigned = 0;
-  var take = function(dt, targetCum){ var ids = []; for(var id=assigned; id<targetCum; id++) ids.push(id); assigned = Math.max(assigned, targetCum); dayDeckIds[dt] = ids; };
+  /* the order the decks are given out in: after a restart, the ones learned before it come first (all on its first day) */
+  var pre = decksBeforeWordsFrom(), seq = pre.concat(DECKS.map(function(d){ return d.id; }).filter(function(id){ return pre.indexOf(id)<0; }));
+  var take = function(dt, targetCum){ var ids = []; for(var k=assigned; k<targetCum; k++) ids.push(seq[k]); assigned = Math.max(assigned, targetCum); dayDeckIds[dt] = ids; };
   /* before WEEKEND_X2_FROM: the even split those days were planned with */
   var from = days.length;
   days.forEach(function(dt, i){
@@ -7516,6 +7534,7 @@ function todayDecks(){
 function schedDay(dt, mine){
   var t = todayStr(), p = roundMap().days.filter(function(d){ return d.date===dt; })[0], td = mine || todayDecks();
   var decks = dt===t ? td : (p ? p.decks : []);
+  if(dt===t && wordsFromDate()===t) decks = decksBeforeWordsFrom().concat(td).sort(function(a,b){ return a-b; }); /* the restart day holds the words learned before it too */
   if(dt>t) decks = decks.filter(function(id){ return td.indexOf(id)<0; });
   var n = 0, done = 0, r = 0;
   decks.forEach(function(id){ var c = DECKS[id].words.length; n += c; if(deckStatus(id)==="learned"){ done += c; r++; } });
@@ -7549,7 +7568,8 @@ function calendarHTML(){
     '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
     '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">בשישי ובשבת: כפול מילים מיום רגיל</div></div>'+
     '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
-    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+'</div>';
+    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+
+    (wordsFromDate()===t ? '' : '<button class="btn ghost sm" id="cal-restart" style="width:100%; justify-content:center; margin-top:12px">🔄 להתחיל את הלוח מחדש מהיום</button>')+'</div>';
 }
 var DAY_ST = {dontknow:"לחזק", know:"ידעתי", left:"לא עברתי"}, dayList = null; /* the open list keeps its words while their state changes */
 function dayWords(dt){ return schedDay(dt).decks.reduce(function(a, id){ return a.concat(DECKS[id].words); }, []); }
@@ -9789,6 +9809,11 @@ function wireTab(){
   c.querySelectorAll("[data-dw]").forEach(function(el){ el.onclick=function(){ var y = window.scrollY, w = el.getAttribute("data-dw"), st = el.getAttribute("data-st"); setWordStatus(w, st); renderTab(); window.scrollTo(0, y); var f = Array.prototype.filter.call(document.querySelectorAll("[data-dw]"), function(b){ return b.getAttribute("data-dw")===w && b.getAttribute("data-st")===st; })[0]; if(f) f.focus({preventScroll:true}); }; });
   var cb = c.querySelector("#cal-back");
   if(cb) cb.onclick=function(){ scheduleOpenDay = null; renderTab(); };
+  var cr = c.querySelector("#cal-restart");
+  if(cr) cr.onclick=function(){
+    if(!confirm("להתחיל את לוח המילים מחדש מהיום?\n\nהיום יהיה יום 1. המילים שכבר למדת נספרות כאילו למדת אותן היום, וכל השאר מתחלקות מהיום ועד שבוע לפני המבחן (שישי ושבת כפול).")) return;
+    startWordsFrom(todayStr()); scheduleSave(); refreshStudyFlowKeepPosition(); renderTab(); toast("הלוח מתחיל מהיום");
+  };
   c.querySelectorAll("[data-sched-deck]").forEach(function(el){
     el.onclick=function(){ startScheduleRun("deck", +el.getAttribute("data-sched-deck")); renderTab(); };
   });
@@ -10170,6 +10195,7 @@ async function refreshOfflineImgStatus(){
 initPersistence(function(){
   normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
   migrateVocabKnownToSR();
+  if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
   var imported=false;
   if(location.hash.indexOf('#sync=')===0){
     var syncCode = decodeURIComponent(location.hash.slice(6));
