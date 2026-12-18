@@ -515,6 +515,10 @@
   @keyframes qxBob{0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)}}
   @keyframes qxPulse{0%,100%{box-shadow:0 0 0 0 rgba(231,116,107,.7)} 50%{box-shadow:0 0 0 7px rgba(231,116,107,0)}}
   .rs-wrap{margin:14px 0 16px; text-align:right;}
+  .parts{display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:8px 0 2px;}
+  .parts span{font-size:12.5px; padding:4px 10px; border-radius:999px; background:var(--paper-sunk); color:var(--ink-700); border:1px solid var(--line);}
+  .parts span.cur{background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent); font-weight:700;}
+  .parts span.done{background:var(--good-soft); color:var(--good-ink); border-color:transparent;}
   .rs-sub{font-weight:800; font-size:15px; margin:14px 0 6px;}
   .rs-item{padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--paper-raised); margin-top:8px;}
   .rs-item.hard{border-color:var(--accent); box-shadow:inset 4px 0 0 var(--accent);}
@@ -4464,8 +4468,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.40";
-var BUILD_ID = "20261218193823";
+var APP_VERSION = "1.41";
+var BUILD_ID = "20261218203611";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8069,7 +8073,7 @@ function calendarHTML(){
     '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
     '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">בשישי ובשבת: כפול מילים מיום רגיל</div></div>'+
     '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
-    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+
+    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+laterBannerHTML()+
     (wordsFromDate()===t ? '' : '<button class="btn ghost sm" id="cal-restart" style="width:100%; justify-content:center; margin-top:12px">🔄 להתחיל את הלוח מחדש מהיום</button>')+'</div>';
 }
 var DAY_ST = {dontknow:"לחזק", know:"ידעתי", left:"לא עברתי"}, dayList = null; /* the open list keeps its words while their state changes */
@@ -8114,7 +8118,7 @@ function todayExtrasHTML(){
     var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? s.count : 0, ok = stepDone(s);
     return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
   }).join('');
-  return h;
+  return laterBannerHTML()+h;
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
    swipe tells us know/don't-know as it happens. Once the deck is "learned", the
@@ -8878,7 +8882,7 @@ function markWordViewed(deckId, word){
 function completeDeckDrill(deckId){
   var rec = deckRec(deckId);
   rec.drilled = true; delete rec.miss; delete rec.ok;
-  rec.date = todayStr();
+  rec.date = todayStr(); laterMark(deckId);
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct", lastSeen:todayStr()};
   });
@@ -9006,7 +9010,7 @@ function answerDrill(optIdx){
   var picked = item.options[optIdx];
   var correct = picked===item.answer;
   d.answered=true; d.selected=optIdx; d.totalAsked++;
-  if(correct){ d.correctCount++; soundCorrect(); } else { d.missed.push(item.word); soundWrong(); }
+  if(correct){ d.correctCount++; soundCorrect(); } else { d.missed.push(item.word); soundWrong(); reinfAdd(item.word, 1); }
   if(d.source==="daily"){ reviewWord(item.word, correct); }
 }
 function nextDrillQuestion(){
@@ -9065,6 +9069,97 @@ function roundPaneHTML(label, pct, stat, inner, bar, ask){
 /* words of the round that still need work: wrong in the check, or thrown left on the cards */
 function roundTodo(deckId, missed){
   return DECKS[deckId].words.map(function(v){ return v.w; }).filter(function(w){ return (missed||[]).indexOf(w)>=0 || (selfCheckMark(w)===false && !gotTick(deckId, w)); });
+}
+/* A round is learned in two parts of about 4 words (cards, then games on what was not known), with a break between them,
+   and then one short check on the whole round. A short round, a closed one, or one already begun the old way stays whole (part 0). */
+var PART_NAME = ['', 'חלק א׳', 'חלק ב׳'];
+function partWords(deck, p){ var h = Math.ceil(deck.words.length/2); return p===1 ? deck.words.slice(0,h) : p===2 ? deck.words.slice(h) : deck.words; }
+function deckPart(deck){
+  var rec = deckRec(deck.id);
+  if(deck.words.length<=4 || rec.drilled) return 0;
+  if(rec.p1===todayStr()) return 2;
+  return partWords(deck, 2).some(function(v){ return selfCheckMark(v.w)!==undefined; }) ? 0 : 1;
+}
+function partLabel(deck, p){ return 'סבב '+ringNumber(ringDecks(deck.id), deck.id)+(p ? ' · '+PART_NAME[p] : ''); }
+function finishPart1(deckId){
+  deckRec(deckId).p1 = todayStr(); logActivity(); scheduleSave();
+  vocabState.coach = null; vocabState.mode = "browse"; vocabState.deckId = deckId; vocabState.pile = null; vocabState.sum = false; vocabState.flipped = false; quizPane = false;
+}
+/* 💪 Words with a mistake stay on this list and open every next session (each part of a round),
+   until they are answered right and the learner says they are sure. */
+function reinfAdd(w, k){
+  if(!w || !vocByWord(w)) return;
+  var R = S.progress.reinf || (S.progress.reinf = {}), o = R[w] || {d:todayStr(), n:0};
+  o.n = (o.n||0) + (k||0); if(!o.n) o.n = 1; o.last = todayStr(); R[w] = o;
+}
+function reinfDone(w){ if(S.progress.reinf) delete S.progress.reinf[w]; }
+/* up to 4, not from the round about to be learned, not asked in the last 15 minutes; the least recently asked first */
+function reinfFor(deckId){
+  var R = S.progress.reinf || {}, mine = deckId===null || !DECKS[deckId] ? [] : DECKS[deckId].words.map(function(v){ return v.w; }), now = Date.now();
+  return Object.keys(R).filter(function(w){ return vocByWord(w) && mine.indexOf(w)<0 && !(R[w].at && now-R[w].at<15*60*1000); })
+    .sort(function(a, b){ return ((R[a].at||0)-(R[b].at||0)) || ((R[b].n||0)-(R[a].n||0)); }).slice(0, 4);
+}
+/* ---------- the same day, a couple of hours later: a short return to the rounds finished today ---------- */
+var LATER_GAP = 2*60*60*1000;
+function laterMark(deckId){
+  var L = S.progress.later || (S.progress.later = {}), t = todayStr();
+  Object.keys(L).forEach(function(k){ if(!L[k] || L[k].d!==t) delete L[k]; });
+  if(!L[deckId]) L[deckId] = {d:t, at:Date.now()};
+}
+function laterInfo(){
+  var L = S.progress.later || {}, t = todayStr(), now = Date.now(), due = [], wait = [];
+  Object.keys(L).forEach(function(k){ var o = L[k]; if(!o || o.d!==t || o.done || !DECKS[+k]) return; (now-o.at>=LATER_GAP ? due : wait).push(+k); });
+  return {due:due, wait:wait, next: wait.length ? Math.min.apply(null, wait.map(function(k){ return L[k].at; }))+LATER_GAP : 0};
+}
+function laterWords(ids){
+  var R = S.progress.reinf || {}, hard = [], lists = ids.map(function(id){ return shuffle(DECKS[id].words.map(function(v){ return v.w; })); }), rest = [];
+  lists.forEach(function(l){ l.forEach(function(w){ var r = S.progress.vocabSR[w]; if(R[w] || (r && r.lastResult==="wrong") || isVocabFlagged(w)) hard.push(w); }); });
+  for(var i=0;i<DECK_SIZE;i++) lists.forEach(function(l){ if(l[i] && hard.indexOf(l[i])<0) rest.push(l[i]); });
+  var n = Math.min(hard.length+rest.length, Math.max(8, Math.min(15, ids.length*4)));
+  return shuffle(shuffle(hard).concat(rest).slice(0, n));
+}
+function laterBannerHTML(){
+  var x = laterInfo();
+  if(x.due.length) return '<button class="btn primary" id="later-go" style="width:100%; justify-content:space-between; min-height:52px; margin-top:12px"><span>🔁 חזרה מרווחת: '+(x.due.length===1 ? 'הסבב' : x.due.length+' הסבבים')+' שסיימת היום</span><span>'+laterWords(x.due).length+' ‹</span></button>'+
+    '<div class="hint" style="text-align:center; margin-top:6px; font-size:13px">כמה דקות, אחרי כמה שעות: ככה המילים נשארות.</div>';
+  if(x.wait.length){ var d = new Date(x.next); return '<div class="hint" style="text-align:center; margin-top:12px; line-height:1.55">🔁 בשעה <bdi dir="ltr">'+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+'</bdi> תיפתח כאן חזרה קצרה על '+(x.wait.length===1 ? 'הסבב' : 'הסבבים')+' שסיימת היום.</div>'; }
+  return '';
+}
+function startLater(){
+  var x = laterInfo(); if(!x.due.length) return;
+  var ws = laterWords(x.due), kinds = ["rev","cloze","mcq"];
+  startScheduleRun("later", null);
+  vocabState = {mode:"later", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[], lt:{ids:x.due, i:0, phase:"q", items:ws.map(function(w, i){ return makeItem(w, kinds[i%kinds.length]); })}};
+  quizPane = true;
+}
+function renderLater(container){
+  var L = vocabState.lt, redraw = function(){ renderTab(); };
+  if(!L){ endScheduleRun(); return renderTab(); }
+  if(L.phase==="q"){
+    if(!quizPane) return paneGate(container, '🔁 חזרה מרווחת', L.i, L.items.length, redraw);
+    var it = L.items[L.i], upto = L.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
+    container.innerHTML = roundPaneHTML('🔁 חזרה מרווחת · <bdi>'+(L.i+1)+'/'+L.items.length+'</bdi>', 100*L.i/L.items.length, roundStat('הצלחת', ok, upto.length-ok, L.items.length-upto.length), itemHTML(it), it.done ? '<button class="btn primary" id="lt-next" style="flex:1">'+(L.i+1<L.items.length ? 'המשך' : 'לתוצאה')+'</button>' : '', !it.done);
+    openPane(container, redraw); wireVocPhotoFallback(container);
+    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); scheduleSave(); } });
+    var nx = container.querySelector('#lt-next'); if(nx) nx.onclick=function(){
+      L.i++;
+      if(L.i>=L.items.length){
+        L.phase = "done"; var LS = S.progress.later || {};
+        L.ids.forEach(function(id){ if(LS[id]) LS[id].done = true; });
+        logActivity(); soundMastered(); scheduleSave();
+      }
+      redraw();
+    };
+    return;
+  }
+  var miss = [], okn = 0;
+  L.items.forEach(function(x){ if(x.ok) okn++; else if(miss.indexOf(x.w)<0) miss.push(x.w); });
+  container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">🔁 החזרה המרווחת הושלמה</div><div style="font-size:44px; font-weight:700"><bdi>'+okn+' / '+L.items.length+'</bdi></div><div>'+(miss.length ? 'נשארו אחרי כמה שעות' : 'הכול נשאר גם אחרי כמה שעות 🎉')+'</div>'+
+    (miss.length ? '<div style="text-align:right; margin-top:14px"><b>עוד לא יושבות:</b>'+miss.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div></div>'; }).join('')+'</div>'+
+      '<div class="hint" style="margin-top:8px; line-height:1.55">הן ברשימת החיזוק 💪: יחזרו בתחילת הסבב הבא, עד שתסמן שאתה בטוח בהן.</div><button class="btn primary" id="lt-coach" style="width:100%; margin-top:12px; min-height:50px; justify-content:center">לתרגל אותן עכשיו</button>' : '')+
+    '<button class="btn '+(miss.length ? '' : 'primary')+'" id="lt-go" style="width:100%; margin-top:10px; min-height:50px; justify-content:center">חזרה ללו״ז</button></div>';
+  var cb = container.querySelector('#lt-coach'); if(cb) cb.onclick=function(){ startCoach(null, miss, {after:true, back:"later"}); quizPane = true; renderTab(); };
+  container.querySelector('#lt-go').onclick=function(){ endScheduleRun(); renderTab(); };
 }
 
 /* ---------- exercises shared by the coach and the day test ---------- */
@@ -9199,9 +9294,9 @@ var G_NAME = {mcq:'🎯 מה הפירוש', listen:'👂 לפי השמיעה', p
 function gotTick(deckId, w){ var o = deckRec(deckId).ok; return !!(o && o.d===todayStr() && o.w.indexOf(w)>=0); }
 function startCoach(deckId, words, opt){
   opt = opt||{};
-  var st = {}; words.forEach(function(w){ st[w] = {ok:[], bad:0, n:0, t:[]}; });
+  var st = {}; words.forEach(function(w){ st[w] = {ok:[], bad:0, n:0, t:[]}; if(opt.warm) st[w].need = 1; });
   vocabState.mode = "coach";
-  vocabState.coach = {v:5, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:"intro", i:0, n:0, last:[], lt:[]};
+  vocabState.coach = {v:5, deckId:deckId, miss:(opt.miss||[]).slice(), pre:!!opt.pre, part:opt.part||0, warm:!!opt.warm, after:!!opt.after, back:opt.back||"deckDone", words:words.slice(), st:st, ok:{}, stop:{}, phase:opt.warm ? "wintro" : "intro", i:0, n:0, last:[], lt:[]};
   gameWordOverride = null; quizPane = true;
 }
 function coachActive(c){ return c.words.filter(function(w){ return !c.ok[w] && !c.stop[w]; }); }
@@ -9253,6 +9348,15 @@ function coachPairs(c){
 }
 function coachEnd(c, unsure){
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
+  if(c.warm){ /* the 💪 warm-up before a part: what was not marked sure stays on the list for the next session */
+    var R = S.progress.reinf || {};
+    c.words.forEach(function(w){ if(R[w]){ R[w].at = Date.now(); R[w].n = (R[w].n||0) + ((c.st[w]||{}).bad||0); } });
+    logActivity(); scheduleSave();
+    quizPane = c.phase==="done"; vocabState.coach = null; vocabState.mode = "browse"; return;
+  }
+  /* every word with a mistake goes on the 💪 list, and opens the next sessions until it is sure */
+  c.words.forEach(function(w){ var b = (c.st[w]||{}).bad||0; if(b) reinfAdd(w, b); });
+  unsure.concat(Object.keys(c.stop)).forEach(function(w){ reinfAdd(w, 0); });
   if(!c.pre && c.deckId!==null){ /* for the round summary: which words did not go well at first */
     var rs = vocabState.roundSum && vocabState.roundSum.deckId===c.deckId && vocabState.roundSum.d===todayStr() ? vocabState.roundSum : {deckId:c.deckId, d:todayStr(), bad:{}, hard:[]};
     c.words.concat(c.miss||[]).forEach(function(w){ if(rs.hard.indexOf(w)<0) rs.hard.push(w); });
@@ -9265,6 +9369,7 @@ function coachEnd(c, unsure){
   if(c.pre){
     var rec = deckRec(c.deckId), t = todayStr(), old = rec.ok && rec.ok.d===t ? rec.ok.w : [];
     rec.ok = {d:t, w:old.concat(c.words.filter(function(w){ return old.indexOf(w)<0; }))}; logActivity(); scheduleSave();
+    if(c.part===1) return finishPart1(c.deckId);
     vocabState.coach = null; startDeckQuiz(c.deckId); quizPane = true; return;
   }
   if(c.after){
@@ -9299,7 +9404,7 @@ function renderCoach(container){
   if(c.v===4){ /* saved in 1.26: writing no longer counts, and a word that already has two games waits for the question */
     c.v = 5; c.words.forEach(function(w){ var s = c.st[w]; s.ok = (s.ok||[]).filter(function(t){ return t!=="type" && t!=="ctype"; }); });
   }
-  var left = coachActive(c), sit = c.words.length-left.length, title = c.deckId!==null ? 'סבב '+ringNumber(ringDecks(c.deckId), c.deckId)+' · משחקים' : 'משחקים אחרי המבחן';
+  var left = coachActive(c), sit = c.words.length-left.length, title = c.warm ? '💪 חיזוק לפני הכרטיסים' : c.deckId!==null ? partLabel(DECKS[c.deckId], c.part)+' · משחקים' : c.back==="later" ? 'משחקים אחרי החזרה' : 'משחקים אחרי המבחן';
   if(!quizPane){
     container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">'+title+'</div><div style="font-size:40px; font-weight:700"><bdi>'+sit+' / '+c.words.length+'</bdi></div><div class="hint">מילים קיבלו ✓</div>'+
       '<button class="btn primary" id="qp-go" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">להמשיך לשחק</button>'+
@@ -9316,7 +9421,12 @@ function renderCoach(container){
   if(c.phase==="mem"){ c.phase = "drill"; c.item = null; } /* saved before the memory card game was removed */
   if(c.phase==="confirm" && (!c.cf || c.ok[c.cf] || !c.st[c.cf])){ c.phase = "drill"; c.cf = null; c.item = null; }
   if(c.phase==="drill" && !c.item) coachNext(c);
-  if(c.phase==="intro"){
+  if(c.phase==="wintro"){
+    inner = '<div style="text-align:center; margin-top:8px"><div style="font-size:46px">💪</div><h2 style="margin:4px 0 8px">'+(c.words.length===1 ? 'מילה אחת שטעית בה' : c.words.length+' מילים שטעית בהן')+'</h2>'+
+      '<div style="line-height:1.6">לפני הכרטיסים, בודקים אם הן כבר יושבות. אחרי תשובה נכונה אשאל אם אתה בטוח בה.<br><b>💪 בטוח</b>: היא יוצאת מרשימת החיזוק. <b>עוד לא</b>: היא תחזור בפעם הבאה.</div>'+
+      '<div class="g-done" style="margin-top:12px">'+c.words.map(function(w){ var n = ((S.progress.reinf||{})[w]||{}).n||1; return '<div style="background:var(--warn-soft); color:var(--warn-ink)"><b class="en">'+esc(w)+'</b><small>'+(n===1 ? 'טעות אחת' : n+' טעויות')+'</small></div>'; }).join('')+'</div></div>';
+    bar = '<button class="btn primary" id="co-next" style="flex:1">יאללה</button>';
+  } else if(c.phase==="intro"){
     var v = vocByWord(c.words[c.i]);
     inner = (c.i===0 ? '<h2 style="margin:4px 0 6px; text-align:center">'+(c.words.length===1?'מילה אחת לחרוש עליה':c.words.length+' מילים לחרוש עליהן')+'</h2><div class="hint" style="text-align:center; margin-bottom:12px; font-size:14px">קודם מכירים כל אחת, אחר כך משחקים. לכל מילה יש עיגול: אחרי 2 תשובות נכונות, כל אחת במשחק אחר, אשאל אם המילה יושבת לך. אם כן, העיגול מקבל ✓. מסיימים כשכל העיגולים ב־✓.</div>' : '')+
       '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
@@ -9332,18 +9442,22 @@ function renderCoach(container){
   } else if(c.phase==="confirm"){
     var cv = vocByWord(c.cf), cg = coachGot(c, c.cf);
     inner = name('🤔 שאלה אחת')+'<div style="text-align:center"><img class="voc-photo" src="'+esc(cv.img)+'" alt="'+esc(cv.w)+'" data-emo="'+esc(cv.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(cv.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(cv.he)+'</div></div>'+
-      '<h2 style="text-align:center; margin:12px 0 4px">המילה הזאת יושבת לך?</h2><div class="hint" style="text-align:center; font-size:14px">הצלחת בה ב־<bdi>'+cg+'</bdi> משחקים שונים. כן, והעיגול מקבל ✓. עוד לא, ויגיע עוד משחק איתה.</div>';
-    bar = '<button class="btn" id="co-cf-no" style="flex:1">עוד לא</button><button class="btn primary" id="co-cf-yes" style="flex:2">✓ כן, יושבת</button>';
+      (c.warm ? '<h2 style="text-align:center; margin:12px 0 4px">אתה בטוח במילה הזאת?</h2><div class="hint" style="text-align:center; font-size:14px">בטוח: היא יוצאת מרשימת החיזוק. עוד לא: היא תחזור בתחילת הפעם הבאה.</div>'
+        : '<h2 style="text-align:center; margin:12px 0 4px">המילה הזאת יושבת לך?</h2><div class="hint" style="text-align:center; font-size:14px">הצלחת בה ב־<bdi>'+cg+'</bdi> משחקים שונים. כן, והעיגול מקבל ✓. עוד לא, ויגיע עוד משחק איתה.</div>');
+    bar = c.warm ? '<button class="btn" id="co-cf-no" style="flex:1">עוד לא</button><button class="btn primary" id="co-cf-yes" style="flex:2">💪 בטוח</button>'
+      : '<button class="btn" id="co-cf-no" style="flex:1">עוד לא</button><button class="btn primary" id="co-cf-yes" style="flex:2">✓ כן, יושבת</button>';
   } else if(c.phase==="drill"){
     it = c.item; inner = name(it.fill ? '🔄 חזרה קצרה' : (G_NAME[it.t]||''))+itemHTML(it); ask = !it.done && !/type$/.test(it.t);
     if(it.done) bar = go;
   } else {
     var rest = Object.keys(c.stop), got = c.words.filter(function(w){ return c.ok[w]; });
-    var cells = function(list, m){ return '<div class="g-done">'+list.map(function(w){ return '<div'+(m==='✓'?'':' style="background:var(--warn-soft); color:var(--warn-ink)"')+'><b class="en">'+m+' '+esc(w)+'</b><small>'+bidiText(vocByWord(w).he)+'</small></div>'; }).join('')+'</div>'; };
-    inner = '<div style="text-align:center; margin-top:10px"><div style="font-size:46px">'+(rest.length?'💪':'🏆')+'</div><h2 style="margin:4px 0">'+(rest.length ? (got.length ? '✓ על '+plWords(got.length) : 'מספיק להיום') : '✓ על כל המילים')+'</h2></div>'+(got.length ? cells(got,'✓') : '')+
+    var cells = function(list, m){ return '<div class="g-done">'+list.map(function(w){ return '<div'+(m==='✓'||m==='💪'?'':' style="background:var(--warn-soft); color:var(--warn-ink)"')+'><b class="en">'+m+' '+esc(w)+'</b><small>'+bidiText(vocByWord(w).he)+'</small></div>'; }).join('')+'</div>'; };
+    if(c.warm) inner = '<div style="text-align:center; margin-top:10px"><div style="font-size:46px">💪</div><h2 style="margin:4px 0">'+(got.length ? (got.length===1 ? 'מילה אחת יצאה מרשימת החיזוק' : got.length+' מילים יצאו מרשימת החיזוק') : 'החיזוק הסתיים')+'</h2></div>'+(got.length ? cells(got,'💪') : '')+
+      (rest.length ? '<div style="text-align:center; margin-top:14px">'+(rest.length===1 ? 'המילה הזאת תחזור' : 'המילים האלה יחזרו')+' בתחילת הפעם הבאה:</div>'+cells(rest,'⏸') : '');
+    else inner = '<div style="text-align:center; margin-top:10px"><div style="font-size:46px">'+(rest.length?'💪':'🏆')+'</div><h2 style="margin:4px 0">'+(rest.length ? (got.length ? '✓ על '+plWords(got.length) : 'מספיק להיום') : '✓ על כל המילים')+'</h2></div>'+(got.length ? cells(got,'✓') : '')+
       (rest.length ? '<div style="text-align:center; margin-top:14px"><b>מספיק איתן להיום.</b> הן בטעויות, ויחזרו אליך מחר.</div>'+cells(rest,'⏸') : '')+
-      '<div class="hint" style="text-align:center">'+(c.pre ? 'נשארה בדיקה קצרה על כל מילות הסבב, והסבב נסגר.' : c.after ? '' : 'המילים יחזרו אליך גם מחר, כדי לוודא שהן נשארו.')+'</div>';
-    bar = '<button class="btn primary" id="co-done" style="flex:1">'+(c.pre ? 'לבדיקת הסבב' : 'לסיים')+'</button>';
+      '<div class="hint" style="text-align:center">'+(c.part===1 ? '✓ חלק א׳ הושלם. אפשר לקחת הפסקה קצרה, ואז חלק ב׳: עוד '+plWords(partWords(DECKS[c.deckId], 2).length)+'.' : c.pre ? 'נשארה בדיקה קצרה על כל מילות הסבב, והסבב נסגר.' : c.after ? '' : 'המילים יחזרו אליך גם מחר, כדי לוודא שהן נשארו.')+'</div>';
+    bar = '<button class="btn primary" id="co-done" style="flex:1">'+(c.warm ? 'לכרטיסים של הסבב →' : c.part===1 ? '✓ לסיים את חלק א׳' : c.pre ? 'לבדיקת הסבב' : 'לסיים')+'</button>';
   }
   var pts = c.words.reduce(function(a,w){ return a+(c.ok[w] || c.stop[w] ? 1 : Math.min(coachNeed(c, w),coachGot(c, w))/(coachNeed(c, w)+1)); },0), cur = c.phase==="intro" ? c.words[c.i] : c.phase==="confirm" ? c.cf : it && !it.fill ? it.w : null;
   container.innerHTML = roundPaneHTML(title, 100*pts/c.words.length, coachTrack(c, cur), inner, bar, ask); openPane(container, redraw); wireVocPhotoFallback(container);
@@ -9352,12 +9466,13 @@ function renderCoach(container){
     var s = c.st[it.w]; s.n = (s.n||0)+1;
     if(ok){ if(s.ok.indexOf(it.t)<0) s.ok.push(it.t); } else s.bad++;
   });
-  var cy = container.querySelector('#co-cf-yes'); if(cy) cy.onclick=function(){ c.ok[c.cf] = true; c.cf = null; soundMastered(); c.phase = "drill"; coachNext(c); redraw(); };
-  var cn = container.querySelector('#co-cf-no'); if(cn) cn.onclick=function(){ var s = c.st[c.cf]; s.need = coachGot(c, c.cf)+1; c.cf = null; c.phase = "drill"; coachNext(c); redraw(); };
+  var cy = container.querySelector('#co-cf-yes'); if(cy) cy.onclick=function(){ c.ok[c.cf] = true; if(c.warm){ reinfDone(c.cf); scheduleSave(); } c.cf = null; soundMastered(); c.phase = "drill"; coachNext(c); redraw(); };
+  var cn = container.querySelector('#co-cf-no'); if(cn) cn.onclick=function(){ if(c.warm) c.stop[c.cf] = true; else { var s = c.st[c.cf]; s.need = coachGot(c, c.cf)+1; } c.cf = null; c.phase = "drill"; coachNext(c); redraw(); };
   var say = container.querySelector('#co-say'); if(say) say.onclick=function(){ speak(c.words[c.i]); };
   var nx = container.querySelector('#co-next');
   if(nx) nx.onclick=function(){
-    if(c.phase==="intro"){ c.i++; if(c.i>=c.words.length) coachPairs(c); }
+    if(c.phase==="wintro"){ c.phase = "drill"; c.item = null; }
+    else if(c.phase==="intro"){ c.i++; if(c.i>=c.words.length) coachPairs(c); }
     else if(c.phase==="pairs"){ c.phase = "drill"; c.item = null; }
     else if(c.phase==="drill") coachNext(c);
     redraw();
@@ -9390,7 +9505,7 @@ function renderDayTest(container){
     var it = d.items[d.i], upto = d.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
     container.innerHTML = roundPaneHTML('מבחן סוף היום · <bdi>'+(d.i+1)+'/'+d.items.length+'</bdi>', 100*d.i/d.items.length, roundStat('הצלחת', ok, upto.length-ok, d.items.length-upto.length), itemHTML(it), it.done?'<button class="btn primary" id="dt-next" style="flex:1">'+(d.i+1<d.items.length?'המשך':'לתוצאה')+'</button>':'', !it.done);
     openPane(container, redraw); wireVocPhotoFallback(container);
-    wireItem(container, it, redraw, function(good){ if(!good) reviewWord(it.w, false); });
+    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } });
     var nx = container.querySelector('#dt-next'); if(nx) nx.onclick=function(){
       d.i++;
       if(d.i>=d.items.length){
@@ -9440,7 +9555,8 @@ function paneGate(container, label, idx, total, rerender){
 }
 function vocabTab(container){
   document.body.classList.remove('qp');
-  if(["drill","deckQuiz","deckRetest","reviewQuiz","browse","coach","daytest"].indexOf(vocabState.mode)<0) quizPane = false;
+  if(["drill","deckQuiz","deckRetest","reviewQuiz","browse","coach","daytest","later"].indexOf(vocabState.mode)<0) quizPane = false;
+  if(vocabState.mode==="later") return renderLater(container);
   if(vocabState.mode==="drill") return renderDrill(container);
   if(vocabState.mode==="deckDone") return renderDeckDone(container);
   if(vocabState.mode==="dailyDone") return renderDailyDone(container);
@@ -9507,7 +9623,7 @@ function answerDeckQuiz(optIdx){
   var picked = item.options[optIdx];
   var correct = picked===item.answer;
   dq.answered=true; dq.selected=optIdx; dq.flaggedThis=false;
-  if(correct) soundCorrect(); else { soundWrong(); if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
+  if(correct) soundCorrect(); else { soundWrong(); reinfAdd(item.word, 1); if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
 }
 function flagDeckQuizItem(){
   var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
@@ -9542,7 +9658,7 @@ function nextDeckQuizQuestion(){
 function finalizeDeckAfterRetest(deckId){
   var rec = deckRec(deckId);
   rec.drilled = true; delete rec.miss; delete rec.ok;
-  rec.date = todayStr();
+  rec.date = todayStr(); laterMark(deckId);
   var stillWeak = {};
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
   DECKS[deckId].words.forEach(function(v){
@@ -9703,7 +9819,7 @@ function finishDeck(deckId, wrong, flags){
     if(flags ? flags.indexOf(v.w)>=0 : bad[v.w]) S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()};
     if(bad[v.w]){ markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
   });
-  rec.drilled = true; rec.date = todayStr(); delete rec.miss; delete rec.ok;
+  rec.drilled = true; rec.date = todayStr(); delete rec.miss; delete rec.ok; laterMark(deckId);
   logActivity(); soundMastered(); scheduleSave();
 }
 function askFinishDeck(deckId, onLearn){
@@ -9803,29 +9919,45 @@ function wireSwipe(el, done){
   el.addEventListener('click', function(e){ if(skip){ e.stopImmediatePropagation(); e.preventDefault(); skip = false; } }, true);
 }
 function browsePane(container, deck, inner, bar){
-  var yes = 0, no = 0; deck.words.forEach(function(v){ var k = selfCheckMark(v.w); if(k===true) yes++; else if(k===false) no++; });
-  container.innerHTML = roundPaneHTML('סבב '+ringNumber(ringDecks(deck.id), deck.id)+' · כרטיסים', 100*(yes+no)/deck.words.length, roundStat('ידעת', yes, no, deck.words.length-yes-no), inner, bar);
+  var p = deckPart(deck), pw = partWords(deck, p), yes = 0, no = 0; pw.forEach(function(v){ var k = selfCheckMark(v.w); if(k===true) yes++; else if(k===false) no++; });
+  container.innerHTML = roundPaneHTML(partLabel(deck, p)+' · כרטיסים', 100*(yes+no)/pw.length, roundStat('ידעת', yes, no, pw.length-yes-no), inner, bar);
   openPane(container, function(){ vocabTab(container); });
 }
 function renderBrowseSum(container, deck){
-  var no = [], yes = 0, todo = roundTodo(deck.id, []);
-  deck.words.forEach(function(v,i){ if(selfCheckMark(v.w)===false) no.push(i); else if(selfCheckMark(v.w)===true) yes++; });
-  browsePane(container, deck, '<div style="text-align:center; margin:14px 0 6px"><div style="font-size:46px; font-weight:700"><bdi>'+yes+' / '+deck.words.length+'</bdi></div><div>מילים שידעת</div></div>'+
-    (no.length ? '<div style="margin:14px 0 4px"><b>עוד לתרגל ('+no.length+'):</b></div>'+no.map(function(i){ var v = deck.words[i]; return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(v.w)+'</bdi></div><div class="m">'+bidiText(v.he)+'</div></div></div>'; }).join('')+'<div class="hint" style="margin-top:8px; font-size:13.5px">'+(todo.length ? 'עכשיו משחקים עליהן. שלוש תשובות נכונות והמילה יוצאת עם ✓, ואז נפתח הסבב הבא.' : 'כולן כבר קיבלו ✓ במשחקים.')+'</div>' : '<div style="text-align:center">הכרת את כולן.</div>')+
+  var p = deckPart(deck), pw = partWords(deck, p), no = [], yes = 0, todo = roundTodo(deck.id, []);
+  if(p===1) todo = todo.filter(function(w){ return pw.some(function(v){ return v.w===w; }); });
+  deck.words.forEach(function(v,i){ if(pw.indexOf(v)<0) return; if(selfCheckMark(v.w)===false) no.push(i); else if(selfCheckMark(v.w)===true) yes++; });
+  browsePane(container, deck, '<div style="text-align:center; margin:14px 0 6px"><div style="font-size:46px; font-weight:700"><bdi>'+yes+' / '+pw.length+'</bdi></div><div>מילים שידעת'+(p ? ' ב'+PART_NAME[p] : '')+'</div></div>'+
+    (no.length ? '<div style="margin:14px 0 4px"><b>עוד לתרגל ('+no.length+'):</b></div>'+no.map(function(i){ var v = deck.words[i]; return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(v.w)+'</bdi></div><div class="m">'+bidiText(v.he)+'</div></div></div>'; }).join('')+'<div class="hint" style="margin-top:8px; font-size:13.5px">'+(todo.length ? (p===1 ? 'עכשיו משחקים עליהן עד שהן יושבות, ואז הפסקה קצרה וחלק ב׳.' : 'עכשיו משחקים עליהן עד שהן יושבות, ואז בדיקה קצרה על כל הסבב.') : 'כולן כבר קיבלו ✓ במשחקים.')+'</div>' : '<div style="text-align:center">הכרת את כולן.</div>')+
     '<div style="display:flex; gap:8px; margin-top:14px">'+(no.length ? '<button class="btn" id="br-again" style="flex:1; min-height:48px; justify-content:center">לחזור על '+plWords(no.length)+'</button>' : '')+
     '<button class="btn ghost" id="br-all" style="flex:1; min-height:48px; justify-content:center">שוב על כולן</button></div>',
-    '<button class="btn primary" id="go-drill" style="flex:1">'+(todo.length ? '🎮 למשחקים על '+plWords(todo.length) : 'בדקו אותי על הסבב')+'</button>');
+    '<button class="btn primary" id="go-drill" style="flex:1">'+(todo.length ? '🎮 למשחקים על '+plWords(todo.length) : p===1 ? '✓ לסיים את חלק א׳' : 'בדקו אותי על הסבב')+'</button>');
   function go(list){ vocabState.sum = false; vocabState.flipped = false; vocabState.hist = []; vocabState.browseIdx = list[0]; vocabState.pile = list.slice(1); vocabTab(container); }
   var ag = container.querySelector('#br-again'); if(ag) ag.onclick=function(){ go(no); };
-  container.querySelector('#br-all').onclick=function(){ go(deck.words.map(function(v,i){ return i; })); };
-  container.querySelector('#go-drill').onclick=function(){ if(todo.length) startCoach(deck.id, todo, {pre:true}); else startDeckQuiz(deck.id); quizPane = true; renderTab(); };
+  container.querySelector('#br-all').onclick=function(){ go(deck.words.map(function(v,i){ return i; }).filter(function(i){ return pw.indexOf(deck.words[i])>=0; })); };
+  container.querySelector('#go-drill').onclick=function(){
+    if(todo.length){ startCoach(deck.id, todo, {pre:true, part:p===1 ? 1 : 0}); quizPane = true; }
+    else if(p===1) finishPart1(deck.id);
+    else { startDeckQuiz(deck.id); quizPane = true; }
+    renderTab();
+  };
+}
+/* the two parts of a round, and the check after them */
+function partsHTML(deck, p){
+  if(!p) return '';
+  var pill = function(cls, t){ return '<span class="'+cls+'">'+t+'</span>'; };
+  return '<div class="parts">'+pill(p>1 ? 'done' : 'cur', (p>1 ? '✓ ' : '')+PART_NAME[1]+' · '+partWords(deck, 1).length)+pill(p===2 ? 'cur' : '', PART_NAME[2]+' · '+partWords(deck, 2).length)+pill('', 'בדיקה על כל הסבב')+'</div>';
 }
 /* before a round, or after closing it in the middle: the ring, and one button in */
 function browseGate(container, deck){
   var n = deck.words.length, seen = deck.words.filter(function(v){ return selfCheckMark(v.w)!==undefined; }).length;
-  var open = !scheduleRun && roundTodo(deck.id, []).length>0;
+  var open = !scheduleRun && roundTodo(deck.id, []).length>0, p = deckPart(deck), pSeen = partWords(deck, p).some(function(v){ return selfCheckMark(v.w)!==undefined; });
+  var warm = !deckRec(deck.id).drilled && !pSeen && vocabState.warmDone!==deck.id+":"+p+":"+todayStr() ? reinfFor(deck.id).length : 0;
   container.innerHTML = '<div class="card">'+wordRingHTML(deck.id, '<div class="wcenter"><div class="k">סבב</div><div style="font-size:44px; font-weight:700; line-height:1.1">'+ringNumber(ringDecks(deck.id), deck.id)+'</div><div class="k">'+(seen?'עברת על '+seen+' מתוך '+n:plWords(n))+'</div></div>')+
-    '<button class="btn primary" id="qp-go" style="width:100%; margin-top:10px; min-height:54px; justify-content:center; font-size:17px">'+(seen?'להמשיך את הסבב':'להתחיל את הסבב')+'</button>'+
+    partsHTML(deck, p)+
+    (p===2 && !pSeen ? '<div style="text-align:center; margin-top:8px; line-height:1.55">✓ <b>חלק א׳ הושלם.</b> אפשר לקחת הפסקה קצרה, ולחזור לחלק ב׳.</div>' : '')+
+    (warm ? '<div class="hint" style="text-align:center; margin-top:8px">💪 קודם '+(warm===1 ? 'מילה אחת שטעית בה חוזרת' : warm+' מילים שטעית בהן חוזרות')+' לחיזוק קצר.</div>' : '')+
+    '<button class="btn primary" id="qp-go" style="width:100%; margin-top:10px; min-height:54px; justify-content:center; font-size:17px">'+(p ? (pSeen ? 'להמשיך את '+PART_NAME[p] : (p===1 ? 'להתחיל: ' : 'ל')+PART_NAME[p]+' · '+plWords(partWords(deck, p).length)) : (seen?'להמשיך את הסבב':'להתחיל את הסבב'))+'</button>'+
     (open ? '<div class="hint" style="text-align:center; margin-top:10px">הסבב הבא ייפתח כשתסיים את המשחקים על המילים שלא ידעת.</div>' : '')+
     '<button class="btn ghost sm" id="back-decks" style="'+(open ? 'display:none; ' : '')+'width:100%; margin-top:10px; justify-content:center">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button></div>';
   wireWordRing(container);
@@ -9835,9 +9967,13 @@ function browseGate(container, deck){
 function renderBrowse(container){
   var deck = DECKS[vocabState.deckId];
   if(!quizPane) return browseGate(container, deck);
-  if(!vocabState.pile || vocabState.pileOf!==deck.id){
-    vocabState.pileOf = deck.id;
-    var left = deck.words.map(function(v,i){ return i; }).filter(function(i){ return selfCheckMark(deck.words[i].w)===undefined; });
+  var part = deckPart(deck), pw = partWords(deck, part), key = deck.id+":"+part;
+  if(!vocabState.pile || vocabState.pileOf!==key){
+    /* a part that has not begun opens with the 💪 words from earlier sessions */
+    var wk = key+":"+todayStr(), rw = !deckRec(deck.id).drilled && vocabState.warmDone!==wk && pw.every(function(v){ return selfCheckMark(v.w)===undefined; }) ? reinfFor(deck.id) : [];
+    if(rw.length){ vocabState.warmDone = wk; startCoach(null, rw, {warm:true, after:true, back:"browse"}); return vocabTab(container); }
+    vocabState.pileOf = key;
+    var left = deck.words.map(function(v,i){ return i; }).filter(function(i){ return pw.indexOf(deck.words[i])>=0 && selfCheckMark(deck.words[i].w)===undefined; });
     vocabState.hist = []; vocabState.sum = !left.length;
     if(left.length){ if(left.indexOf(vocabState.browseIdx)<0) vocabState.browseIdx = left[0]; left = left.filter(function(i){ return i!==vocabState.browseIdx; }); }
     vocabState.pile = left;
@@ -9847,7 +9983,7 @@ function renderBrowse(container){
   markWordViewed(deck.id, card.w);
 
   browsePane(container, deck, '<div class="wring solo">'+'<div class="wcenter" id="flashcard" style="cursor:pointer">'+
-      '<div class="k">סבב '+ringNumber(ringDecks(deck.id), deck.id)+'</div>'+
+      '<div class="k">'+partLabel(deck, part)+'</div>'+
       (vocabState.flipped ? '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">' : '')+
       '<div class="w" style="font-size:'+(vocabState.flipped?26:(card.w.length>13?25:(card.w.length>9?32:40)))+'px">'+esc(card.w)+'</div>'+
       (vocabState.flipped ? '<div class="back '+(card.he.length>34?'long':'')+'">'+bidiText(card.he)+'</div>' : '<div class="pos">'+esc(card.pos)+'</div>')+
@@ -9929,7 +10065,7 @@ function renderDeckDone(container){
     wordRingHTML(deck.id, '<div class="wcenter"><div style="font-size:40px">🎉</div><div style="font-size:18px; font-weight:700">סבב '+ringNumber(ids, deck.id)+' הושלם</div>'+
       '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
     '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">🎮 יחזרו גם מחר <b>'+hard.length+'</b></span></div>'+
-    '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת, ויופיעו שוב בזמן הנכון.</p>'+
+    '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת: בעוד כשעתיים תיפתח בלו״ז חזרה קצרה עליהן, ושוב מחר.</p>'+
     roundSummaryHTML(deck, hard)+
     '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'חזרה ללו״ז'))+'</button>'+
     (hard.length ? '<button class="btn" id="dd-coach" style="width:100%; margin-top:10px; justify-content:center">לשחק שוב עם '+(hard.length===1?'המילה הקשה':hard.length+' המילים הקשות')+'</button>' : '')+
@@ -10370,6 +10506,8 @@ function wireTab(){
   c.querySelectorAll("[data-sched-deck]").forEach(function(el){
     el.onclick=function(){ startScheduleRun("deck", +el.getAttribute("data-sched-deck")); renderTab(); };
   });
+  var lg = c.querySelector("#later-go");
+  if(lg) lg.onclick=function(){ startLater(); renderTab(); };
   c.querySelectorAll("[data-step-jump]").forEach(function(el){
     el.onclick=function(){ jumpToStudyStep(+el.getAttribute("data-step-jump")); };
   });
