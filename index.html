@@ -278,6 +278,7 @@
   .opt.correct{border-color:var(--good); background:var(--good-soft);}
   .opt.wrong{border-color:var(--warn); background:var(--warn-soft);}
   .opt:disabled{cursor:default;}
+  .opt[data-tipw]{cursor:pointer;}
   .opt.he{direction:rtl; text-align:right;}
   .q-text.he{direction:rtl; text-align:right;}
   .voc{cursor:pointer; border-bottom:1.5px dotted var(--accent); text-decoration:none;}
@@ -4463,8 +4464,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.39";
-var BUILD_ID = "20261218193251";
+var APP_VERSION = "1.40";
+var BUILD_ID = "20261218193823";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8350,14 +8351,14 @@ function optFlagsHTML(opts){
 }
 function optionsHTML(opts, ansIdx, answered, selectedIdx){
   return opts.map(function(o,i){
-    var cls="opt", dis="";
+    var cls="opt";
     if(answered){
-      dis="disabled";
       if(i===ansIdx) cls+=" correct";
       else if(i===selectedIdx) cls+=" wrong";
+      return '<button class="'+cls+'" '+answeredOptAttrs(o, i)+'>'+esc(o)+optTranslationHTML(o)+'</button>';
     }
-    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
-  }).join('') + (answered ? optFlagsHTML(opts) : '');
+    return '<button class="'+cls+'" data-opt="'+i+'">'+esc(o)+'</button>';
+  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts) : '');
 }
 
 /* ============================== MY MISTAKES ============================== */
@@ -8832,6 +8833,8 @@ document.addEventListener("click", function(e){
   if(unflag){ e.preventDefault(); e.stopPropagation(); removeFromWeak(unflag.getAttribute("data-unflag-word")); render(); return; }
   var unextra = e.target.closest ? e.target.closest("[data-unextra]") : null;
   if(unextra){ e.preventDefault(); e.stopPropagation(); toggleExtraWord(unextra.getAttribute("data-unextra")); render(); return; }
+  var tw = e.target.closest ? e.target.closest("[data-tipw]") : null;
+  if(tw){ e.preventDefault(); e.stopPropagation(); showPopover(tw.getAttribute("data-tipw"), tw); return; }
   var t = e.target.closest ? e.target.closest(".voc") : null;
   if(t){ e.preventDefault(); e.stopPropagation(); showPopover(t.getAttribute("data-w"), t); return; }
   var tx = e.target.closest ? e.target.closest(".voc-x") : null;
@@ -9019,16 +9022,26 @@ function nextDrillQuestion(){
     }
   }
 }
+/* after the answer each option opens its word's card (meaning, example, memory tip); the attributes keep it from answering again */
+var _heToWord = null;
+function optWordOf(o){
+  o = String(o||'').trim(); if(!o) return null;
+  if(/[\u0590-\u05FF]/.test(o)){ if(!_heToWord){ _heToWord = {}; VOCAB.forEach(function(v){ if(!_heToWord[v.he]) _heToWord[v.he] = v.w; }); } return _heToWord[o] || null; }
+  if(VOCAB_INDEX[o]!==undefined) return o;
+  var b = /^[A-Za-z'-]+$/.test(o) ? vocabLemma(o.toLowerCase()) : null; return b || null;
+}
+function answeredOptAttrs(o, i){ var w = optWordOf(o); return w ? 'data-tipw="'+esc(w)+'" aria-disabled="true"' : 'data-opt="'+i+'" disabled'; }
+function optTipNote(opts){ return opts.some(function(o){ return optWordOf(o); }) ? '<div class="hint" style="text-align:center; margin-top:8px; font-size:12.5px">👆 לחיצה על תשובה מראה איך לזכור אותה</div>' : ''; }
 function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
   return opts.map(function(o,i){
-    var cls="opt"+(hebrewOptions||/[\u0590-\u05FF]/.test(o)?" he":""), dis="";
+    var cls="opt"+(hebrewOptions||/[\u0590-\u05FF]/.test(o)?" he":"");
     if(answered){
-      dis="disabled";
       if(o===answer) cls+=" correct";
       else if(i===selectedIdx) cls+=" wrong";
+      return '<button class="'+cls+'" '+answeredOptAttrs(o, i)+'>'+esc(o)+optTranslationHTML(o)+'</button>';
     }
-    return '<button class="'+cls+'" data-opt="'+i+'" '+dis+'>'+esc(o)+(answered?optTranslationHTML(o):'')+'</button>';
-  }).join('') + (answered ? optFlagsHTML(opts) : '');
+    return '<button class="'+cls+'" data-opt="'+i+'">'+esc(o)+'</button>';
+  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts) : '');
 }
 
 /* ============================== VOCAB UI ============================== */
@@ -9118,7 +9131,7 @@ function itemHTML(it){
   if(it.t==="mcq") h = big(v.w, true)+(ans?'':ask('מה הפירוש?'));
   else if(it.t==="listen") h = '<div style="text-align:center"><button class="btn it-say" style="min-height:76px; min-width:120px; font-size:30px; justify-content:center" aria-label="להשמיע שוב">🔊</button></div>'+(ans?'':ask('שמעת? מה הפירוש?'));
   else if(it.t==="rev") h = big(v.he)+(ans?'':ask('איזו מילה באנגלית?'));
-  else if(it.t==="cloze") h = '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+esc(it.sent)+'</div>'+(ans?'':(v.exh?'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.exh)+'</div>':'')+ask('איזו מילה חסרה?'));
+  else if(it.t==="cloze") h = '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+linkify(it.sent)+'</div>'+(ans?'':(v.exh?'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.exh)+'</div>':'')+ask('איזו מילה חסרה?'));
   else if(it.t==="tiles"){
     h = big(v.he)+(ans?'':ask('בנה את המילה באנגלית'))+
       '<div class="tl-out" dir="ltr">'+it.l.map(function(_,i){ return '<span class="'+(i<it.p.length?'on':'')+'">'+(i<it.p.length?esc(it.l[it.p[i]]):'')+'</span>'; }).join('')+'</div>'+
@@ -9127,10 +9140,10 @@ function itemHTML(it){
   }
   else if(it.t==="pic") h = '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="" data-emo="'+esc(v.emo)+'"></div>'+(ans?'':ask('איזו מילה התמונה מזכירה לך?'));
   else if(it.t==="syn") h = big(v.w, true)+(ans?'':ask('איזו מילה הכי קרובה אליה במשמעות?'));
-  else if(it.t==="look" || it.t==="fam") h = '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+(ans ? esc(it.sent).replace('____', '<b style="text-decoration:underline">'+esc(it.a)+'</b>') : esc(it.sent))+'</div>'+
+  else if(it.t==="look" || it.t==="fam") h = '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+(ans ? linkify(it.sent).replace('____', '<b style="text-decoration:underline">'+esc(it.a)+'</b>') : linkify(it.sent))+'</div>'+
     (ans ? (it.x ? '<div class="hint" style="text-align:center; margin:0 0 12px; font-size:14px">💡 '+bidiText(it.x)+'</div>' : '') : ask(it.t==="look" ? 'המילים נראות כמעט אותו דבר. איזו מתאימה כאן?' : 'אותה משפחה, צורות שונות. איזו מתאימה כאן?'));
   else if(it.t==="type" || it.t==="ctype"){
-    h = (it.t==="ctype" ? '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+esc(it.sent)+'</div>'+(ans?'':'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.he)+'</div>') : big(v.he))+
+    h = (it.t==="ctype" ? '<div class="q-text en" style="text-align:center; font-size:20px; line-height:1.5">'+linkify(it.sent)+'</div>'+(ans?'':'<div style="direction:rtl; text-align:center; color:var(--ink-700); margin-bottom:10px">'+bidiText(v.he)+'</div>') : big(v.he))+
       (ans ? (it.txt ? '<div style="text-align:center; direction:rtl">כתבת: <b class="en">'+esc(it.txt)+'</b>'+(it.ok && it.near ? ' · כמעט מושלם, שים לב לאיות' : '')+'</div>' : '') :
       ask(it.cue ? 'כתוב את המילה. רמז: <bdi class="en" dir="ltr" style="font-weight:700; letter-spacing:1px">'+esc(cueOf(v.w))+'</bdi>' : 'כתוב את המילה באנגלית מהזיכרון')+
       '<form class="it-form"><input class="g-type" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-label="המילה באנגלית" value="'+esc(it.txt||'')+'">'+
@@ -9140,8 +9153,8 @@ function itemHTML(it){
   else if(it.t==="tf") h = big(v.w, true)+big(it.he)+(ans?'':'<div class="swipe-row"><button class="btn yes" data-tf="1">✓ נכון</button><button class="btn no" data-tf="0">✗ לא נכון</button></div>');
   if(it.o && it.h) h += it.o.map(function(o, i){ /* after the answer every option shows its meaning, so the look-alikes are told apart */
     var k = it.oo.indexOf(o);
-    return '<button class="opt'+(ans ? (o===it.a ? ' correct' : i===it.sel ? ' wrong' : '') : '')+'" data-opt="'+i+'" '+(ans?'disabled':'')+'>'+esc(o)+(ans && k>=0 ? '<span class="opt-tr" style="display:block; font-size:13px; font-weight:400; color:var(--ink-700); margin-top:4px; direction:rtl; text-align:right">'+bidiText(it.h[k])+'</span>' : '')+'</button>'; }).join('');
-  else if(it.o) h += optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen").replace(/<div style="margin-top:10px; font-size:12px[\s\S]*$/, '');
+    return '<button class="opt'+(ans ? (o===it.a ? ' correct' : i===it.sel ? ' wrong' : '') : '')+'" '+(ans ? answeredOptAttrs(o, i) : 'data-opt="'+i+'"')+'>'+esc(o)+(ans && k>=0 ? '<span class="opt-tr" style="display:block; font-size:13px; font-weight:400; color:var(--ink-700); margin-top:4px; direction:rtl; text-align:right">'+bidiText(it.h[k])+'</span>' : '')+'</button>'; }).join('')+(ans ? optTipNote(it.o)+optFlagsHTML(it.o) : ''); /* sentence completion: any word can be marked as unknown */
+  else if(it.o){ var oh = optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen"); h += it.t==="cloze" ? oh : oh.replace(/<div style="margin-top:10px; font-size:12px; color:var\(--ink-700\)">לא הכרת[\s\S]*$/, ''); }
   if(ans){
     var head = '<div class="explain" style="margin:0 0 10px; font-size:16px; '+(it.ok?'background:var(--good-soft)':'background:var(--warn-soft)')+'">'+(it.ok?'✓ נכון. ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>';
     if(it.h) h = head+h+'<div style="margin-top:12px">'+hintHTML(v)+'</div>'; /* look-alikes and word family: the options with their meanings come first */
@@ -9549,7 +9562,7 @@ function renderDeckQuiz(container){
   var qText = isSentence?item.sentence:item.prompt;
   if(!quizPane) return paneGate(container, label, dq.idx, dq.queue.length, again);
   var html = '<div class="q-card">'+
-      '<div class="q-text '+(isSentence||item.toHebrew?'en':'he')+'" style="text-align:center; font-size:'+(dq.answered?'18px':(isSentence?'20px':'30px'))+'">'+esc(qText)+'</div>'+
+      '<div class="q-text '+(isSentence||item.toHebrew?'en':'he')+'" style="text-align:center; font-size:'+(dq.answered?'18px':(isSentence?'20px':'30px'))+'">'+(isSentence ? linkify(qText) : esc(qText))+'</div>'+
       (isSentence || dq.answered ? '' : '<div class="hint" style="text-align:center; margin-bottom:14px">'+(item.toHebrew?'מה הפירוש?':'איזו מילה מתאימה?')+'</div>')+
       optionsHTMLGeneric(item.options, item.answer, dq.answered, dq.selected, !!item.toHebrew)+
     '</div>', bar = '';
