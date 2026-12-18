@@ -459,6 +459,64 @@
     direction:rtl; text-align:right; font-size:14px; color:var(--ink-900); background:var(--accent-soft);
     border-radius:9px; border-right:4px solid var(--accent); padding:9px 13px; margin-top:10px; line-height:1.6; font-weight:500;
   }
+  .qx-top{margin-top:12px; padding:12px; border-radius:14px; background:var(--paper-raised); border:1px solid var(--line);}
+  .qx-me{display:flex; align-items:center; gap:10px;}
+  .qx-coins{font-weight:800; white-space:nowrap; background:rgba(242,193,78,.18); border:1px solid rgba(242,193,78,.6); border-radius:999px; padding:4px 10px;}
+  .qx-stats{margin-top:8px; font-size:13px; color:var(--ink-700);}
+  .qx-bar{height:8px; border-radius:6px; background:var(--line); margin-top:4px; overflow:hidden;} .qx-bar > i{display:block; height:100%; background:linear-gradient(90deg,#F2C14E,#E8A33D); border-radius:6px;}
+  .qx-daily{margin-top:10px; padding:8px 12px; border-radius:12px; background:rgba(242,193,78,.16); border:1px dashed #E8A33D; font-weight:700; text-align:center;}
+  .qx-world{border-radius:18px; padding:14px; color:#fff; margin-top:14px; box-shadow:0 6px 18px rgba(0,0,0,.18);}
+  .qx-world.lock{opacity:.6;}
+  .qx-pill{background:rgba(255,255,255,.2); border-radius:999px; padding:3px 10px; font-size:13px; font-weight:700; white-space:nowrap;}
+  .qx-pill.dark{background:var(--accent-soft, rgba(232,163,61,.2)); color:var(--ink-900);}
+  .qx-path{display:grid; grid-template-columns:repeat(5,1fr); gap:8px 4px; margin-top:12px;}
+  .qx-cell{display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .qx-node{width:48px; height:48px; border-radius:50%; border:3px solid rgba(255,255,255,.75); background:rgba(255,255,255,.18); color:#fff; font:800 17px system-ui,-apple-system,sans-serif; cursor:pointer; box-shadow:0 3px 0 rgba(0,0,0,.25);}
+  .qx-node:active{transform:translateY(2px); box-shadow:none;}
+  .qx-node.lock{opacity:.45; cursor:default; font-size:15px;}
+  .qx-node.done{background:#F2C14E; color:#4a3300; border-color:#fff;}
+  .qx-node.weak{background:#E7746B; color:#fff; animation:qxPulse 1.6s infinite;}
+  .qx-stars{font-size:10px; min-height:14px; letter-spacing:-1px;}
+  .qx-boss{display:flex; align-items:center; gap:12px; width:100%; margin-top:12px; padding:10px 12px; border-radius:14px; border:2px solid rgba(255,255,255,.6); background:rgba(0,0,0,.22); color:#fff; text-align:right; cursor:pointer; font:inherit;}
+  .qx-boss.lock{opacity:.55; cursor:default;}
+  .qx-heroes{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:12px;}
+  .qx-hero{font-size:38px; width:72px; min-height:72px; border-radius:16px; border:2px solid var(--line); background:var(--paper-raised); cursor:pointer;}
+  .qx-hero.on{border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,163,61,.35);}
+  .qx-hero:disabled{opacity:.45;}
+  .qx-item{display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line);}
+  .qx-arena{position:relative; border-radius:16px; padding:14px 10px 10px; color:#fff; margin-top:10px; overflow:hidden;}
+  .qx-sides{display:flex; align-items:flex-end; justify-content:space-between;}
+  .qx-side{display:flex; flex-direction:column; align-items:center; gap:4px; width:42%; position:relative;}
+  .qx-ava{font-size:58px; line-height:1.05; filter:drop-shadow(0 5px 6px rgba(0,0,0,.4));}
+  .qx-ava.sm{font-size:34px;}
+  .qx-ava.mon{font-size:66px; transform:scaleX(-1);}
+  .qx-pet{position:absolute; left:-4px; bottom:30px; font-size:26px; animation:qxBob 1.4s ease-in-out infinite;}
+  .qx-vs{font-weight:900; font-size:18px; opacity:.85; padding-bottom:30px;}
+  .qx-hearts{font-size:13px; letter-spacing:1px;}
+  .qx-pips{font-size:12px; letter-spacing:2px;}
+  .qx-hpbar{width:90%; height:9px; border-radius:6px; background:rgba(0,0,0,.35); overflow:hidden;} .qx-hpbar > i{display:block; height:100%; background:linear-gradient(90deg,#E7746B,#C0392B);}
+  .qx-row{display:flex; justify-content:center; gap:4px; margin-top:10px; font-size:20px;} .qx-row .dead{opacity:.45; font-size:14px;}
+  .qx-float{position:absolute; font-weight:900; font-size:20px; color:#FFE48A; text-shadow:0 2px 4px rgba(0,0,0,.6); animation:qxFloat 1.3s ease-out forwards; pointer-events:none; white-space:nowrap;}
+  .qx-float.bad{color:#FFB3AD;}
+  .qx-shake{animation:qxShake .5s;}
+  .qx-flash{animation:qxShake .5s, qxFlash .5s;}
+  .qx-lunge{animation:qxLunge .4s;}
+  .qx-ava.mon.qx-lunge2{animation:qxLunge2 .4s;}
+  .qx-last{margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--good-soft, rgba(89,195,165,.15)); border:1px solid var(--good, #59C3A5);}
+  .qx-bigstars{font-size:40px; letter-spacing:4px; animation:qxPop .6s ease-out;}
+  .qx-levelup{margin-top:10px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.2); font-weight:800; font-size:17px; animation:qxPop .6s ease-out;}
+  @keyframes qxShake{0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)}}
+  @keyframes qxFlash{0%,100%{filter:none} 30%{filter:brightness(2.2) drop-shadow(0 0 8px #fff)}}
+  @keyframes qxLunge{0%,100%{transform:translateX(0)} 40%{transform:translateX(-26px) scale(1.08)}}
+  @keyframes qxLunge2{0%,100%{transform:scaleX(-1) translateX(0)} 40%{transform:scaleX(-1) translateX(-26px) scale(1.08)}}
+  @keyframes qxFloat{0%{opacity:0; transform:translateY(6px)} 15%{opacity:1} 100%{opacity:0; transform:translateY(-46px)}}
+  @keyframes qxPop{0%{transform:scale(.4); opacity:0} 70%{transform:scale(1.12); opacity:1} 100%{transform:scale(1)}}
+  @keyframes qxBob{0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)}}
+  @keyframes qxPulse{0%,100%{box-shadow:0 0 0 0 rgba(231,116,107,.7)} 50%{box-shadow:0 0 0 7px rgba(231,116,107,0)}}
+  .rs-wrap{margin:14px 0 16px; text-align:right;}
+  .rs-sub{font-weight:800; font-size:15px; margin:14px 0 6px;}
+  .rs-item{padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--paper-raised); margin-top:8px;}
+  .rs-item.hard{border-color:var(--accent); box-shadow:inset 4px 0 0 var(--accent);}
   .tw-wrap{margin-top:10px; border-radius:14px; overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none;}
   .tw-wrap canvas{display:block; width:100%;}
   .match-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px;}
@@ -4405,8 +4463,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.37";
-var BUILD_ID = "20261218191752";
+var APP_VERSION = "1.38";
+var BUILD_ID = "20261218192939";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5431,6 +5489,7 @@ function gamesHTML(){
   if(!game) return gamesMenuHTML();
   if(game.type==="match"){ game = null; return gamesMenuHTML(); }
   if(game.type==="tower") return towerGameHTML();
+  if(game.type==="quest") return questHTML();
   if(game.type==="speed") return speedGameHTML();
   if(game.type==="spell") return spellGameHTML();
   if(game.type==="tf") return tfGameHTML();
@@ -5461,7 +5520,8 @@ function gamesMenuHTML(){
       (byDay ? '<select id="games-round-select" style="margin-top:8px">'+roundSelectHtml+'</select>' : '')+
       (gamesDaySelection==="mistakes" && mCount<6 ? '<div class="hint" style="margin-top:6px">יש רק '+mCount+' מילים בטעויות — המשחק ישלים במילים אחרות שלמדת.</div>' : '')+'</div>' : '')+
     '<div class="choice-grid">'+
-      '<div class="choice" data-game="tower" style="grid-column:1/-1; border-color:var(--accent)"><div class="t">🧱 מגדל המילים · חדש</div><div class="d">עונים נכון, מקבלים קומה ומפילים אותה בדיוק על המגדל. טעות? הקומה העליונה נופלת ומקבלים טיפ איך לזכור'+bestTxt('tower')+'</div></div>'+
+      '<div class="choice" data-game="quest" style="grid-column:1/-1; border-color:var(--accent); background:linear-gradient(135deg,rgba(63,143,79,.22),rgba(53,38,122,.22))"><div class="t" style="font-size:18px">🗺️ מסע המילים · חדש</div><div class="d">עולמות, מפלצות ובוסים. כל סבב שלמדת הוא שלב, כל מילה היא מפלצת. אוספים ⭐ ו־🪙, קונים שדרוגים ועולים ברמות</div></div>'+
+      '<div class="choice" data-game="tower" style="grid-column:1/-1"><div class="t">🧱 מגדל המילים</div><div class="d">עונים נכון, מקבלים קומה ומפילים אותה בדיוק על המגדל. טעות? הקומה העליונה נופלת ומקבלים טיפ איך לזכור'+bestTxt('tower')+'</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
       '<div class="choice" data-game="tf"><div class="t">✅ אמת או שקר</div><div class="d">60 שניות: מילה + תרגום — נכון או לא?'+bestTxt('tf')+'</div></div>'+
       '<div class="choice" data-game="syn"><div class="t">🔁 נרדפות והפכים</div><div class="d">מילה נרדפת, הפך ויוצא דופן</div></div>'+
@@ -5816,6 +5876,294 @@ function wireTowerGame(c){
     requestAnimationFrame(frame);
   }
   draw(); requestAnimationFrame(frame);
+}
+
+/* ============== 🗺️ WORD QUEST: worlds of rounds, monster battles, stars, coins, upgrades ==============
+   Every round (8 words) is a level; ten rounds make a world with a boss at its end. A level opens once its
+   round was learned in the schedule. In a battle each word is a monster with two hit points: one right answer
+   English→Hebrew, then one Hebrew→English. A wrong answer: the monster hits back, the game stops for the
+   memory tip and an example, and the word comes back a little later. Right answers show the word's tip too.
+   Coins buy upgrades; XP raises the hero's level; levels whose words got shaky show "the monsters are back". */
+var QW_SIZE = 10;
+var QTHEMES = [
+  {n:"היער הקסום", e:"🌲", bg:"linear-gradient(160deg,#173f24,#3f8f4f)", m:["🐺","🦇","🕷️","🐗","🦉","🐍","🦡","🐊"], boss:"🐻", bn:"דוב היער"},
+  {n:"מדבר החולות", e:"🏜️", bg:"linear-gradient(160deg,#6b4415,#d39a3a)", m:["🦂","🐍","🦎","🐪","🦅","🌵","🐫","🦏"], boss:"🐉", bn:"דרקון החול"},
+  {n:"איי האלמוגים", e:"🌊", bg:"linear-gradient(160deg,#0c3a5c,#3497c9)", m:["🦀","🦈","🐙","🐡","🦑","🐊","🦞","🐚"], boss:"🐋", bn:"הלווייתן"},
+  {n:"פסגות הקרח", e:"❄️", bg:"linear-gradient(160deg,#2f4f6b,#7fb6dd)", m:["🐧","🦭","☃️","🐻‍❄️","🦌","🐺","🦉","🐇"], boss:"🦣", bn:"הממותה"},
+  {n:"הר הגעש", e:"🌋", bg:"linear-gradient(160deg,#4a120c,#d4532f)", m:["🔥","🦖","🦕","🐲","🦏","🦇","🦎","🐂"], boss:"🐉", bn:"דרקון האש"},
+  {n:"ממלכת הפטריות", e:"🍄", bg:"linear-gradient(160deg,#4a2159,#b35ccc)", m:["🐌","🐛","🐸","🦋","🐞","🦔","🐝","🦗"], boss:"🐊", bn:"מלך הביצה"},
+  {n:"הטירה האפלה", e:"🏰", bg:"linear-gradient(160deg,#16162a,#4d4d73)", m:["👻","💀","🧟","🧛","🦇","🕸️","🐀","🦉"], boss:"🧙‍♂️", bn:"הקוסם האפל"},
+  {n:"החלל העמוק", e:"🌌", bg:"linear-gradient(160deg,#090924,#35267a)", m:["👾","👽","🛸","🤖","☄️","🪐","🛰️","🌠"], boss:"👹", bn:"שליט הגלקסיה"}
+];
+var QHEROES = ["🧙","🦸","🥷","🧝","🧑‍🚀","🤺","🧚","🦹"];
+var QTITLES = [[1,"טירון"],[3,"הרפתקן"],[5,"לוחם מילים"],[8,"אביר הלשון"],[12,"קוסם המילים"],[17,"אגדה"]];
+var QSHOP = [
+  {k:"hp", t:"❤️ לב נוסף", d:"עוד טעות מותרת בכל קרב", p:[60,150,300]},
+  {k:"shield", t:"🛡️ מגן", d:"חוסם את הפגיעה הראשונה בכל קרב (המילה עדיין חוזרת)", p:[100,250]},
+  {k:"sword", t:"🗡️ חרב זהב", d:"+1 🪙 על כל תשובה נכונה", p:[80,200,400]}
+];
+var QPETS = [["🐶",50],["🦊",120],["🦉",200],["🐉",500]];
+function qs(){
+  var q = S.progress.quest;
+  if(!q || typeof q!=="object") q = S.progress.quest = {};
+  if(typeof q.coins!=="number") q.coins = 0;
+  if(typeof q.xp!=="number") q.xp = 0;
+  if(!q.stars) q.stars = {};
+  if(!q.boss) q.boss = {};
+  if(!q.upg) q.upg = {};
+  if(typeof q.pot!=="number") q.pot = 1;
+  if(!q.pets) q.pets = "";
+  return q;
+}
+function qLevel(xp){ return Math.floor(Math.sqrt((xp||0)/50))+1; }
+function qLevelXp(l){ return 50*(l-1)*(l-1); }
+function qTitle(l){ var t = QTITLES[0][1]; QTITLES.forEach(function(x){ if(l>=x[0]) t = x[1]; }); return t; }
+function qMaxHp(){ return 3 + (qs().upg.hp||0); }
+function qTheme(w){ return QTHEMES[w % QTHEMES.length]; }
+function qWorldCount(){ return Math.ceil(DECKS.length/QW_SIZE); }
+function qWorldDecks(w){ var a = []; for(var i=w*QW_SIZE; i<Math.min(DECKS.length, (w+1)*QW_SIZE); i++) a.push(i); return a; }
+function qDeckOpen(id){ return deckStatus(id)==="learned"; }
+function qDeckWeak(id){ var sr = S.progress.vocabSR||{}; return DECKS[id].words.some(function(v){ var r = sr[v.w]; return r && (r.lastResult==="wrong" || r.box<=1); }); }
+function qBossOpen(w){ return qWorldDecks(w).every(function(id){ return qDeckOpen(id) && (qs().stars[id]||0)>0; }); }
+function qStarsTxt(n){ var s = ''; for(var i=0;i<3;i++) s += i<n ? '⭐' : '☆'; return s; }
+function qMonster(w, i){ var t = qTheme(w); return t.m[i % t.m.length]; }
+function startQuest(){ game = {type:"quest", view: qs().hero ? "map" : "hero", scrolled:false, b:null, res:null}; }
+/* ---------- battle ---------- */
+function qStartBattle(kind, id){
+  var q = qs(), w = kind==="boss" ? id : Math.floor(id/QW_SIZE), words;
+  if(kind==="boss"){
+    var all = []; qWorldDecks(w).forEach(function(d){ all = all.concat(DECKS[d].words); });
+    var sr = S.progress.vocabSR||{}, weak = all.filter(function(v){ var r = sr[v.w]; return !r || r.lastResult==="wrong" || r.box<=2; });
+    var pick = shuffle(weak).slice(0, 7);
+    words = shuffle(pick.concat(shuffle(all.filter(function(v){ return pick.indexOf(v)<0; })).slice(0, 12-pick.length)));
+  } else words = shuffle(DECKS[id].words.slice());
+  var st = {}; words.forEach(function(v, i){ st[v.w] = {ok:0, due:-1, seen:0, miss:0, mon:qMonster(w, kind==="boss" ? 0 : i)}; });
+  var hp = qMaxHp();
+  game.b = {kind:kind, id:id, world:w, words:words, st:st, n:0, last:null, q:null, phase:"q", hp:hp, maxHp:hp, shield:q.upg.shield||0,
+    mistakes:0, streak:0, bestStreak:0, coins:0, xp:0, fx:null, missed:[], promoted:{}, lastOk:null, weak: kind==="level" && qDeckWeak(id), qAt:0, fixed:0};
+  game.view = "battle"; game.res = null;
+  qNextQ(game.b);
+}
+function qLeft(b){ return b.words.filter(function(v){ return b.st[v.w].ok<2; }); }
+function qNextQ(b){
+  var left = qLeft(b);
+  if(!left.length){ qWin(b); return; }
+  var due = left.filter(function(v){ var s = b.st[v.w]; return s.due>=0 && s.due<=b.n && v!==b.last; });
+  var cand = due.length ? due : left.filter(function(v){ var s = b.st[v.w]; return v!==b.last && !(s.due>b.n); });
+  if(!cand.length) cand = left.filter(function(v){ return v!==b.last; });
+  if(!cand.length) cand = left;
+  /* a level keeps fighting the same monster until it falls (2 hits), unless a missed word is due */
+  var cur = b.last && left.indexOf(b.last)>=0 && b.st[b.last.w].ok===1 && b.kind==="level" && !due.length ? b.last : null;
+  var v = cur || (due.length ? due[0] : cand.sort(function(a, c){ return b.st[a.w].seen-b.st[c.w].seen; })[0]);
+  var s = b.st[v.w], kind = s.ok>=1 ? "heen" : (b.kind==="boss" && Math.random()<0.5 ? "heen" : "enhe"), ds = safeDistractors(v, 3);
+  s.seen++; b.last = v; b.n++;
+  b.q = kind==="enhe" ? {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.he; }).concat([v.he])), answer:v.he}
+                      : {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.w; }).concat([v.w])), answer:v.w};
+  b.q.fix = s.miss>0 && s.due>=0; b.q.hide = [];
+  b.phase = "q"; b.choice = null; b.qAt = Date.now();
+}
+function qAnswer(i){
+  var g = game, b = g && g.b; if(!b || b.phase!=="q") return;
+  var q = b.q, v = q.v, s = b.st[v.w], ok = q.options[i]===q.answer, u = qs().upg;
+  b.choice = i;
+  if(ok){
+    var fast = Date.now()-b.qAt < 3000, c = 1 + (u.sword||0) + (b.streak>=5 ? 1 : 0) + (fast ? 1 : 0) + (q.fix ? 2 : 0);
+    if(b.weak) c = Math.ceil(c*1.5);
+    s.ok++; b.streak++; b.bestStreak = Math.max(b.bestStreak, b.streak); b.coins += c; b.xp += 10;
+    if(q.fix){ s.due = -1; b.fixed++; }
+    if(s.ok>=2) gameReviewRight(b, v);
+    b.fx = {t: s.ok>=2 ? "kill" : "hit", c:c, fast:fast, mon:s.mon};
+    b.lastOk = {w:v.w, fix:q.fix, kill:s.ok>=2};
+    s.ok>=2 ? soundMastered() : soundCorrect();
+    qNextQ(b);
+  } else {
+    s.ok = 0; s.miss++; s.due = b.n + 2 + Math.floor(Math.random()*2); b.streak = 0; b.mistakes++;
+    gameReviewWrong(b, v); soundWrong();
+    if(b.shield>0){ b.shield--; b.fx = {t:"block", mon:s.mon}; } else { b.hp--; b.fx = {t:"hurt", mon:s.mon}; }
+    b.phase = "tip"; b.lastOk = null;
+  }
+  renderTab();
+}
+function qAfterTip(){
+  var b = game && game.b; if(!b || b.phase!=="tip") return;
+  if(b.hp<=0){ qLose(b); return; }
+  qNextQ(b); renderTab();
+}
+function qPotion(){
+  var b = game && game.b, q = qs(); if(!b || b.phase!=="q" || q.pot<=0 || b.q.hide.length) return;
+  var wrong = []; b.q.options.forEach(function(o, i){ if(o!==b.q.answer) wrong.push(i); });
+  b.q.hide = shuffle(wrong).slice(0, 2); q.pot--; scheduleSave(); renderTab();
+}
+function qReward(b, won, stars){
+  var q = qs(), t = todayStr(), r = {won:won, stars:stars, coins:b.coins, xp:b.xp, bonus:[], lvlBefore:qLevel(q.xp)};
+  if(won){
+    var prev = b.kind==="boss" ? (q.boss[b.world]||0) : (q.stars[b.id]||0);
+    if(!prev){ r.coins += b.kind==="boss" ? 50 : 10; r.bonus.push(b.kind==="boss" ? "👑 ניצחון ראשון על הבוס: +50 🪙" : "🆕 שלב חדש: +10 🪙"); }
+    if(stars===3){ r.coins += 5; r.bonus.push("⭐⭐⭐ בלי טעויות: +5 🪙"); }
+    if(q.daily!==t){ q.daily = t; r.coins += 20; r.bonus.push("🎁 ניצחון ראשון היום: +20 🪙"); }
+    if(b.weak) r.bonus.push("⚠️ המפלצות חזרו וגורשו: מטבעות ×1.5");
+    if(b.kind==="boss") q.boss[b.world] = Math.max(prev, stars); else q.stars[b.id] = Math.max(prev, stars);
+    q.wins = (q.wins||0)+1;
+  } else r.coins = Math.floor(r.coins/2);
+  if(q.pet) r.xp = Math.round(r.xp*1.1);
+  q.coins += r.coins; q.xp += r.xp; r.lvlAfter = qLevel(q.xp);
+  scheduleSave();
+  return r;
+}
+function qWin(b){ var st = b.mistakes===0 ? 3 : b.mistakes<=2 ? 2 : 1; game.res = qReward(b, true, st); game.view = "result"; soundMastered(); }
+function qLose(b){ game.res = qReward(b, false, 0); game.view = "result"; renderTab(); }
+/* ---------- screens ---------- */
+function qTopHTML(){
+  var q = qs(), l = qLevel(q.xp), a = qLevelXp(l), z = qLevelXp(l+1), pct = Math.round(100*(q.xp-a)/Math.max(1, z-a));
+  return '<div class="qx-top"><div class="qx-me"><span class="qx-ava sm">'+q.hero+'</span>'+(q.pet ? '<span style="font-size:22px">'+q.pet+'</span>' : '')+
+    '<div style="flex:1; min-width:0"><div style="font-weight:800">רמה '+l+' · '+qTitle(l)+'</div><div class="qx-bar"><i style="width:'+pct+'%"></i></div><div class="hint" style="font-size:11px">'+(q.xp-a)+'/'+(z-a)+' XP לרמה הבאה</div></div>'+
+    '<div class="qx-coins">🪙 '+q.coins+'</div></div>'+
+    '<div class="qx-stats">❤️ '+qMaxHp()+' · 🛡️ '+(q.upg.shield||0)+' · 🗡️ '+(q.upg.sword||0)+' · 🧪 '+q.pot+'</div></div>';
+}
+function qMapHTML(){
+  var q = qs(), nW = qWorldCount(), shown = 0, html = '';
+  for(var w=0; w<nW; w++){
+    var ds = qWorldDecks(w), open = ds.filter(qDeckOpen).length, t = qTheme(w), stars = 0;
+    ds.forEach(function(id){ stars += q.stars[id]||0; });
+    var cur = open>0 && open<ds.length || (open===ds.length && !q.boss[w]);
+    if(!open && shown>0){
+      html += '<div class="qx-world lock" style="background:'+t.bg+'"><div style="font-weight:800; font-size:17px">🔒 עולם '+(w+1)+' · '+t.e+' '+t.n+'</div><div class="hint" style="color:#fff; opacity:.85">נפתח כשתלמד בלו״ז את המילים '+(ds[0]*DECK_SIZE+1)+'–'+Math.min(VOCAB.length, (ds[ds.length-1]+1)*DECK_SIZE)+'</div></div>';
+      break;
+    }
+    shown++;
+    var nodes = ds.map(function(id, k){
+      var o = qDeckOpen(id), s = q.stars[id]||0, weak = o && s && qDeckWeak(id);
+      return '<div class="qx-cell"><button class="qx-node'+(o ? '' : ' lock')+(s ? ' done' : '')+(weak ? ' weak' : '')+'" '+(o ? 'data-qa="lvl:'+id+'"' : 'disabled')+'>'+(o ? (k+1) : '🔒')+'</button>'+
+        '<div class="qx-stars">'+(o ? (weak ? '⚠️' : qStarsTxt(s)) : '')+'</div></div>';
+    });
+    var rows = []; for(var r=0; r<nodes.length; r+=5){ var row = nodes.slice(r, r+5); if((r/5)%2) row.reverse(); rows.push(row.join('')); }
+    var bo = qBossOpen(w), bs = q.boss[w]||0;
+    html += '<div class="qx-world" '+(cur ? 'id="qx-cur"' : '')+' style="background:'+t.bg+'">'+
+      '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><div style="font-weight:800; font-size:17px">עולם '+(w+1)+' · '+t.e+' '+t.n+'</div><div class="qx-pill">⭐ '+stars+'/'+(ds.length*3)+'</div></div>'+
+      '<div class="qx-path">'+rows.join('')+'</div>'+
+      '<button class="qx-boss'+(bo ? '' : ' lock')+'" '+(bo ? 'data-qa="boss:'+w+'"' : 'disabled')+'><span style="font-size:34px">'+(bo ? t.boss : '🔒')+'</span><span><b>בוס: '+t.bn+'</b><br><span style="font-size:12px; opacity:.9">'+(bo ? (bs ? qStarsTxt(bs)+' · אפשר שוב' : '12 מילים מכל העולם · 👑 +50 🪙') : 'נפתח כשכל 10 השלבים עם ⭐')+'</span></span></button>'+
+    '</div>';
+  }
+  var t2 = todayStr();
+  return '<div class="card">'+
+    '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><button class="btn ghost sm" id="game-exit">✕ יציאה</button><div style="font-weight:800">🗺️ מסע המילים</div><div style="display:flex; gap:6px"><button class="btn ghost sm" data-qa="hero">🦸</button><button class="btn ghost sm" data-qa="shop">🏪 חנות</button></div></div>'+
+    qTopHTML()+
+    (q.daily!==t2 ? '<div class="qx-daily">🎁 ניצחון ראשון היום שווה +20 🪙</div>' : '')+
+    '<div class="hint" style="margin-top:8px">כל סבב שלמדת בלו״ז הוא שלב. כל מילה היא מפלצת: פעם מאנגלית לעברית ופעם מעברית לאנגלית. ⚠️ = המפלצות חזרו (מילים שהתחילו להישכח), ושווה לחזור לשם.</div>'+
+    html+'</div>';
+}
+function qHeroHTML(){
+  var q = qs();
+  return '<div class="card"><div style="font-weight:800; font-size:18px; text-align:center">'+(q.hero ? 'החלפת דמות' : 'בחרו גיבור למסע 🗺️')+'</div>'+
+    '<div class="qx-heroes">'+QHEROES.map(function(h){ return '<button class="qx-hero'+(h===q.hero ? ' on' : '')+'" data-qa="ava:'+h+'">'+h+'</button>'; }).join('')+'</div>'+
+    (q.hero ? '<button class="btn ghost" data-qa="map" style="width:100%; justify-content:center; margin-top:12px">← חזרה למפה</button>' : '')+'</div>';
+}
+function qShopHTML(){
+  var q = qs(), owned = q.pets||"";
+  var items = QSHOP.map(function(it){
+    var lv = q.upg[it.k]||0, max = lv>=it.p.length, price = it.p[lv];
+    return '<div class="qx-item"><div style="flex:1"><b>'+it.t+'</b> <span class="hint">'+(lv ? 'רמה '+lv+'/'+it.p.length : '')+'</span><div class="hint">'+it.d+'</div></div>'+
+      (max ? '<span class="qx-pill dark">מקסימום</span>' : '<button class="btn '+(q.coins>=price ? 'primary' : 'ghost')+' sm" data-qa="buy:'+it.k+'" '+(q.coins>=price ? '' : 'disabled')+'>🪙 '+price+'</button>')+'</div>';
+  }).join('');
+  items += '<div class="qx-item"><div style="flex:1"><b>🧪 שיקוי 50/50</b> <span class="hint">יש לך '+q.pot+'</span><div class="hint">מעלים שתי תשובות שגויות בשאלה אחת</div></div>'+
+    (q.pot>=5 ? '<span class="qx-pill dark">מקסימום 5</span>' : '<button class="btn '+(q.coins>=20 ? 'primary' : 'ghost')+' sm" data-qa="buy:pot" '+(q.coins>=20 ? '' : 'disabled')+'>🪙 20</button>')+'</div>';
+  items += '<div class="section-title" style="margin-top:14px; font-size:14px">🐾 חיית מחמד · מלווה אותך בקרבות, +10% XP</div><div class="qx-heroes">'+QPETS.map(function(p){
+    var has = owned.indexOf(p[0])>=0, on = q.pet===p[0];
+    return '<button class="qx-hero'+(on ? ' on' : '')+'" data-qa="pet:'+p[0]+'" '+(!has && q.coins<p[1] ? 'disabled' : '')+'>'+p[0]+'<span style="display:block; font-size:11px">'+(on ? 'איתך' : has ? 'לבחור' : '🪙 '+p[1])+'</span></button>';
+  }).join('')+'</div>';
+  return '<div class="card"><div style="display:flex; justify-content:space-between; align-items:center"><button class="btn ghost sm" data-qa="map">← למפה</button><div style="font-weight:800">🏪 החנות</div><div class="qx-coins">🪙 '+q.coins+'</div></div>'+items+'</div>';
+}
+function qBattleHTML(){
+  var g = game, b = g.b, t = qTheme(b.world), q = b.q, v = q.v, s = b.st[v.w], fx = b.fx, qq = qs(); b.fx = null;
+  var hearts = ''; for(var i=0;i<b.maxHp;i++) hearts += i<b.hp ? '❤️' : '🖤';
+  var mon = b.kind==="boss" ? t.boss : s.mon, monHp;
+  if(b.kind==="boss"){ var tot = b.words.length*2, done = 0; b.words.forEach(function(x){ done += Math.min(2, b.st[x.w].ok); }); monHp = '<div class="qx-hpbar"><i style="width:'+Math.round(100*(tot-done)/tot)+'%"></i></div>'; }
+  else monHp = '<div class="qx-pips">'+(s.ok>=1 ? '◻️' : '🟥')+'🟥</div>';
+  var title = b.kind==="boss" ? '👑 '+t.bn : 'עולם '+(b.world+1)+' · שלב '+(b.id%QW_SIZE+1);
+  var row = b.kind==="boss" ? '' : '<div class="qx-row">'+b.words.map(function(x){ var d = b.st[x.w].ok>=2; return '<span class="'+(d ? 'dead' : '')+'">'+(d ? '✖️' : b.st[x.w].mon)+'</span>'; }).join('')+'</div>';
+  var floatTxt = '';
+  if(fx && fx.t==="hit") floatTxt = '<div class="qx-float" style="left:18%; top:30%">💥 +'+fx.c+'🪙'+(fx.fast ? ' ⚡' : '')+'</div>';
+  if(fx && fx.t==="kill") floatTxt = '<div class="qx-float" style="left:12%; top:26%">'+fx.mon+' הובס! +'+fx.c+'🪙</div>';
+  if(fx && fx.t==="hurt") floatTxt = '<div class="qx-float bad" style="right:16%; top:30%">💢 ‎-❤️</div>';
+  if(fx && fx.t==="block") floatTxt = '<div class="qx-float" style="right:12%; top:30%">🛡️ נחסם!</div>';
+  var arena = '<div class="qx-arena" style="background:'+t.bg+'">'+
+    '<div class="qx-sides"><div class="qx-side"><div class="qx-ava'+(fx && (fx.t==="hurt" || fx.t==="block") ? ' qx-shake' : (fx && (fx.t==="hit" || fx.t==="kill") ? ' qx-lunge' : ''))+'">'+qq.hero+'</div>'+(qq.pet ? '<div class="qx-pet">'+qq.pet+'</div>' : '')+'<div class="qx-hearts">'+hearts+(b.shield ? ' 🛡️' : '')+'</div></div>'+
+    '<div class="qx-vs">'+(b.streak>=3 ? '<span class="qx-pill">🔥 x'+b.streak+'</span>' : 'VS')+'</div>'+
+    '<div class="qx-side"><div class="qx-ava mon'+(fx && (fx.t==="hit" || fx.t==="kill") ? ' qx-shake qx-flash' : (fx && fx.t==="hurt" ? ' qx-lunge2' : ''))+'">'+mon+'</div>'+monHp+'</div></div>'+floatTxt+row+'</div>';
+  var head = '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><button class="btn ghost sm" data-qa="flee">✕ למפה</button><div style="font-weight:800">'+title+'</div><div class="qx-coins">🪙 '+(qq.coins+b.coins)+'</div></div>';
+  var last = '';
+  if(b.lastOk && b.lastOk.kill && b.phase==="q" && b.lastOk.w!==v.w){ var lv = VOCAB[VOCAB_INDEX[b.lastOk.w]]; if(lv) last = '<div class="qx-last">'+(b.lastOk.fix ? '🎯 תיקנת! ' : '💀 הובסה: ')+'<b class="en">'+esc(lv.w)+'</b> = '+bidiText(lv.he)+towerTipLine(lv)+'</div>'; }
+  var body;
+  if(b.phase==="q"){
+    var toHe = q.kind==="enhe";
+    var opts = optionsHTMLGeneric(q.options, q.answer, false, null, toHe);
+    if(q.hide.length) opts = opts.replace(/<button class="opt([^"]*)" data-opt="(\d+)"/g, function(m0, cl, n){ return q.hide.indexOf(+n)>=0 ? '<button class="opt'+cl+'" data-opt="'+n+'" disabled style="visibility:hidden"' : m0; });
+    body = '<div class="q-card" style="margin-top:10px">'+(q.fix ? '<div class="qx-pill dark" style="margin-bottom:6px">🎯 המפלצת שפגעה בך חזרה. הפעם?</div>' : '')+
+      (toHe ? '<div class="q-text en" style="text-align:center; font-size:26px">'+esc(v.w)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">מה הפירוש? ⚔️ תשובה נכונה = מכה</div>'
+            : '<div class="q-text he" style="text-align:center; font-size:21px">'+bidiText(v.he)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">איך אומרים באנגלית? ⚔️ מכה אחרונה</div>')+
+      opts+(qq.pot>0 && !q.hide.length ? '<button class="btn ghost sm" data-qa="pot" style="margin-top:8px">🧪 50/50 ('+qq.pot+')</button>' : '')+'</div>'+last;
+  } else {
+    body = '<div class="q-card" style="margin-top:10px">'+optionsHTMLGeneric(q.options, q.answer, true, b.choice, q.kind==="enhe")+'</div>'+
+      '<div class="explain">'+(b.shield>=0 && fx && fx.t==="block" ? '🛡️ המגן חסם, אבל: ' : '💢 ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+
+      hintHTML(v)+(v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:10px; font-size:15px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
+      '<div class="hint" style="margin-top:10px">המפלצת הזאת תחזור עוד מעט. תנצחו אותה ותקבלו 🎯 בונוס.</div>'+
+      '<button class="btn primary" data-qa="cont" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">'+(b.hp<=0 ? 'לתוצאות →' : 'הבנתי ⚔️ ממשיכים')+'</button>';
+  }
+  return '<div class="card">'+head+arena+body+'</div>';
+}
+function qResultHTML(){
+  var g = game, b = g.b, r = g.res, t = qTheme(b.world), next = null;
+  if(b.kind==="level"){ var n = b.id+1; if(n<DECKS.length && Math.floor(n/QW_SIZE)===b.world && qDeckOpen(n)) next = "lvl:"+n; else if(qBossOpen(b.world) && !qs().boss[b.world]) next = "boss:"+b.world; }
+  return '<div class="card score-banner" style="background:'+t.bg+'; color:#fff">'+
+    (r.won ? '<div class="qx-bigstars">'+qStarsTxt(r.stars)+'</div><div style="font-size:22px; font-weight:800">'+(b.kind==="boss" ? '👑 '+t.bn+' הובס!' : 'השלב נוקה!')+'</div>'
+           : '<div style="font-size:48px">💫</div><div style="font-size:20px; font-weight:800">המפלצות ניצחו הפעם</div><div style="opacity:.9">חצי מהמטבעות נשמרו. המילים שטעית בהן מחכות למטה.</div>')+
+    '<div style="margin-top:10px; font-size:18px; font-weight:700">+'+r.coins+' 🪙 · +'+r.xp+' XP</div>'+
+    r.bonus.map(function(x){ return '<div style="opacity:.95; margin-top:3px">'+x+'</div>'; }).join('')+
+    (r.lvlAfter>r.lvlBefore ? '<div class="qx-levelup">⬆️ עלית לרמה '+r.lvlAfter+' · '+qTitle(r.lvlAfter)+'!</div>' : '')+
+    '<div style="margin-top:6px; opacity:.9">🔥 רצף הכי ארוך: '+b.bestStreak+(b.fixed ? ' · 🎯 תיקונים: '+b.fixed : '')+'</div>'+
+    '<div style="background:var(--paper-raised); color:var(--ink-900); border-radius:12px; padding:2px 10px 10px; margin-top:12px">'+(b.missed.length ? missedListHTML(b.missed) : '<div style="padding-top:10px">✨ בלי טעויות בכלל</div>')+'</div>'+
+    '<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:14px">'+
+      (next ? '<button class="btn primary" data-qa="'+next+'">'+(next.indexOf("boss")===0 ? '👑 לבוס' : 'לשלב הבא ▶')+'</button>' : '')+
+      '<button class="btn '+(next ? 'ghost' : 'primary')+'" data-qa="'+(b.kind==="boss" ? 'boss:'+b.world : 'lvl:'+b.id)+'">🔁 שוב</button>'+
+      '<button class="btn ghost" data-qa="map">🗺️ למפה</button></div></div>';
+}
+function questHTML(){
+  var g = game;
+  if(g.view==="hero") return qHeroHTML();
+  if(g.view==="shop") return qShopHTML();
+  if(g.view==="battle" && g.b) return qBattleHTML();
+  if(g.view==="result" && g.res) return qResultHTML();
+  return qMapHTML();
+}
+function questAct(a){
+  var g = game; if(!g || g.type!=="quest") return;
+  var q = qs(), k = a.split(":")[0], val = a.slice(k.length+1);
+  if(k==="map"){ g.view = "map"; g.b = null; g.res = null; }
+  else if(k==="shop") g.view = "shop";
+  else if(k==="hero") g.view = "hero";
+  else if(k==="ava"){ q.hero = val; scheduleSave(); g.view = "map"; }
+  else if(k==="lvl") qStartBattle("level", +val);
+  else if(k==="boss") qStartBattle("boss", +val);
+  else if(k==="cont"){ qAfterTip(); return; }
+  else if(k==="pot"){ qPotion(); return; }
+  else if(k==="flee"){ if(g.b && g.view==="battle" && !confirm("לצאת מהקרב? ההתקדמות בשלב הזה תאבד.")) return; g.view = "map"; g.b = null; }
+  else if(k==="buy"){
+    if(val==="pot"){ if(q.coins>=20 && q.pot<5){ q.coins -= 20; q.pot++; } }
+    else { var it = QSHOP.filter(function(x){ return x.k===val; })[0], lv = q.upg[val]||0; if(it && lv<it.p.length && q.coins>=it.p[lv]){ q.coins -= it.p[lv]; q.upg[val] = lv+1; } }
+    soundMastered(); scheduleSave();
+  }
+  else if(k==="pet"){
+    var p = QPETS.filter(function(x){ return x[0]===val; })[0];
+    if(p){ if((q.pets||"").indexOf(val)<0){ if(q.coins<p[1]) return; q.coins -= p[1]; q.pets = (q.pets||"")+val; soundMastered(); } q.pet = q.pet===val ? "" : val; scheduleSave(); }
+  }
+  renderTab();
+  if(k==="lvl" || k==="boss" || k==="map"){ var tc = document.getElementById("tabcontent"); if(tc && tc.scrollIntoView) window.scrollTo(0, Math.max(0, tc.getBoundingClientRect().top + window.scrollY - 70)); }
+}
+function wireQuest(c){
+  var g = game; if(!g || g.type!=="quest") return;
+  c.querySelectorAll("[data-qa]").forEach(function(el){ el.onclick = function(){ questAct(el.getAttribute("data-qa")); }; });
+  if(g.view==="battle" && g.b && g.b.phase==="q") c.querySelectorAll(".q-card .opt[data-opt]").forEach(function(btn){ btn.onclick = function(){ qAnswer(+btn.getAttribute("data-opt")); }; });
+  if(g.view==="map" && !g.scrolled){ g.scrolled = true; var cur = c.querySelector("#qx-cur"); if(cur) setTimeout(function(){ cur.scrollIntoView({block:"start", behavior:"smooth"}); }, 60); }
 }
 
 /* ============== NEWER GAMES: true/false sprint, synonyms & opposites, survival ============== */
@@ -7412,7 +7760,7 @@ function renderTab(){
   if(secondaryView!=="schedule") suspendScheduleRun();
   else resumeScheduleRun();
   saveUiSnapshot();
-  if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival" || game.type==="tower")) exitGame();
+  if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival" || game.type==="tower" || game.type==="quest")) exitGame();
   if(secondaryView==="settings"){
     settingsTab(c);
     c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>');
@@ -8884,6 +9232,14 @@ function coachPairs(c){
 }
 function coachEnd(c, unsure){
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
+  if(!c.pre && c.deckId!==null){ /* for the round summary: which words did not go well at first */
+    var rs = vocabState.roundSum && vocabState.roundSum.deckId===c.deckId && vocabState.roundSum.d===todayStr() ? vocabState.roundSum : {deckId:c.deckId, d:todayStr(), bad:{}, hard:[]};
+    c.words.concat(c.miss||[]).forEach(function(w){ if(rs.hard.indexOf(w)<0) rs.hard.push(w); });
+    c.words.forEach(function(w){ rs.bad[w] = (rs.bad[w]||0) + ((c.st[w]||{}).bad||0); });
+    (c.miss||[]).forEach(function(w){ rs.bad[w] = Math.max(1, rs.bad[w]||0); });
+    rs.stop = unsure.concat(Object.keys(c.stop));
+    vocabState.roundSum = rs;
+  }
   unsure.concat(Object.keys(c.stop)).forEach(function(w){ S.progress.vocabManualFlags[w] = {addedAt:todayStr(), src:"round"}; markStruggled(w); });
   if(c.pre){
     var rec = deckRec(c.deckId), t = todayStr(), old = rec.ok && rec.ok.d===t ? rec.ok.w : [];
@@ -9522,6 +9878,29 @@ function renderDrill(container){
   if(nb) nb.onclick=function(){ nextDrillQuestion(); vocabTab(container); };
 }
 
+/* the round summary: first the words that did not go well at first and then did, then everything else */
+function roundSummaryHTML(deck, hardNow){
+  var rs = vocabState.roundSum && vocabState.roundSum.deckId===deck.id && vocabState.roundSum.d===todayStr() ? vocabState.roundSum : null;
+  var bad = rs ? rs.bad : {}, first = [], rest = [];
+  deck.words.forEach(function(v){ ((rs && rs.hard.indexOf(v.w)>=0) || hardNow.indexOf(v.w)>=0 ? first : rest).push(v); });
+  first.sort(function(a, b){ return (bad[b.w]||0)-(bad[a.w]||0); });
+  var n = 0, total = deck.words.length;
+  function item(v, struggled){
+    n++;
+    var k = bad[v.w]||0, still = !!(rs && rs.stop && rs.stop.indexOf(v.w)>=0);
+    return '<div class="rs-item'+(struggled ? ' hard' : '')+'">'+
+      '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap"><div><span class="hint" style="font-size:11px">'+n+'/'+total+'</span> <b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
+        (struggled ? '<span class="pill '+(still ? 'warn' : 'accent')+'">'+(k ? k+' '+(k===1 ? 'טעות' : 'טעויות')+' ← ' : 'לא ישב ← ')+(still ? '⏸ עוד לא ישב, יחזור מחר' : '✓ הצלחת')+'</span>' : '<span class="pill" style="background:var(--good-soft); color:var(--good-ink)">✓ מההתחלה</span>')+'</div>'+
+      '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+
+      towerTipLine(v)+
+      (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
+    '</div>';
+  }
+  return '<div class="rs-wrap"><div class="section-title" style="margin-bottom:4px">📋 סיכום הסבב</div><div class="hint" style="margin-bottom:8px">עוברים על כל '+total+' המילים: קודם אלה שבהתחלה לא הלכו ואחר כך כן, ואז כל השאר.</div>'+
+    (first.length ? '<div class="rs-sub">🔁 בהתחלה לא הלך, ואז הצלחת ('+first.length+')</div>'+first.map(function(v){ return item(v, true); }).join('') : '<div class="rs-sub">✨ הכול הלך מהפעם הראשונה</div>')+
+    (rest.length ? '<div class="rs-sub">✓ ידעת מההתחלה ('+rest.length+')</div>'+rest.map(function(v){ return item(v, false); }).join('') : '')+
+  '</div>';
+}
 function renderDeckDone(container){
   var deck = DECKS[vocabState.deckId], ids = ringDecks(deck.id), left = ids.filter(function(id){ return deckStatus(id)!=="learned"; }).length;
   var hard = deck.words.map(function(v){ return v.w; }).filter(function(w){ var q = S.progress.vocabSR[w]; return (q && q.lastResult==="wrong") || selfCheckMark(w)===false; });
@@ -9530,6 +9909,7 @@ function renderDeckDone(container){
       '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
     '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">🎮 יחזרו גם מחר <b>'+hard.length+'</b></span></div>'+
     '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת, ויופיעו שוב בזמן הנכון.</p>'+
+    roundSummaryHTML(deck, hard)+
     '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'חזרה ללו״ז'))+'</button>'+
     (hard.length ? '<button class="btn" id="dd-coach" style="width:100%; margin-top:10px; justify-content:center">לשחק שוב עם '+(hard.length===1?'המילה הקשה':hard.length+' המילים הקשות')+'</button>' : '')+
   '</div>';
@@ -10014,6 +10394,7 @@ function wireTab(){
     el.onclick=function(){
       var t = el.getAttribute("data-game");
       if(t==="tower") startTowerGame();
+      else if(t==="quest") startQuest();
       else if(t==="speed") startSpeedGame();
       else if(t==="spell") startSpellGame();
       else if(t==="tf") startTFGame();
@@ -10023,6 +10404,7 @@ function wireTab(){
     };
   });
   if(game && game.type==="tower" && !game.done) wireTowerGame(c);
+  if(game && game.type==="quest") wireQuest(c);
   var gameExit=c.querySelector("#game-exit");
   if(gameExit) gameExit.onclick=function(){ exitGame(); renderTab(); };
   var gameAgain=c.querySelector("#game-again");
