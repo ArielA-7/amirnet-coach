@@ -554,6 +554,8 @@
   .wb-he.dim{color:var(--ink-400);}
   .wb-flag{border:none; background:var(--paper-raised); border-radius:100px; padding:4px 10px; font-size:11px; cursor:pointer; white-space:nowrap;}
   .wb-flag.on{background:var(--warn-soft); color:var(--warn-ink);}
+  .wb-flag.aside{font-size:12.5px; padding:6px 12px; border:1px solid var(--line);}
+  .wb-flag.aside.on{background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent);}
 
 .modebar{position:relative; background:var(--paper-raised); border-bottom:1px solid var(--line)}
 .modebar-inner{max-width:1040px; margin:0 auto; display:flex; gap:6px; align-items:center; padding:8px 12px; padding-top:max(8px, env(safe-area-inset-top)); overflow-x:auto}
@@ -4468,8 +4470,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.43";
-var BUILD_ID = "20261218211442";
+var APP_VERSION = "1.44";
+var BUILD_ID = "20261218213041";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7808,6 +7810,14 @@ function renderTab(){
     wireSecondaryClose(c);
     return;
   }
+  if(secondaryView==="aside"){
+    c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + asideTabHTML();
+    wireTab();
+    wireSecondaryClose(c);
+    c.querySelectorAll("[data-aside-rm]").forEach(function(el){ el.onclick=function(){ var y = window.scrollY; asideToggle(el.getAttribute("data-aside-rm")); renderTab(); window.scrollTo(0, y); }; });
+    c.querySelectorAll("[data-aside-say]").forEach(function(el){ el.onclick=function(){ speak(el.getAttribute("data-aside-say")); }; });
+    return;
+  }
   if(secondaryView==="games"){
     c.innerHTML = '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>' + gamesHTML();
     wireTab();
@@ -8073,7 +8083,7 @@ function calendarHTML(){
     '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
     '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">בשישי ובשבת: כפול מילים מיום רגיל</div></div>'+
     '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
-    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+grpButtonHTML(t, true)+laterBannerHTML()+
+    (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+grpButtonHTML(t, true)+laterBannerHTML()+asideLinkHTML()+
     (wordsFromDate()===t ? '' : '<button class="btn ghost sm" id="cal-restart" style="width:100%; justify-content:center; margin-top:12px">🔄 להתחיל את הלוח מחדש מהיום</button>')+'</div>';
 }
 var DAY_ST = {dontknow:"לחזק", know:"ידעתי", left:"לא עברתי"}, dayList = null; /* the open list keeps its words while their state changes */
@@ -8118,7 +8128,7 @@ function todayExtrasHTML(){
     var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? s.count : 0, ok = stepDone(s);
     return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
   }).join('');
-  return laterBannerHTML()+h;
+  return laterBannerHTML()+h+asideLinkHTML();
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
    swipe tells us know/don't-know as it happens. Once the deck is "learned", the
@@ -8353,6 +8363,35 @@ function optFlagsHTML(opts){
       return '<button class="wb-flag'+(optFlagOn(k)?' on':'')+'" data-flagopt="'+esc(k.w)+'" data-flaglist="'+(k.list?1:0)+'" data-flagshown="'+esc(k.shown)+'">'+optFlagChipInner(k)+'</button>';
     }).join('')+'</div>';
 }
+/* 📌 "aside for later": words put aside from the answers, to look at later. A list of its own: it changes nothing in the practice. */
+function asideList(){ return S.progress.aside || {}; }
+function asideOn(w){ return !!asideList()[w]; }
+function asideToggle(w, ctx){
+  var A = S.progress.aside || (S.progress.aside = {});
+  if(A[w]) delete A[w]; else A[w] = {d:todayStr(), at:Date.now(), ctx:String(ctx||"").slice(0,220)};
+  scheduleSave();
+}
+function asideChipInner(w){ return (asideOn(w) ? '✓ ' : '📌 ')+'<span class="en">'+esc(w)+'</span>'+(asideOn(w) ? ' · בצד' : ''); }
+function asideHTML(opts){
+  var ws = []; (opts||[]).forEach(function(o){ var w = optWordOf(o); if(w && vocByWord(w) && ws.indexOf(w)<0) ws.push(w); });
+  if(!ws.length) return '';
+  return '<div style="margin-top:12px; font-size:12px; color:var(--ink-700)">📌 לשים מילה בצד לאחר כך (לא משנה את התרגול):</div>'+
+    '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px">'+ws.map(function(w){ return '<button class="wb-flag aside'+(asideOn(w) ? ' on' : '')+'" data-aside="'+esc(w)+'" aria-pressed="'+asideOn(w)+'">'+asideChipInner(w)+'</button>'; }).join('')+'</div>';
+}
+function asideLinkHTML(){
+  var n = Object.keys(asideList()).filter(function(w){ return vocByWord(w); }).length;
+  return n ? '<button class="btn" data-aside-open="1" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>📌 מילים בצד לאחר כך</span><span>'+n+' ‹</span></button>' : '';
+}
+function asideTabHTML(){
+  var A = asideList(), ws = Object.keys(A).filter(function(w){ return vocByWord(w); }).sort(function(a, b){ return (A[b].at||0)-(A[a].at||0); });
+  if(!ws.length) return '<div class="card" style="text-align:center"><div style="font-size:40px">📌</div><h2 style="margin:6px 0">אין מילים בצד</h2><div class="hint" style="line-height:1.6">אחרי שעונים על שאלה, אפשר ללחוץ על 📌 ליד כל אחת מהתשובות, והמילה תחכה כאן.</div></div>';
+  return '<div class="card"><div class="section-title" style="margin-bottom:4px">📌 מילים בצד לאחר כך · '+ws.length+'</div><div class="hint" style="margin-bottom:6px">רשימה נפרדת, לעבור עליה מתי שנוח. היא לא משנה את התרגולים ואת הלו״ז.</div>'+
+    ws.map(function(w){ var v = vocByWord(w);
+      return '<div class="rs-item"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><div><b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
+        '<div style="display:flex; gap:6px"><button class="btn sm" data-aside-say="'+esc(w)+'" aria-label="להשמיע">🔊</button><button class="btn ghost sm" data-aside-rm="'+esc(w)+'">✓ להוריד</button></div></div>'+
+        '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+towerTipLine(v)+
+        (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+'</div>'; }).join('')+'</div>';
+}
 function optionsHTML(opts, ansIdx, answered, selectedIdx){
   return opts.map(function(o,i){
     var cls="opt";
@@ -8362,7 +8401,7 @@ function optionsHTML(opts, ansIdx, answered, selectedIdx){
       return '<button class="'+cls+'" '+answeredOptAttrs(o, i)+'>'+esc(o)+optTranslationHTML(o)+'</button>';
     }
     return '<button class="'+cls+'" data-opt="'+i+'">'+esc(o)+'</button>';
-  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts) : '');
+  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts)+asideHTML(opts) : '');
 }
 
 /* ============================== MY MISTAKES ============================== */
@@ -8819,6 +8858,15 @@ function wireVocPhotoFallback(scope){
   });
 }
 document.addEventListener("click", function(e){
+  var ab = e.target.closest ? e.target.closest("[data-aside]") : null;
+  if(ab){
+    e.preventDefault(); e.stopPropagation();
+    var aw = ab.getAttribute("data-aside"), aq = document.querySelector(".q-text");
+    asideToggle(aw, aq ? aq.textContent.trim() : "");
+    document.querySelectorAll('[data-aside]').forEach(function(x){ if(x.getAttribute("data-aside")===aw){ x.className = "wb-flag aside"+(asideOn(aw) ? " on" : ""); x.setAttribute("aria-pressed", asideOn(aw)); x.innerHTML = asideChipInner(aw); } });
+    toast(asideOn(aw) ? "📌 "+aw+" בצד לאחר כך" : "הורדה מהצד");
+    return;
+  }
   var fo = e.target.closest ? e.target.closest("[data-flagopt]") : null;
   if(fo){
     e.preventDefault(); e.stopPropagation();
@@ -9045,7 +9093,7 @@ function optionsHTMLGeneric(opts, answer, answered, selectedIdx, hebrewOptions){
       return '<button class="'+cls+'" '+answeredOptAttrs(o, i)+'>'+esc(o)+optTranslationHTML(o)+'</button>';
     }
     return '<button class="'+cls+'" data-opt="'+i+'">'+esc(o)+'</button>';
-  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts) : '');
+  }).join('') + (answered ? optTipNote(opts)+optFlagsHTML(opts)+asideHTML(opts) : '');
 }
 
 /* ============================== VOCAB UI ============================== */
@@ -9377,8 +9425,9 @@ function itemHTML(it){
   else if(it.t==="tf") h = big(v.w, true)+big(it.he)+(ans?'':'<div class="swipe-row"><button class="btn yes" data-tf="1">✓ נכון</button><button class="btn no" data-tf="0">✗ לא נכון</button></div>');
   if(it.o && it.h) h += it.o.map(function(o, i){ /* after the answer every option shows its meaning, so the look-alikes are told apart */
     var k = it.oo.indexOf(o);
-    return '<button class="opt'+(ans ? (o===it.a ? ' correct' : i===it.sel ? ' wrong' : '') : '')+'" '+(ans ? answeredOptAttrs(o, i) : 'data-opt="'+i+'"')+'>'+esc(o)+(ans && k>=0 ? '<span class="opt-tr" style="display:block; font-size:13px; font-weight:400; color:var(--ink-700); margin-top:4px; direction:rtl; text-align:right">'+bidiText(it.h[k])+'</span>' : '')+'</button>'; }).join('')+(ans ? optTipNote(it.o)+optFlagsHTML(it.o) : ''); /* sentence completion: any word can be marked as unknown */
-  else if(it.o){ var oh = optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen"); h += it.t==="cloze" ? oh : oh.replace(/<div style="margin-top:10px; font-size:12px; color:var\(--ink-700\)">לא הכרת[\s\S]*$/, ''); }
+    return '<button class="opt'+(ans ? (o===it.a ? ' correct' : i===it.sel ? ' wrong' : '') : '')+'" '+(ans ? answeredOptAttrs(o, i) : 'data-opt="'+i+'"')+'>'+esc(o)+(ans && k>=0 ? '<span class="opt-tr" style="display:block; font-size:13px; font-weight:400; color:var(--ink-700); margin-top:4px; direction:rtl; text-align:right">'+bidiText(it.h[k])+'</span>' : '')+'</button>'; }).join('')+(ans ? optTipNote(it.o)+optFlagsHTML(it.o)+asideHTML(it.o) : ''); /* sentence completion: any word can be marked as unknown */
+  else if(it.o){ var oh = optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen"); if(it.t!=="cloze") oh = oh.replace(/<div style="margin-top:10px; font-size:12px; color:var\(--ink-700\)">לא הכרת[\s\S]*$/, ''); h += oh+(ans && oh.indexOf('data-aside')<0 ? asideHTML(it.o) : ''); }
+  else if(ans) h += asideHTML([it.w].concat(it.t==="tf" && it.he ? [it.he] : []));
   if(ans){
     var head = '<div class="explain" style="margin:0 0 10px; font-size:16px; '+(it.ok?'background:var(--good-soft)':'background:var(--warn-soft)')+'">'+(it.ok?'✓ נכון. ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>';
     if(it.h) h = head+h+'<div style="margin-top:12px">'+hintHTML(v)+'</div>'; /* look-alikes and word family: the options with their meanings come first */
@@ -10638,6 +10687,7 @@ function wireTab(){
   });
   c.querySelectorAll("[data-grp]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp"), false); renderTab(); }; });
   c.querySelectorAll("[data-grp-new]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp-new"), true); renderTab(); }; });
+  c.querySelectorAll("[data-aside-open]").forEach(function(el){ el.onclick=function(){ secondaryView = "aside"; renderTab(); window.scrollTo(0, 0); }; });
   var lg = c.querySelector("#later-go");
   if(lg) lg.onclick=function(){ startLater(); renderTab(); };
   c.querySelectorAll("[data-step-jump]").forEach(function(el){
