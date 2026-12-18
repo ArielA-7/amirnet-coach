@@ -459,6 +459,8 @@
     direction:rtl; text-align:right; font-size:14px; color:var(--ink-900); background:var(--accent-soft);
     border-radius:9px; border-right:4px solid var(--accent); padding:9px 13px; margin-top:10px; line-height:1.6; font-weight:500;
   }
+  .tw-wrap{margin-top:10px; border-radius:14px; overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none;}
+  .tw-wrap canvas{display:block; width:100%;}
   .match-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px;}
   @media (max-width:480px){ .match-grid{grid-template-columns:repeat(3,1fr);} }
   .match-card{
@@ -4403,8 +4405,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.36";
-var BUILD_ID = "20261218085508";
+var APP_VERSION = "1.37";
+var BUILD_ID = "20261218191752";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5427,7 +5429,8 @@ function pickGameWords(n){
 
 function gamesHTML(){
   if(!game) return gamesMenuHTML();
-  if(game.type==="match") return matchGameHTML();
+  if(game.type==="match"){ game = null; return gamesMenuHTML(); }
+  if(game.type==="tower") return towerGameHTML();
   if(game.type==="speed") return speedGameHTML();
   if(game.type==="spell") return spellGameHTML();
   if(game.type==="tf") return tfGameHTML();
@@ -5452,81 +5455,17 @@ function gamesMenuHTML(){
   var roundSelectHtml = '<option value="">כל הסבבים של היום</option>'+
     rounds.map(function(r){ return '<option value="'+r+'" '+(gamesRoundSelection===r?'selected':'')+'>סבב '+r+'</option>'; }).join('');
   return '<div class="card">'+
-    '<div class="section-title">משחקי זיכרון</div>'+
+    '<div class="section-title">משחקים</div>'+
     '<div class="hint" style="margin-bottom:10px">כל המשחקים מתרגלים מילים שכבר פגשתם, עם דגש על המילים שקשה לכם איתן</div>'+
     (days.length ? '<div class="field" style="margin-bottom:12px"><label>לתרגל לפי יום / יום וסבב / רק טעויות / רנדומלי</label><select id="games-day-select">'+daySelectHtml+'</select>'+
       (byDay ? '<select id="games-round-select" style="margin-top:8px">'+roundSelectHtml+'</select>' : '')+
       (gamesDaySelection==="mistakes" && mCount<6 ? '<div class="hint" style="margin-top:6px">יש רק '+mCount+' מילים בטעויות — המשחק ישלים במילים אחרות שלמדת.</div>' : '')+'</div>' : '')+
     '<div class="choice-grid">'+
-      '<div class="choice" data-game="match"><div class="t">🧠 זיכרון קלפים</div><div class="d">למצוא זוגות מילה-תרגום</div></div>'+
+      '<div class="choice" data-game="tower" style="grid-column:1/-1; border-color:var(--accent)"><div class="t">🧱 מגדל המילים · חדש</div><div class="d">עונים נכון, מקבלים קומה ומפילים אותה בדיוק על המגדל. טעות? הקומה העליונה נופלת ומקבלים טיפ איך לזכור'+bestTxt('tower')+'</div></div>'+
       '<div class="choice" data-game="speed"><div class="t">⚡ שליפה מהירה</div><div class="d">לענות נגד השעון</div></div>'+
       '<div class="choice" data-game="tf"><div class="t">✅ אמת או שקר</div><div class="d">60 שניות: מילה + תרגום — נכון או לא?'+bestTxt('tf')+'</div></div>'+
       '<div class="choice" data-game="syn"><div class="t">🔁 נרדפות והפכים</div><div class="d">מילה נרדפת, הפך ויוצא דופן</div></div>'+
       '<div class="choice" data-game="survival"><div class="t">❤️ הישרדות</div><div class="d">שאלות מעורבות עד 3 טעויות, השעון מתקצר'+bestTxt('survival')+'</div></div>'+
-    '</div>'+
-  '</div>';
-}
-
-/* ---- memory match (concentration) ---- */
-function startMatchGame(){
-  var words = pickGameWords(6);
-  if(words.length<2) return;
-  var cards = [];
-  words.forEach(function(v,i){
-    cards.push({key:i, text:v.w, side:"en", matched:false});
-    cards.push({key:i, text:v.he, side:"he", matched:false});
-  });
-  game = {type:"match", words:words, cards:shuffle(cards), flipped:[], wrongFlash:[],
-    matchedPairs:0, totalPairs:words.length, moves:0, startedAt:Date.now(), done:false, elapsedSec:0};
-}
-function flipMatchCard(i){
-  var g = game;
-  if(!g || g.done) return;
-  if(g.wrongFlash.length){ g.wrongFlash=[]; g.flipped=[]; }
-  if(g.flipped.length>=2) return;
-  if(g.cards[i].matched || g.flipped.indexOf(i)>=0) return;
-  g.flipped.push(i);
-  if(g.flipped.length<2){ renderTab(); return; }
-  g.moves++;
-  var a=g.cards[g.flipped[0]], b=g.cards[g.flipped[1]];
-  if(a.key===b.key && a.side!==b.side){
-    a.matched=true; b.matched=true; g.matchedPairs++;
-    reviewWord(g.words[a.key].w, true);
-    g.flipped=[];
-    if(g.matchedPairs>=g.totalPairs){ g.done=true; g.elapsedSec=Math.round((Date.now()-g.startedAt)/1000); soundMastered(); }
-    renderTab();
-  } else {
-    g.wrongFlash=g.flipped.slice();
-    renderTab();
-    var wf = g.wrongFlash;
-    setTimeout(function(){ if(game===g && g.wrongFlash===wf){ g.wrongFlash=[]; g.flipped=[]; renderTab(); } }, GAME_READ_MS);
-  }
-}
-function matchGameHTML(){
-  var g = game;
-  if(g.done){
-    return '<div class="card score-banner">'+
-      '<div class="big mono">'+g.elapsedSec+'s</div>'+
-      '<p style="color:var(--ink-700)">מצאתם את כל '+g.totalPairs+' הזוגות ב-'+g.moves+' ניסיונות!</p>'+
-      '<button class="btn primary" id="game-again">שחקו שוב</button> <button class="btn ghost" id="game-exit">חזרה לתפריט</button>'+
-    '</div>';
-  }
-  return '<div class="card">'+
-    '<div style="display:flex; justify-content:space-between; align-items:center">'+
-      '<button class="btn ghost sm" id="game-exit">✕ יציאה</button>'+
-      '<span class="pill flat">'+g.matchedPairs+'/'+g.totalPairs+' · '+g.moves+' ניסיונות</span>'+
-    '</div>'+
-    '<div class="match-grid">'+
-    g.cards.map(function(c,i){
-      var isFlipped = g.flipped.indexOf(i)>=0;
-      var cls = "match-card";
-      if(c.matched) cls += " matched "+c.side;
-      else if(g.wrongFlash.indexOf(i)>=0) cls += " wrongflash "+c.side;
-      else if(isFlipped) cls += " flipped "+c.side;
-      else cls += " hidden";
-      var label = (c.matched||isFlipped) ? esc(c.text) : "🂠";
-      return '<div class="'+cls+'" data-card="'+i+'">'+label+'</div>';
-    }).join('')+
     '</div>'+
   '</div>';
 }
@@ -5665,6 +5604,219 @@ function spellGameHTML(){
   return html;
 }
 
+
+/* ============== 🧱 WORD TOWER: answer right to earn a floor, then drop it squarely on the tower ==============
+   Learning first: every word needs two right answers in a row (first English→Hebrew, then Hebrew→English);
+   a wrong answer knocks off the top floor and stops for a memory tip + example, and the word comes back
+   a few floors later (a right answer then is a 🎯 fix with a bonus). While a floor swings, its tip is shown. */
+var TOWER_WORDS = 12, TOWER_GOAL = 2, TOWER_FH = 30;
+var TOWER_COLORS = ["#E8A33D","#3FA7D6","#59C3A5","#E7746B","#9C7BD9","#F2C14E","#4DB6AC","#EF8F5A"];
+function towerPickWords(pool){
+  if(pool.length<=TOWER_WORDS) return shuffle(pool.slice());
+  var sr = S.progress.vocabSR||{}, weak = pool.filter(function(v){ var r = sr[v.w]; return !r || r.box<=2 || r.lastResult==="wrong"; });
+  var pick = shuffle(weak).slice(0, Math.ceil(TOWER_WORDS*0.6));
+  return shuffle(pick.concat(shuffle(pool.filter(function(v){ return pick.indexOf(v)<0; })).slice(0, TOWER_WORDS-pick.length)));
+}
+function startTowerGame(){
+  var pool = scopedGamePool();
+  if(pool.length<4) return;
+  var words = towerPickWords(pool), st = {};
+  words.forEach(function(v){ st[v.w] = {ok:0, miss:0, due:-1, seen:0}; });
+  game = {type:"tower", words:words, st:st, n:0, last:null, lives:3, score:0, floors:[], streak:0, bestStreak:0, perfect:0, right:0,
+    q:null, phase:"q", choice:null, missed:[], promoted:{}, fixed:[], done:false, baseW:0,
+    anim:{x:0, dir:1, w:0, cam:0, pieces:[], fall:null, msg:null}};
+  towerNextQ(game);
+}
+function towerRemaining(g){ return g.words.filter(function(v){ return g.st[v.w].ok<TOWER_GOAL; }); }
+function towerNextQ(g){
+  var left = towerRemaining(g);
+  if(!left.length){ g.complete = true; towerFinish(g); return; }
+  var due = left.filter(function(v){ var s = g.st[v.w]; return s.due>=0 && s.due<=g.n && v!==g.last; });
+  var cand = due.length ? due : left.filter(function(v){ var s = g.st[v.w]; return v!==g.last && !(s.due>g.n); });
+  if(!cand.length) cand = left.filter(function(v){ return v!==g.last; });
+  if(!cand.length) cand = left;
+  cand.sort(function(a,b){ return g.st[a.w].seen-g.st[b.w].seen; });
+  var low = g.st[cand[0].w].seen, v = shuffle(cand.filter(function(x){ return g.st[x.w].seen===low; }))[0];
+  if(due.length) v = due[0];
+  var s = g.st[v.w], kind = s.ok>=1 ? "heen" : "enhe", ds = safeDistractors(v, 3);
+  s.seen++; g.last = v; g.n++;
+  g.q = kind==="enhe" ? {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.he; }).concat([v.he])), answer:v.he}
+                      : {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.w; }).concat([v.w])), answer:v.w};
+  g.q.fix = s.miss>0 && s.due>=0;
+  g.phase = "q"; g.choice = null; g.lostFloor = false;
+}
+function answerTower(i){
+  var g = game; if(!g || g.type!=="tower" || g.phase!=="q" || g.done) return;
+  var q = g.q, v = q.v, s = g.st[v.w], ok = q.options[i]===q.answer;
+  g.choice = i;
+  if(ok){
+    s.ok++; g.right++; g.streak++; g.bestStreak = Math.max(g.bestStreak, g.streak);
+    if(q.fix){ s.due = -1; g.score += 15; if(g.fixed.indexOf(v)<0) g.fixed.push(v); }
+    if(s.ok>=TOWER_GOAL) gameReviewRight(g, v);
+    soundCorrect();
+    var a = g.anim; a.w = towerTopW(g); a.x = 0; a.dir = 1; a.word = v.w; a.color = TOWER_COLORS[g.floors.length % TOWER_COLORS.length];
+    g.phase = "drop";
+  } else {
+    s.ok = 0; s.miss++; s.due = g.n + 2 + Math.floor(Math.random()*2); g.streak = 0;
+    gameReviewWrong(g, v); soundWrong();
+    if(g.floors.length){ var f = g.floors.pop(); g.lostFloor = true; g.anim.pieces.push({x:f.x, y:g.floors.length*TOWER_FH, w:f.w, h:TOWER_FH, vx:(Math.random()<.5?-1:1)*60, vy:120, rot:0, vr:(Math.random()<.5?-1:1)*2.4, color:f.color, word:f.word}); }
+    g.phase = "tip";
+  }
+  renderTab();
+}
+function towerTopW(g){
+  var W = g.baseW || 300, top = g.floors[g.floors.length-1];
+  if(!top || g.floors.length % 10===0) return Math.round(W*0.62);
+  return top.w;
+}
+function towerDrop(){
+  var g = game; if(!g || g.type!=="tower" || g.phase!=="drop" || g.done) return;
+  var a = g.anim; g.phase = "fall";
+  a.fall = {x:a.x, w:a.w, y:null, vy:0, word:a.word, color:a.color};
+  var p = document.getElementById("tw-drop"); if(p) p.disabled = true;
+}
+/* the falling floor reached the tower's top: keep the overlap, cut the rest */
+function towerLand(g){
+  var a = g.anim, f = a.fall, W = g.baseW, top = g.floors[g.floors.length-1];
+  var bx = top && g.floors.length % 10!==0 ? top.x : (W - f.w)/2, bw = top && g.floors.length % 10!==0 ? top.w : f.w;
+  if(!top || g.floors.length % 10===0){ bx = f.x - 9999; bw = 99999; } /* the ground (or a fresh base every 10 floors) catches anything */
+  var l = Math.max(f.x, bx), r = Math.min(f.x+f.w, bx+bw), y = g.floors.length*TOWER_FH;
+  a.fall = null;
+  if(r-l<=4){
+    g.lives--; g.streak = 0; soundWrong();
+    a.pieces.push({x:f.x, y:y, w:f.w, h:TOWER_FH, vx:f.x<bx?-80:80, vy:0, rot:0, vr:f.x<bx?-2:2, color:f.color, word:f.word});
+    a.msg = {t:"פספוס! ❤️ ‎-1", at:Date.now(), bad:true};
+  } else {
+    var perfect = Math.abs(f.x-bx)<=6 && top && g.floors.length % 10!==0;
+    if(perfect){ l = bx; r = bx+bw; g.perfect++; g.score += 10; beep(1046,0.12,"triangle",0.08); a.msg = {t:"מושלם! ✨", at:Date.now()};
+      for(var k=0;k<12;k++) a.pieces.push({spark:1, x:l+(r-l)*Math.random(), y:y+TOWER_FH, vx:(Math.random()-.5)*160, vy:-80-Math.random()*120, life:1}); }
+    else {
+      beep(150,0.09,"triangle",0.1);
+      if(f.x<l) a.pieces.push({x:f.x, y:y, w:l-f.x, h:TOWER_FH, vx:-50, vy:0, rot:0, vr:-1.5, color:f.color});
+      if(f.x+f.w>r) a.pieces.push({x:r, y:y, w:f.x+f.w-r, h:TOWER_FH, vx:50, vy:0, rot:0, vr:1.5, color:f.color});
+    }
+    g.floors.push({x:l, w:r-l, word:f.word, color:f.color});
+    g.score += 10 + Math.min(10, g.streak);
+    var n = g.floors.length;
+    if(n % 10===0) a.msg = {t:"קומה "+n+"! 🎉 הבסיס מתרחב", at:Date.now()};
+    else if(n % 5===0 && !perfect) a.msg = {t:"קומה "+n+"! 🎉", at:Date.now()};
+  }
+  if(g.lives<=0){ setTimeout(function(){ if(game===g) towerFinish(g); }, 700); return; }
+  towerNextQ(g);
+  if(!g.done) renderTab();
+}
+function towerFinish(g){
+  if(g.done) return;
+  finishGame(g, g.score, true);
+}
+function towerTipLine(v){
+  if(!enTips) loadEnTips();
+  var t = enTips && enTips[v.w];
+  return t ? '<div class="mnemonic" style="margin-top:8px"><b>💡</b> '+bidiText(t)+'</div>' : (v.mn ? '<div class="mnemonic" style="margin-top:8px">🔗 '+bidiText(v.mn)+'</div>' : '');
+}
+function towerPanelHTML(g){
+  var q = g.q, v = q.v;
+  if(g.phase==="q"){
+    var toHe = q.kind==="enhe";
+    return '<div class="q-card" style="margin-top:10px">'+
+      (q.fix ? '<div class="pill accent" style="margin-bottom:6px">🎯 מילה שטעית בה. הפעם?</div>' : '')+
+      (toHe ? '<div class="q-text en" style="text-align:center; font-size:24px">'+esc(v.w)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">מה הפירוש? תשובה נכונה = קומה חדשה</div>'
+            : '<div class="q-text he" style="text-align:center; font-size:20px">'+bidiText(v.he)+'</div><div class="hint" style="text-align:center; margin-bottom:10px">איזו מילה באנגלית? תשובה נכונה = קומה חדשה</div>')+
+      optionsHTMLGeneric(q.options, q.answer, false, null, toHe)+'</div>';
+  }
+  if(g.phase==="drop" || g.phase==="fall"){
+    return '<div class="explain" style="margin-top:10px">'+(q.fix ? '🎯 תיקנת! +15 · ' : '✓ נכון! ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+
+      (g.st[v.w].ok>=TOWER_GOAL ? ' · <b>המילה נבנתה</b> ✅' : ' · עוד פעם אחת, בכיוון ההפוך')+'</div>'+
+      towerTipLine(v)+
+      '<button class="btn primary" id="tw-drop" style="width:100%; justify-content:center; min-height:52px; margin-top:12px; font-size:17px">⬇ להפיל את הקומה</button>'+
+      '<div class="hint" style="text-align:center; margin-top:6px">או הקישו על המגדל, כשהקומה בדיוק מעליו</div>';
+  }
+  return '<div class="q-card" style="margin-top:10px">'+optionsHTMLGeneric(q.options, q.answer, true, g.choice, q.kind==="enhe")+'</div>'+
+    '<div class="explain">✗ <b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+(g.lostFloor ? ' · הקומה העליונה נפלה' : '')+'</div>'+
+    hintHTML(v)+
+    (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:10px; font-size:15px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
+    '<div class="hint" style="margin-top:10px">המילה תחזור בעוד כמה קומות. תענו נכון ותקבלו בונוס 🎯</div>'+
+    '<button class="btn primary" id="tw-next" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">הבנתי, ממשיכים →</button>';
+}
+function towerGameHTML(){
+  var g = game;
+  if(g.done){
+    var built = g.words.filter(function(v){ return g.st[v.w].ok>=TOWER_GOAL; }).length;
+    return gameEndHTML(g, g.score, [
+      (g.complete ? '🏆 המגדל הושלם! כל '+g.words.length+' המילים נבנו' : 'נבנו '+built+' מתוך '+g.words.length+' מילים'),
+      '🧱 '+g.floors.length+' קומות · ✨ '+g.perfect+' הנחתות מושלמות · 🔥 רצף '+g.bestStreak,
+      g.fixed.length ? '🎯 תיקנת '+g.fixed.length+': '+g.fixed.map(function(v){ return '<span class="en">'+esc(v.w)+'</span>'; }).join(', ') : ''].filter(Boolean));
+  }
+  var hearts = ''; for(var i=0;i<3;i++) hearts += i<g.lives ? '❤️' : '🤍';
+  var built2 = g.words.filter(function(v){ return g.st[v.w].ok>=TOWER_GOAL; }).length;
+  return '<div class="card">'+gameHeaderHTML(hearts+' · 🧱 '+g.floors.length+' · '+g.score+' נק׳', built2+'/'+g.words.length+' מילים')+
+    '<div class="tw-wrap"><canvas id="tw-canvas" aria-label="המגדל"></canvas></div>'+
+    '<div id="tw-panel">'+towerPanelHTML(g)+'</div></div>';
+}
+function wireTowerGame(c){
+  var g = game, cv = c.querySelector("#tw-canvas"); if(!g || !cv) return;
+  c.querySelectorAll("#tw-panel .opt[data-opt]").forEach(function(b){ if(g.phase==="q") b.onclick = function(){ answerTower(+b.getAttribute("data-opt")); }; });
+  var nx = c.querySelector("#tw-next"); if(nx) nx.onclick = function(){ towerNextQ(g); renderTab(); };
+  var dp = c.querySelector("#tw-drop"); if(dp){ dp.onclick = towerDrop; if(g.phase==="fall") dp.disabled = true; }
+  cv.onpointerdown = function(e){ if(g.phase==="drop"){ e.preventDefault(); towerDrop(); } };
+  var W = cv.parentNode.clientWidth || 320, H = Math.round(Math.min(260, Math.max(200, (window.innerHeight||700)*0.3)));
+  var dpr = window.devicePixelRatio || 1; cv.width = W*dpr; cv.height = H*dpr; cv.style.width = W+"px"; cv.style.height = H+"px";
+  var ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(!g.baseW){ g.baseW = W; g.anim.w = towerTopW(g); }
+  if(g.baseW!==W){ var k = W/g.baseW; g.floors.forEach(function(f){ f.x *= k; f.w *= k; }); g.anim.x *= k; g.anim.w *= k; g.baseW = W; }
+  var a = g.anim, tok = {}, lastT = 0, GROUND = 26, SWING_Y = 34;
+  g._tok = tok;
+  function speed(){ return Math.min(330, 115 + 8*g.floors.length); }
+  function camTarget(){ return Math.max(0, (g.floors.length+1)*TOWER_FH - (H - GROUND - SWING_Y - TOWER_FH*2.2)); }
+  if(!a.camSet){ a.cam = camTarget(); a.camSet = true; }
+  function sy(y){ return H - GROUND - y + a.cam; } /* world y (from the ground up) to screen y */
+  function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
+  function block(x, yTop, w, color, word){
+    ctx.fillStyle = color; rr(x, yTop, w, TOWER_FH-3, 6); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fillRect(x+4, yTop+3, Math.max(0, w-8), 4);
+    if(word && w>34){
+      var fs = Math.min(15, Math.max(10, (w-10)/(word.length*0.58)));
+      ctx.font = "700 "+fs+"px system-ui, -apple-system, sans-serif"; ctx.fillStyle = "rgba(20,24,30,.85)"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.direction = "ltr";
+      var t = word; while(ctx.measureText(t).width > w-8 && t.length>2) t = t.slice(0, -2)+"…";
+      ctx.fillText(t, x+w/2, yTop+(TOWER_FH-3)/2+1);
+    }
+  }
+  function draw(){
+    var hgt = g.floors.length, sky = Math.min(1, hgt/30);
+    var grd = ctx.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, "rgb("+Math.round(120-90*sky)+","+Math.round(185-150*sky)+","+Math.round(235-160*sky)+")");
+    grd.addColorStop(1, "rgb("+Math.round(200-150*sky)+","+Math.round(228-170*sky)+","+Math.round(245-150*sky)+")");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+    if(sky>0.45){ ctx.fillStyle = "rgba(255,255,255,"+(sky-0.4)+")"; for(var s=0;s<26;s++){ var sx = (s*97)%W, syy = ((s*53 + a.cam*0.2) % H); ctx.fillRect(sx, syy, 2, 2); } }
+    var gy = sy(0); if(gy<H){ ctx.fillStyle = "#5A8F4E"; ctx.fillRect(0, gy, W, H-gy); ctx.fillStyle = "#4A7A40"; ctx.fillRect(0, gy, W, 4); }
+    for(var i=0;i<g.floors.length;i++){ var f = g.floors[i], yt = sy((i+1)*TOWER_FH); if(yt>H || yt<-TOWER_FH) continue; block(f.x, yt, f.w, f.color, f.word); }
+    for(var j=0;j<a.pieces.length;j++){ var p = a.pieces[j];
+      if(p.spark){ ctx.fillStyle = "rgba(255,230,120,"+Math.max(0,p.life)+")"; ctx.fillRect(p.x, sy(p.y), 3, 3); continue; }
+      ctx.save(); ctx.translate(p.x+p.w/2, sy(p.y+p.h)+p.h/2); ctx.rotate(p.rot); ctx.globalAlpha = 0.9; block(-p.w/2, -p.h/2, p.w, p.color, p.word); ctx.restore(); }
+    if(g.phase==="drop"){ var lineX = a.x + a.w/2; ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(lineX, 0); ctx.lineTo(lineX, SWING_Y); ctx.stroke(); ctx.setLineDash([]); block(a.x, SWING_Y, a.w, a.color, a.word); }
+    if(a.fall && a.fall.y!==null) block(a.fall.x, a.fall.y, a.fall.w, a.fall.color, a.fall.word);
+    if(a.msg && Date.now()-a.msg.at<1400){ var al = 1 - (Date.now()-a.msg.at)/1400; ctx.globalAlpha = Math.max(0, al); ctx.font = "800 20px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.direction = "rtl"; ctx.fillStyle = a.msg.bad ? "#C0392B" : "#1B5E20"; ctx.fillText(a.msg.t, W/2, H*0.42 - (1-al)*20); ctx.globalAlpha = 1; ctx.direction = "ltr"; }
+    if(g.phase==="q" || g.phase==="tip"){ ctx.font = "600 13px system-ui, -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.direction = "rtl"; ctx.fillStyle = "rgba(20,24,30,.55)"; ctx.fillText(g.phase==="q" ? "עונים נכון ⬇ ומקבלים קומה" : "קוראים את הטיפ ⬇ וממשיכים", W/2, 22); ctx.direction = "ltr"; }
+  }
+  function step(dt){
+    if(g.phase==="drop"){ a.x += a.dir*speed()*dt; if(a.x<0){ a.x = 0; a.dir = 1; } if(a.x+a.w>W){ a.x = W-a.w; a.dir = -1; } }
+    if(a.fall){ var f = a.fall; if(f.y===null) f.y = SWING_Y; f.vy += 1900*dt; f.y += f.vy*dt;
+      var target = sy((g.floors.length+1)*TOWER_FH); if(f.y>=target){ f.y = target; towerLand(g); } }
+    for(var j=a.pieces.length-1;j>=0;j--){ var p = a.pieces[j];
+      if(p.spark){ p.vy += 300*dt; p.x += p.vx*dt; p.y -= p.vy*dt; p.life -= dt*1.4; if(p.life<=0) a.pieces.splice(j,1); continue; }
+      p.vy += 900*dt; p.x += p.vx*dt; p.y -= p.vy*dt; p.rot += p.vr*dt; if(sy(p.y)>H+60) a.pieces.splice(j,1); }
+    a.cam += (camTarget()-a.cam)*Math.min(1, dt*5);
+  }
+  function frame(t){
+    if(game!==g || g._tok!==tok || !cv.isConnected) return;
+    var dt = lastT ? Math.min(0.05, (t-lastT)/1000) : 0; lastT = t;
+    step(dt); if(game!==g || g._tok!==tok || !cv.isConnected) return;
+    draw();
+    if(g.done) return;
+    requestAnimationFrame(frame);
+  }
+  draw(); requestAnimationFrame(frame);
+}
 
 /* ============== NEWER GAMES: true/false sprint, synonyms & opposites, survival ============== */
 var STOP_HE = {"של":1,"את":1,"על":1,"עם":1,"לא":1,"או":1,"גם":1,"אל":1,"מן":1,"כמו":1,"דבר":1,"משהו":1,"אדם":1,"מישהו":1,"יותר":1,"מאוד":1,"כל":1,"זה":1,"הוא":1,"היא":1,"ידי":1};
@@ -7260,7 +7412,7 @@ function renderTab(){
   if(secondaryView!=="schedule") suspendScheduleRun();
   else resumeScheduleRun();
   saveUiSnapshot();
-  if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival")) exitGame();
+  if(secondaryView!=="games" && game && (game.type==="tf" || game.type==="syn" || game.type==="survival" || game.type==="tower")) exitGame();
   if(secondaryView==="settings"){
     settingsTab(c);
     c.insertAdjacentHTML('afterbegin','<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>');
@@ -9861,7 +10013,7 @@ function wireTab(){
   c.querySelectorAll("[data-game]").forEach(function(el){
     el.onclick=function(){
       var t = el.getAttribute("data-game");
-      if(t==="match") startMatchGame();
+      if(t==="tower") startTowerGame();
       else if(t==="speed") startSpeedGame();
       else if(t==="spell") startSpellGame();
       else if(t==="tf") startTFGame();
@@ -9870,15 +10022,13 @@ function wireTab(){
       renderTab();
     };
   });
-  c.querySelectorAll("[data-card]").forEach(function(el){
-    el.onclick=function(){ flipMatchCard(+el.getAttribute("data-card")); };
-  });
+  if(game && game.type==="tower" && !game.done) wireTowerGame(c);
   var gameExit=c.querySelector("#game-exit");
   if(gameExit) gameExit.onclick=function(){ exitGame(); renderTab(); };
   var gameAgain=c.querySelector("#game-again");
   if(gameAgain) gameAgain.onclick=function(){
     var t = game.type;
-    if(t==="match") startMatchGame();
+    if(t==="tower") startTowerGame();
     else if(t==="speed") startSpeedGame();
     else if(t==="spell") startSpellGame();
     else if(t==="tf") startTFGame();
