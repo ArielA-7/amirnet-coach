@@ -4463,8 +4463,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.38";
-var BUILD_ID = "20261218192939";
+var APP_VERSION = "1.39";
+var BUILD_ID = "20261218193251";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5698,7 +5698,7 @@ function towerNextQ(g){
   cand.sort(function(a,b){ return g.st[a.w].seen-g.st[b.w].seen; });
   var low = g.st[cand[0].w].seen, v = shuffle(cand.filter(function(x){ return g.st[x.w].seen===low; }))[0];
   if(due.length) v = due[0];
-  var s = g.st[v.w], kind = s.ok>=1 ? "heen" : "enhe", ds = safeDistractors(v, 3);
+  var s = g.st[v.w], kind = s.ok>=1 ? "heen" : "enhe", ds = roundDistractors(v, 3);
   s.seen++; g.last = v; g.n++;
   g.q = kind==="enhe" ? {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.he; }).concat([v.he])), answer:v.he}
                       : {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.w; }).concat([v.w])), answer:v.w};
@@ -5955,7 +5955,7 @@ function qNextQ(b){
   /* a level keeps fighting the same monster until it falls (2 hits), unless a missed word is due */
   var cur = b.last && left.indexOf(b.last)>=0 && b.st[b.last.w].ok===1 && b.kind==="level" && !due.length ? b.last : null;
   var v = cur || (due.length ? due[0] : cand.sort(function(a, c){ return b.st[a.w].seen-b.st[c.w].seen; })[0]);
-  var s = b.st[v.w], kind = s.ok>=1 ? "heen" : (b.kind==="boss" && Math.random()<0.5 ? "heen" : "enhe"), ds = safeDistractors(v, 3);
+  var s = b.st[v.w], kind = s.ok>=1 ? "heen" : (b.kind==="boss" && Math.random()<0.5 ? "heen" : "enhe"), ds = roundDistractors(v, 3);
   s.seen++; b.last = v; b.n++;
   b.q = kind==="enhe" ? {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.he; }).concat([v.he])), answer:v.he}
                       : {kind:kind, v:v, options:shuffle(ds.map(function(d){ return d.w; }).concat([v.w])), answer:v.w};
@@ -8936,9 +8936,9 @@ function buildDrillItem(word, forceToHebrew){
   var v = VOCAB.find(function(x){return x.w===word;});
   var toHebrew = forceToHebrew===true || Math.random()<0.5;
   if(toHebrew){
-    return {word:word, toHebrew:true, prompt:v.w, options:shuffle(distractorsHe(word,3).concat([v.he])), answer:v.he};
+    return {word:word, toHebrew:true, prompt:v.w, options:shuffle(coachOthers(v,3,"he").concat([v.he])), answer:v.he};
   }
-  return {word:word, toHebrew:false, prompt:v.he, options:shuffle(distractorsEn(word,3).concat([v.w])), answer:v.w};
+  return {word:word, toHebrew:false, prompt:v.he, options:shuffle(coachOthers(v,3,"w").concat([v.w])), answer:v.w};
 }
 /* Fill-in-the-blank quiz item built from a word's own example sentence,
    so it's available for every word, not just the small curated SENTENCES bank. */
@@ -9056,8 +9056,16 @@ function roundTodo(deckId, missed){
 
 /* ---------- exercises shared by the coach and the day test ---------- */
 function heParts(s){ return String(s).split(/[\/,;]/).map(function(x){ return x.replace(/\(.*?\)/g,'').trim(); }).filter(Boolean); }
+/* the other words of a word's own round (סבב): the wrong options come from them, since words learned together are the ones to tell apart */
+function roundMates(v){ var d = v ? wordDeckId(v.w) : null; return d===null || !DECKS[d] ? [] : DECKS[d].words.filter(function(x){ return x.w!==v.w; }); }
+function roundDistractors(v, n){
+  var out = shuffle(roundMates(v)).filter(function(x){ return !heOverlap(v.he, x.he); }).slice(0, n);
+  return out.length>=n ? out : out.concat(safeDistractors(v, n-out.length, out.map(function(x){ return x.w; })));
+}
 function coachOthers(v, n, field){
   var mine = heParts(v.he), seen = {}, out = []; seen[v[field]] = true;
+  shuffle(roundMates(v)).forEach(function(x){ if(out.length<n && !seen[x[field]] && !heParts(x.he).some(function(h){ return mine.indexOf(h)>=0; })){ seen[x[field]] = true; out.push(x[field]); } });
+  if(out.length>=n) return out;
   var ok = VOCAB.filter(function(x){ return x.w!==v.w && !heParts(x.he).some(function(h){ return mine.indexOf(h)>=0; }); });
   var p0 = String(v.pos).split('/')[0], same = ok.filter(function(x){ return String(x.pos).split('/')[0]===p0; });
   /* look-alikes are the useful wrong answers when the choice is between English words */
@@ -9136,8 +9144,8 @@ function itemHTML(it){
   else if(it.o) h += optionsHTMLGeneric(it.o, it.a, !!ans, it.sel, it.t==="mcq" || it.t==="listen").replace(/<div style="margin-top:10px; font-size:12px[\s\S]*$/, '');
   if(ans){
     var head = '<div class="explain" style="margin:0 0 10px; font-size:16px; '+(it.ok?'background:var(--good-soft)':'background:var(--warn-soft)')+'">'+(it.ok?'✓ נכון. ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>';
-    if(it.h) h = head+h+(it.ok?'':'<div style="margin-top:12px">'+hintHTML(v)+'</div>'); /* look-alikes and word family: the options with their meanings come first */
-    else h = head+(it.ok?'':hintHTML(v)+'<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">')+
+    if(it.h) h = head+h+'<div style="margin-top:12px">'+hintHTML(v)+'</div>'; /* look-alikes and word family: the options with their meanings come first */
+    else h = head+hintHTML(v)+(it.ok?'':'<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">')+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+h;
   }
   return h;
@@ -9548,7 +9556,7 @@ function renderDeckQuiz(container){
   if(dq.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[dq.selected]===item.answer;
-    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+(wasCorrect?'':hintHTML(v))+
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v)+
       '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
     bar = '<button class="btn ghost" id="deckq-flag" style="flex:1">'+(dq.flaggedThis?'✓ סומן':'לא ידעתי')+'</button>'+
@@ -9862,7 +9870,7 @@ function renderDrill(container){
   if(d.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[d.selected]===item.answer;
-    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+(wasCorrect?'':hintHTML(v))+
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v)+
       '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
     bar = '<button class="btn primary" id="drill-next" style="flex:1">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button>';
