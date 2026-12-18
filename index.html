@@ -4468,8 +4468,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.42";
-var BUILD_ID = "20261218210118";
+var APP_VERSION = "1.43";
+var BUILD_ID = "20261218211442";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -9134,35 +9134,76 @@ function startLater(){
 }
 /* ---------- all the words of a day, 4 at a time: one question on each word, then games only on the ones that were weak ----------
    The place is kept in the saved state, so the practice can be stopped after any group and picked up later. */
-var GRP_SIZE = 4;
+var GRP_SIZE = 4; /* a split saved before the number of groups could be chosen */
 function grpDayWords(dt){ return schedDay(dt).decks.filter(function(id){ return deckStatus(id)==="learned"; }).reduce(function(a, id){ return a.concat(DECKS[id].words.map(function(v){ return v.w; })); }, []); }
 function grpState(dt){
   var g = S.progress.grp, all = grpDayWords(dt);
   if(!g || g.dt!==dt || !g.words) return {dt:dt, words:all, g:0, ok:0, n:0, miss:[], fresh:true};
-  all.forEach(function(w){ if(g.words.indexOf(w)<0) g.words.push(w); }); /* a round learned since then joins at the end */
+  all.forEach(function(w){ if(g.words.indexOf(w)<0) g.words.push(w); }); /* a round learned since then joins the last group */
   return g;
 }
-function grpCount(g){ return Math.ceil(g.words.length/GRP_SIZE); }
-function grpWordsNow(g, k){ k = k===undefined ? g.g : k; return g.words.slice(k*GRP_SIZE, k*GRP_SIZE+GRP_SIZE); }
+/* the words split as evenly as can be into k groups: b holds where each group starts */
+function grpSplit(n, k){ var b = []; for(var i=0;i<k;i++) b.push(Math.floor(i*n/k)); return b; }
+function grpCount(g){ return g.b ? g.b.length : Math.ceil(g.words.length/GRP_SIZE); }
+function grpWordsNow(g, k){
+  k = k===undefined ? g.g : k;
+  if(!g.b) return g.words.slice(k*GRP_SIZE, k*GRP_SIZE+GRP_SIZE);
+  return g.words.slice(g.b[k], k+1<g.b.length ? g.b[k+1] : g.words.length);
+}
+function grpSizeText(n, k){ var lo = Math.floor(n/k), hi = Math.ceil(n/k); return lo===hi ? plWords(lo) : lo+'–'+hi+' מילים'; }
 function grpButtonHTML(dt, today){
   var g = grpState(dt), N = grpCount(g);
   if(!g.words.length) return '';
   var mid = !g.fresh && g.g>0 && g.g<N, all = !g.fresh && g.g>=N;
   return '<button class="btn'+(mid ? ' primary' : '')+'" data-grp="'+dt+'" style="width:100%; justify-content:space-between; min-height:50px; margin-top:12px"><span>'+
-    (mid ? '🧩 להמשיך: קבוצה '+(g.g+1)+' מתוך '+N : all ? '🧩 שוב על כל '+g.words.length+' המילים'+(today ? ' של היום' : '') : '🧩 לתרגל את כל '+g.words.length+' המילים'+(today ? ' של היום' : '')+' בקבוצות של 4')+'</span><span>'+(all ? '✓' : mid ? '‹' : N+' קבוצות ‹')+'</span></button>'+
-    (mid || all ? '' : '<div class="hint" style="text-align:center; margin-top:6px; font-size:13px">בכל קבוצה: שאלה על כל מילה, ואז משחקים רק על מה שלא ידעת. אפשר לעצור אחרי כל קבוצה.</div>');
+    (mid ? '🧩 להמשיך: קבוצה '+(g.g+1)+' מתוך '+N : all ? '🧩 שוב על כל '+g.words.length+' המילים'+(today ? ' של היום' : '') : '🧩 לתרגל את כל '+g.words.length+' המילים'+(today ? ' של היום' : '')+' בקבוצות')+'</span><span>'+(all ? '✓' : '‹')+'</span></button>'+
+    (mid ? '<button class="btn ghost sm" data-grp-new="'+dt+'" style="width:100%; justify-content:center; margin-top:6px">🔢 לחלק מחדש למספר אחר של קבוצות</button>'
+      : all ? '' : '<div class="hint" style="text-align:center; margin-top:6px; font-size:13px">בוחרים לכמה קבוצות לחלק. בכל קבוצה: שאלה על כל מילה, ואז משחקים רק על מה שלא ידעת.</div>');
 }
 function grpLoad(){
-  var g = S.progress.grp, ws = grpWordsNow(g), kinds = ["rev","mcq","cloze","rev","mcq"].slice(g.g%3);
-  vocabState.gq = {g:g.g, i:0, phase:"q", items:ws.map(function(w, i){ return makeItem(w, kinds[i%kinds.length]); })};
+  var g = S.progress.grp, ws = grpWordsNow(g), kinds = ["rev","mcq","cloze"], o = g.g%3;
+  vocabState.gq = {g:g.g, i:0, phase:"q", items:ws.map(function(w, i){ return makeItem(w, kinds[(i+o)%3]); })};
 }
-function startGroups(dt){
-  var g = grpState(dt);
-  if(g.fresh || g.g>=grpCount(g)) g = {dt:dt, words:grpDayWords(dt), g:0, ok:0, n:0, miss:[]};
-  delete g.fresh; S.progress.grp = g; scheduleSave();
+/* the 🧩 button: carry on where it stopped, or first choose into how many groups to split */
+function grpOpen(dt, again){
+  var g = grpState(dt), n = g.words.length; if(!n) return;
   startScheduleRun("groups", null);
   vocabState = {mode:"groups", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
+  if(!again && !g.fresh && g.g>0 && g.g<grpCount(g)){ grpLoad(); quizPane = true; return; }
+  var k = S.progress.grpK || Math.ceil(n/8);
+  vocabState.gq = {phase:"pick", dt:dt, k:Math.max(1, Math.min(n, k))}; quizPane = false;
+}
+function startGroups(dt, k){
+  var ws = grpDayWords(dt); k = Math.max(1, Math.min(ws.length, k));
+  S.progress.grp = {dt:dt, words:ws, b:grpSplit(ws.length, k), g:0, ok:0, n:0, miss:[]}; S.progress.grpK = k; scheduleSave();
   grpLoad(); quizPane = true;
+}
+function renderGroupPick(container, q){
+  var n = grpDayWords(q.dt).length, presets = [2,3,4,5,6,8,10,12,15,20].filter(function(x){ return x<=n; });
+  if(!n){ endScheduleRun(); return renderTab(); }
+  container.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:40px">🧩</div><h2 style="margin:4px 0">לכמה קבוצות לחלק?</h2><div class="hint">'+n+' מילים'+(q.dt===todayStr() ? ' של היום' : '')+'</div>'+
+    '<div style="display:flex; align-items:center; justify-content:center; gap:16px; margin:16px 0 6px">'+
+      '<button class="btn" id="gk-plus" aria-label="עוד קבוצה" style="width:52px; height:52px; font-size:24px; justify-content:center">+</button>'+
+      '<div><div id="gk-n" class="mono" style="font-size:48px; font-weight:700; line-height:1">'+q.k+'</div><div class="hint">קבוצות</div></div>'+
+      '<button class="btn" id="gk-minus" aria-label="קבוצה אחת פחות" style="width:52px; height:52px; font-size:24px; justify-content:center">−</button></div>'+
+    '<input type="range" id="gk-range" min="1" max="'+n+'" value="'+q.k+'" aria-label="מספר הקבוצות" style="width:100%; margin:8px 0" dir="ltr">'+
+    '<div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center">'+presets.map(function(x){ return '<button class="btn sm'+(x===q.k ? ' primary' : '')+'" data-gk="'+x+'" style="min-width:44px; justify-content:center">'+x+'</button>'; }).join('')+'</div>'+
+    '<div id="gk-sz" style="margin-top:14px; font-size:17px"></div>'+
+    '<button class="btn primary" id="gk-go" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">להתחיל ←</button>'+
+    '<button class="btn ghost sm" id="gk-x" style="width:100%; margin-top:10px; justify-content:center">ביטול</button></div>';
+  function set(k){
+    q.k = Math.max(1, Math.min(n, k));
+    container.querySelector('#gk-n').textContent = q.k; container.querySelector('#gk-range').value = q.k;
+    container.querySelector('#gk-sz').innerHTML = q.k===1 ? 'קבוצה אחת עם כל '+n+' המילים' : 'בכל קבוצה <b>'+grpSizeText(n, q.k)+'</b>';
+    container.querySelectorAll('[data-gk]').forEach(function(b){ b.classList.toggle('primary', +b.getAttribute('data-gk')===q.k); });
+  }
+  set(q.k);
+  container.querySelector('#gk-plus').onclick=function(){ set(q.k+1); };
+  container.querySelector('#gk-minus').onclick=function(){ set(q.k-1); };
+  container.querySelector('#gk-range').oninput=function(){ set(+this.value); };
+  container.querySelectorAll('[data-gk]').forEach(function(b){ b.onclick=function(){ set(+b.getAttribute('data-gk')); }; });
+  container.querySelector('#gk-go').onclick=function(){ startGroups(q.dt, q.k); renderTab(); };
+  container.querySelector('#gk-x').onclick=function(){ endScheduleRun(); renderTab(); };
 }
 function grpMiss(q){ var m = []; q.items.forEach(function(x){ if(!x.ok && m.indexOf(x.w)<0) m.push(x.w); }); return m; }
 /* a group is closed once its questions are done and its weak words were practised */
@@ -9172,6 +9213,7 @@ function grpClose(q){
 }
 function renderGroups(container){
   var G = S.progress.grp, q = vocabState.gq, redraw = function(){ renderTab(); };
+  if(q && q.phase==="pick") return renderGroupPick(container, q);
   if(!G || !q){ endScheduleRun(); return renderTab(); }
   var N = grpCount(G), label = '🧩 קבוצה '+(q.g+1)+' מתוך '+N;
   if(q.phase==="q"){
@@ -10594,7 +10636,8 @@ function wireTab(){
   c.querySelectorAll("[data-sched-deck]").forEach(function(el){
     el.onclick=function(){ startScheduleRun("deck", +el.getAttribute("data-sched-deck")); renderTab(); };
   });
-  c.querySelectorAll("[data-grp]").forEach(function(el){ el.onclick=function(){ startGroups(el.getAttribute("data-grp")); renderTab(); }; });
+  c.querySelectorAll("[data-grp]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp"), false); renderTab(); }; });
+  c.querySelectorAll("[data-grp-new]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp-new"), true); renderTab(); }; });
   var lg = c.querySelector("#later-go");
   if(lg) lg.onclick=function(){ startLater(); renderTab(); };
   c.querySelectorAll("[data-step-jump]").forEach(function(el){
