@@ -521,7 +521,6 @@
   .parts span.done{background:var(--good-soft); color:var(--good-ink); border-color:transparent;}
   .rs-sub{font-weight:800; font-size:15px; margin:14px 0 6px;}
   .rs-item{padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--paper-raised); margin-top:8px;}
-  .rs-item.hard{border-color:var(--accent); box-shadow:inset 4px 0 0 var(--accent);}
   .tw-wrap{margin-top:10px; border-radius:14px; overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none;}
   .tw-wrap canvas{display:block; width:100%;}
   .match-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px;}
@@ -554,6 +553,8 @@
   .wb-he.dim{color:var(--ink-400);}
   .wb-flag{border:none; background:var(--paper-raised); border-radius:100px; padding:4px 10px; font-size:11px; cursor:pointer; white-space:nowrap;}
   .wb-flag.on{background:var(--warn-soft); color:var(--warn-ink);}
+  .mnemonic.crazy{margin-top:8px; background:rgba(168,85,247,.14); border-right-color:#a855f7;}
+  .crazy-btn{display:inline-block; margin-top:8px; background:none; border:1px dashed var(--line-strong); border-radius:999px; padding:6px 14px; font-size:12.5px; color:var(--ink-700); cursor:pointer; font-family:inherit;}
   .pre-wrap{margin-top:10px; text-align:center;}
   .pre-tog{background:none; border:none; color:var(--ink-700); font-size:13px; text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer; padding:8px 6px; font-family:inherit;}
   .wb-flag.pre{font-size:13px; padding:6px 12px; border:1px solid var(--line);}
@@ -564,7 +565,20 @@
   .pre-track span{font-size:12.5px; padding:3px 10px; border-radius:999px; background:var(--paper-sunk); border:1px solid var(--line);}
   .pre-track span.ok{background:var(--good-soft); color:var(--good-ink); border-color:transparent;}
   .wb-flag.aside{font-size:12.5px; padding:6px 12px; border:1px solid var(--line);}
-  .wb-flag.aside.on{background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent);}
+  .wb-flag.aside.on{background:#fff4c2; color:#7a5300; border-color:#e0a800;}
+  .star-btn{border:1px solid var(--line); background:var(--paper-raised); border-radius:50%; width:34px; height:34px; cursor:pointer; font-size:17px; line-height:1; flex-shrink:0; color:#b8860b; display:inline-grid; place-items:center; padding:0;}
+  .star-btn.on{background:#fff4c2; border-color:#e0a800;}
+  .rs-item.fixed{box-shadow:inset 4px 0 0 var(--accent);}
+  .rs-item.hard{border-color:#e5484d; box-shadow:inset 4px 0 0 #e5484d;}
+  .rs-sub.hard{color:#c4262b;}
+  .rsplit{margin-top:16px;}
+  .rsplit-row{display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--paper-raised); margin-top:6px; cursor:pointer; font:inherit; color:inherit; text-align:right;}
+  .rsplit-row .c{display:flex; gap:10px; font-size:13.5px; white-space:nowrap;}
+  .rsplit-g{margin:6px 2px 2px;}
+  .rsplit-g .t{font-size:13px; font-weight:700; margin:8px 0 4px;}
+  .rsplit-g .ws{display:flex; flex-wrap:wrap; gap:6px;}
+  .rsplit-g .ws span{display:inline-flex; align-items:center; gap:4px; padding:4px 6px 4px 10px; border-radius:999px; border:1px solid var(--line); font-size:13px; background:var(--paper-raised);}
+  .rsplit-g .ws .star-btn{width:26px; height:26px; font-size:13px;}
 
 .modebar{position:relative; background:var(--paper-raised); border-bottom:1px solid var(--line)}
 .modebar-inner{max-width:1040px; margin:0 auto; display:flex; gap:6px; align-items:center; padding:8px 12px; padding-top:max(8px, env(safe-area-inset-top)); overflow-x:auto}
@@ -4479,8 +4493,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.46";
-var BUILD_ID = "20261219083808";
+var APP_VERSION = "1.47";
+var BUILD_ID = "20261219090037";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5809,7 +5823,7 @@ function towerPanelHTML(g){
   }
   return '<div class="q-card" style="margin-top:10px">'+optionsHTMLGeneric(q.options, q.answer, true, g.choice, q.kind==="enhe")+'</div>'+
     '<div class="explain">✗ <b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+(g.lostFloor ? ' · הקומה העליונה נפלה' : '')+'</div>'+
-    hintHTML(v)+
+    hintHTML(v, true)+
     (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:10px; font-size:15px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
     '<div class="hint" style="margin-top:10px">המילה תחזור בעוד כמה קומות. תענו נכון ותקבלו בונוס 🎯</div>'+
     '<button class="btn primary" id="tw-next" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">הבנתי, ממשיכים →</button>';
@@ -6121,7 +6135,7 @@ function qBattleHTML(){
   } else {
     body = '<div class="q-card" style="margin-top:10px">'+optionsHTMLGeneric(q.options, q.answer, true, b.choice, q.kind==="enhe")+'</div>'+
       '<div class="explain">'+(b.shield>=0 && fx && fx.t==="block" ? '🛡️ המגן חסם, אבל: ' : '💢 ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+
-      hintHTML(v)+(v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:10px; font-size:15px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
+      hintHTML(v, true)+(v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:10px; font-size:15px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
       '<div class="hint" style="margin-top:10px">המפלצת הזאת תחזור עוד מעט. תנצחו אותה ותקבלו 🎯 בונוס.</div>'+
       '<button class="btn primary" data-qa="cont" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">'+(b.hp<=0 ? 'לתוצאות →' : 'הבנתי ⚔️ ממשיכים')+'</button>';
   }
@@ -8127,7 +8141,7 @@ function scheduleDayHTML(dt){
   return '<button class="btn sm" id="cal-back" style="margin-bottom:12px">📅 לכל החודש</button><div class="card"><div class="cal-top"><button class="cal-nav" data-cal-day="'+(ds[i-1]||'')+'" aria-label="היום הקודם" '+(i>0?'':'disabled')+'>›</button>'+
     '<div style="text-align:center"><h2>'+(dt===t?'היום':(wd==="שבת"?'':'יום ')+wd)+' · '+(+dt.slice(8))+' ב'+MONTHS_HE[+dt.slice(5,7)-1]+'</h2><div class="hint">'+(u.day?'יום '+u.day+' בתוכנית · ':'')+'הושלם '+u.pct+'%</div></div>'+
     '<button class="cal-nav" data-cal-day="'+(ds[i+1]||'')+'" aria-label="היום הבא" '+(i>=0&&i<ds.length-1?'':'disabled')+'>‹</button></div>'+
-    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t ? todayExtrasHTML() : '');
+    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t ? todayExtrasHTML() : '');
 }
 function todayExtrasHTML(){
   ensureStudyFlow();
@@ -8380,25 +8394,33 @@ function asideToggle(w, ctx){
   if(A[w]) delete A[w]; else A[w] = {d:todayStr(), at:Date.now(), ctx:String(ctx||"").slice(0,220)};
   scheduleSave();
 }
-function asideChipInner(w){ return (asideOn(w) ? '✓ ' : '📌 ')+'<span class="en">'+esc(w)+'</span>'+(asideOn(w) ? ' · בצד' : ''); }
+function asideChipInner(w){ return (asideOn(w) ? '⭐ ' : '☆ ')+'<span class="en">'+esc(w)+'</span>'+(asideOn(w) ? ' · בכוכב' : ''); }
+/* ⭐ a word that was not fully understood, kept for later: a star button next to a word anywhere (the 📌 list of 1.44 became this list) */
+function starBtnHTML(w){ var on = asideOn(w); return '<button class="star-btn'+(on ? ' on' : '')+'" data-star="'+esc(w)+'" aria-pressed="'+on+'" aria-label="'+(on ? 'להוריד את הכוכב מ־' : 'לסמן בכוכב את ')+esc(w)+'" title="'+(on ? 'מסומנת בכוכב' : 'לסמן בכוכב, לעתיד')+'">'+(on ? '⭐' : '☆')+'</button>'; }
+function starRefresh(w){
+  var on = asideOn(w);
+  document.querySelectorAll('[data-aside]').forEach(function(x){ if(x.getAttribute('data-aside')===w){ x.className = 'wb-flag aside'+(on ? ' on' : ''); x.setAttribute('aria-pressed', on); x.innerHTML = asideChipInner(w); } });
+  document.querySelectorAll('[data-star]').forEach(function(x){ if(x.getAttribute('data-star')===w) x.outerHTML = starBtnHTML(w); });
+  document.querySelectorAll('[data-aside-open]').forEach(function(x){ var n = Object.keys(asideList()).filter(function(k){ return vocByWord(k); }).length, c = x.querySelector('.n'); if(c) c.textContent = n+' ‹'; });
+}
 function asideHTML(opts){
   var ws = []; (opts||[]).forEach(function(o){ var w = optWordOf(o); if(w && vocByWord(w) && ws.indexOf(w)<0) ws.push(w); });
   if(!ws.length) return '';
-  return '<div style="margin-top:12px; font-size:12px; color:var(--ink-700)">📌 לשים מילה בצד לאחר כך (לא משנה את התרגול):</div>'+
+  return '<div style="margin-top:12px; font-size:12px; color:var(--ink-700)">⭐ לסמן בכוכב מילה שלא הבנת עד הסוף, לעתיד (לא משנה את התרגול):</div>'+
     '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px">'+ws.map(function(w){ return '<button class="wb-flag aside'+(asideOn(w) ? ' on' : '')+'" data-aside="'+esc(w)+'" aria-pressed="'+asideOn(w)+'">'+asideChipInner(w)+'</button>'; }).join('')+'</div>';
 }
 function asideLinkHTML(){
   var n = Object.keys(asideList()).filter(function(w){ return vocByWord(w); }).length;
-  return n ? '<button class="btn" data-aside-open="1" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>📌 מילים בצד לאחר כך</span><span>'+n+' ‹</span></button>' : '';
+  return n ? '<button class="btn" data-aside-open="1" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>⭐ מילים בכוכב, לעתיד</span><span class="n">'+n+' ‹</span></button>' : '';
 }
 function asideTabHTML(){
   var A = asideList(), ws = Object.keys(A).filter(function(w){ return vocByWord(w); }).sort(function(a, b){ return (A[b].at||0)-(A[a].at||0); });
-  if(!ws.length) return '<div class="card" style="text-align:center"><div style="font-size:40px">📌</div><h2 style="margin:6px 0">אין מילים בצד</h2><div class="hint" style="line-height:1.6">אחרי שעונים על שאלה, אפשר ללחוץ על 📌 ליד כל אחת מהתשובות, והמילה תחכה כאן.</div></div>';
-  return '<div class="card"><div class="section-title" style="margin-bottom:4px">📌 מילים בצד לאחר כך · '+ws.length+'</div><div class="hint" style="margin-bottom:6px">רשימה נפרדת, לעבור עליה מתי שנוח. היא לא משנה את התרגולים ואת הלו״ז.</div>'+
+  if(!ws.length) return '<div class="card" style="text-align:center"><div style="font-size:40px">⭐</div><h2 style="margin:6px 0">אין מילים בכוכב</h2><div class="hint" style="line-height:1.6">מילה שלא הבנת עד הסוף? לוחצים על ☆ לידה: בכרטיסייה, בחלון של מילה, בסיכום הסבב, או אחרי שעונים על שאלה. היא תחכה כאן.</div></div>';
+  return '<div class="card"><div class="section-title" style="margin-bottom:4px">⭐ מילים בכוכב · '+ws.length+'</div><div class="hint" style="margin-bottom:6px">מילים שלא הבנת עד הסוף, לעתיד. רשימה נפרדת: לעבור עליה מתי שנוח, והיא לא משנה את התרגולים ואת הלו״ז.</div>'+
     ws.map(function(w){ var v = vocByWord(w);
       return '<div class="rs-item"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><div><b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
-        '<div style="display:flex; gap:6px"><button class="btn sm" data-aside-say="'+esc(w)+'" aria-label="להשמיע">🔊</button><button class="btn ghost sm" data-aside-rm="'+esc(w)+'">✓ להוריד</button></div></div>'+
-        '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+towerTipLine(v)+
+        '<div style="display:flex; gap:6px"><button class="btn sm" data-aside-say="'+esc(w)+'" aria-label="להשמיע">🔊</button><button class="btn ghost sm" data-aside-rm="'+esc(w)+'">✓ הבנתי, להוריד</button></div></div>'+
+        '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+towerTipLine(v)+crazyHTML(v, true)+
         (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+'</div>'; }).join('')+'</div>';
 }
 /* ❓ Before answering: an answer word that is not known yet can be marked and practised, over and over,
@@ -8441,15 +8463,16 @@ function renderPre(){
   if(P.phase==="card"){
     var v = vocByWord(P.words[P.i]);
     inner = (P.i===0 ? '<div class="hint" style="text-align:center; margin:4px 0 10px; line-height:1.55">קודם מכירים כל מילה. אחר כך שאלות עליהן בלי סוף, עד שכל אחת נכונה פעמיים ברצף. רק אז חוזרים לשאלה.</div>' : '')+
-      '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
-      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v);
+      '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+' '+starBtnHTML(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
+      '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v, true);
     bar = '<button class="btn" id="pp-say" style="flex:1" aria-label="להשמיע">🔊</button><button class="btn primary" id="pp-next" style="flex:3">'+(P.i+1<P.words.length ? 'המילה הבאה' : 'לתרגל אותן')+'</button>';
   } else if(P.phase==="q"){
     inner = itemHTML(P.item); ask = !P.item.done;
     if(P.item.done) bar = '<button class="btn primary" id="pp-next" style="flex:1">המשך</button>';
   } else {
     inner = '<div style="text-align:center; margin-top:16px"><div style="font-size:46px">🎉</div><h2 style="margin:4px 0 10px">עכשיו אתה זוכר '+(P.words.length===1 ? 'אותה' : 'את כולן')+'</h2></div>'+
-      '<div class="g-done">'+P.words.map(function(w){ return '<div><b class="en">✓ '+esc(w)+'</b><small>'+bidiText(vocByWord(w).he)+'</small></div>'; }).join('')+'</div>';
+      '<div class="g-done">'+P.words.map(function(w){ return '<div><b class="en">✓ '+esc(w)+'</b><small>'+bidiText(vocByWord(w).he)+'</small> '+starBtnHTML(w)+'</div>'; }).join('')+'</div>'+
+      '<div class="hint" style="text-align:center; margin-top:8px">☆ לסמן בכוכב מילה שעוד לא הבנת עד הסוף, לעתיד</div>';
     bar = '<button class="btn primary" id="pp-back" style="flex:1">← חזרה לשאלה, לענות</button>';
   }
   var done = P.words.filter(function(w){ return P.st[w].run>=2; }).length;
@@ -8901,7 +8924,7 @@ function showPopover(word, anchor){
     '<div class="voc-pop-head"><span class="voc-pop-w en">'+esc(v.w)+'</span>'+
     '<span style="display:flex; gap:6px">'+
     '<button class="voc-pop-speak" id="voc-pop-speak">🔊</button>'+
-    '<button class="voc-pop-speak" id="voc-pop-flag" title="שמור לטעויות שלי">'+(flagged?'✓':'🚩')+'</button>'+
+    '<button class="voc-pop-speak" id="voc-pop-flag" title="שמור לטעויות שלי">'+(flagged?'✓':'🚩')+'</button>'+starBtnHTML(v.w)+
     '</span></div>'+
     '<div class="voc-pop-pos">'+esc(v.pos)+'</div>'+
     '<div class="voc-pop-he">'+bidiText(v.he)+'</div>'+
@@ -8934,6 +8957,8 @@ function wireVocPhotoFallback(scope){
   });
 }
 document.addEventListener("click", function(e){
+  var cz = e.target.closest ? e.target.closest("[data-crazy]") : null;
+  if(cz){ e.preventDefault(); e.stopPropagation(); var ct = enTips2 && enTips2[cz.getAttribute("data-crazy")]; if(ct) cz.outerHTML = crazyBoxHTML(ct); return; }
   var po = e.target.closest ? e.target.closest("[data-pre-open],[data-pre],[data-pre-go]") : null;
   if(po){
     e.preventDefault(); e.stopPropagation();
@@ -8942,13 +8967,13 @@ document.addEventListener("click", function(e){
     else startPrePractice(preSel.w.slice());
     return;
   }
-  var ab = e.target.closest ? e.target.closest("[data-aside]") : null;
+  var ab = e.target.closest ? e.target.closest("[data-aside],[data-star]") : null;
   if(ab){
     e.preventDefault(); e.stopPropagation();
-    var aw = ab.getAttribute("data-aside"), aq = document.querySelector(".q-text");
+    var aw = ab.getAttribute("data-aside") || ab.getAttribute("data-star"), aq = document.querySelector(".q-text");
     asideToggle(aw, aq ? aq.textContent.trim() : "");
-    document.querySelectorAll('[data-aside]').forEach(function(x){ if(x.getAttribute("data-aside")===aw){ x.className = "wb-flag aside"+(asideOn(aw) ? " on" : ""); x.setAttribute("aria-pressed", asideOn(aw)); x.innerHTML = asideChipInner(aw); } });
-    toast(asideOn(aw) ? "📌 "+aw+" בצד לאחר כך" : "הורדה מהצד");
+    starRefresh(aw);
+    toast(asideOn(aw) ? "⭐ "+aw+" נשמרה בכוכב, לעתיד" : "הכוכב הוסר");
     return;
   }
   var fo = e.target.closest ? e.target.closest("[data-flagopt]") : null;
@@ -9013,6 +9038,7 @@ function markWordViewed(deckId, word){
 }
 function completeDeckDrill(deckId){
   var rec = deckRec(deckId);
+  roundResult(deckId, []);
   rec.drilled = true; delete rec.miss; delete rec.ok;
   rec.date = todayStr(); laterMark(deckId);
   DECKS[deckId].words.forEach(function(v){
@@ -9096,10 +9122,25 @@ function loadEnDrills(){
   fetch("courses/amirnet_drills.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ enDrills = j; }, function(){ enDrills = null; });
 }
 function drillFor(w, k){ if(!enDrills) loadEnDrills(); var d = enDrills && enDrills[w]; return (d && d[k]) || null; }
-function hintHTML(v){
+/* 🤪 a second, wilder tip per word (courses/amirnet_tips2.json): shown by itself after a wrong answer and for words that are hard
+   for the learner (on the 💪 list, last answered wrong, marked); for any other word it waits behind a button */
+var enTips2 = null, enTips2At = 0;
+function loadEnTips2(){
+  if(enTips2 || Date.now()-enTips2At<60000) return; enTips2At = Date.now(); enTips2 = {};
+  fetch("courses/amirnet_tips2.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ enTips2 = j; }, function(){ enTips2 = null; });
+}
+function wordHard(w){ var q = S.progress.vocabSR[w]; return !!((S.progress.reinf||{})[w] || (q && q.lastResult==="wrong") || selfCheckMark(w)===false || isVocabFlagged(w)); }
+function crazyBoxHTML(t){ return '<div class="mnemonic crazy"><b>🤪 טיפ מטורף:</b> '+bidiText(t)+'</div>'; }
+function crazyHTML(v, force){
+  if(!enTips2) loadEnTips2();
+  var t = v && enTips2 && enTips2[v.w];
+  if(!t) return '';
+  return force || wordHard(v.w) ? crazyBoxHTML(t) : '<button class="crazy-btn" data-crazy="'+esc(v.w)+'">🤪 עוד טיפ, מטורף יותר</button>';
+}
+function hintHTML(v, force){
   if(!enTips) loadEnTips();
   var t = v && enTips && enTips[v.w];
-  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '');
+  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '')+crazyHTML(v, force);
 }
 /* Hebrew translation of a word's example sentence (VOCAB.exh). */
 function exHeHTML(v, inline){
@@ -9517,8 +9558,8 @@ function itemHTML(it){
   else if(it.t==="tf") h += preMarkHTML([{w:it.w, s:it.w}]);
   if(ans){
     var head = '<div class="explain" style="margin:0 0 10px; font-size:16px; '+(it.ok?'background:var(--good-soft)':'background:var(--warn-soft)')+'">'+(it.ok?'✓ נכון. ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>';
-    if(it.h) h = head+h+'<div style="margin-top:12px">'+hintHTML(v)+'</div>'; /* look-alikes and word family: the options with their meanings come first */
-    else h = head+hintHTML(v)+(it.ok?'':'<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">')+
+    if(it.h) h = head+h+'<div style="margin-top:12px">'+hintHTML(v, !it.ok)+'</div>'; /* look-alikes and word family: the options with their meanings come first */
+    else h = head+hintHTML(v, !it.ok)+(it.ok?'':'<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">')+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+h;
   }
   return h;
@@ -9623,6 +9664,10 @@ function coachEnd(c, unsure){
   /* every word with a mistake goes on the 💪 list, and opens the next sessions until it is sure */
   c.words.forEach(function(w){ var b = (c.st[w]||{}).bad||0; if(b) reinfAdd(w, b); });
   unsure.concat(Object.keys(c.stop)).forEach(function(w){ reinfAdd(w, 0); });
+  if(c.deckId!==null && !c.after){ /* 📊 the round split: every mistake in the round's games, and the words that did not sit */
+    c.words.forEach(function(w){ roundMiss(c.deckId, w, (c.st[w]||{}).bad||0, false); });
+    unsure.concat(Object.keys(c.stop)).forEach(function(w){ roundMiss(c.deckId, w, 0, true); });
+  }
   if(!c.pre && c.deckId!==null){ /* for the round summary: which words did not go well at first */
     var rs = vocabState.roundSum && vocabState.roundSum.deckId===c.deckId && vocabState.roundSum.d===todayStr() ? vocabState.roundSum : {deckId:c.deckId, d:todayStr(), bad:{}, hard:[]};
     c.words.concat(c.miss||[]).forEach(function(w){ if(rs.hard.indexOf(w)<0) rs.hard.push(w); });
@@ -9890,7 +9935,7 @@ function answerDeckQuiz(optIdx){
   var picked = item.options[optIdx];
   var correct = picked===item.answer;
   dq.answered=true; dq.selected=optIdx; dq.flaggedThis=false;
-  if(correct) soundCorrect(); else { soundWrong(); reinfAdd(item.word, 1); if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
+  if(correct) soundCorrect(); else { soundWrong(); reinfAdd(item.word, 1); roundMiss(dq.deckId, item.word, 1, false); if(vocabState.weakList.indexOf(item.word)===-1) vocabState.weakList.push(item.word); }
 }
 function flagDeckQuizItem(){
   var dq = vocabState.deckQuiz, item = dq.queue[dq.idx];
@@ -9924,6 +9969,7 @@ function nextDeckQuizQuestion(){
 }
 function finalizeDeckAfterRetest(deckId){
   var rec = deckRec(deckId);
+  roundResult(deckId, vocabState.weakList);
   rec.drilled = true; delete rec.miss; delete rec.ok;
   rec.date = todayStr(); laterMark(deckId);
   var stillWeak = {};
@@ -9952,7 +9998,7 @@ function renderDeckQuiz(container){
   if(dq.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[dq.selected]===item.answer;
-    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v)+
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v, !wasCorrect)+
       '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
     bar = '<button class="btn ghost" id="deckq-flag" style="flex:1">'+(dq.flaggedThis?'✓ סומן':'לא ידעתי')+'</button>'+
@@ -10086,6 +10132,7 @@ function finishDeck(deckId, wrong, flags){
     if(flags ? flags.indexOf(v.w)>=0 : bad[v.w]) S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()};
     if(bad[v.w]){ markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
   });
+  roundResult(deckId, wrong);
   rec.drilled = true; rec.date = todayStr(); delete rec.miss; delete rec.ok; laterMark(deckId);
   logActivity(); soundMastered(); scheduleSave();
 }
@@ -10254,7 +10301,7 @@ function renderBrowse(container){
       (vocabState.flipped ? '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">' : '')+
       '<div class="w" style="font-size:'+(vocabState.flipped?26:(card.w.length>13?25:(card.w.length>9?32:40)))+'px">'+esc(card.w)+'</div>'+
       (vocabState.flipped ? '<div class="back '+(card.he.length>34?'long':'')+'">'+bidiText(card.he)+'</div>' : '<div class="pos">'+esc(card.pos)+'</div>')+
-      '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button></div>'+
+      '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button>'+starBtnHTML(card.w)+'</div>'+
       (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
     '</div></div>'+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' : '')+
@@ -10286,7 +10333,7 @@ function renderDrill(container){
   if(d.answered){
     var v = VOCAB.find(function(x){return x.w===item.word;});
     var wasCorrect = item.options[d.selected]===item.answer;
-    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v)+
+    html = '<div class="explain" style="margin:0 0 10px">'+(wasCorrect?'✓ נכון — ':'✗ ')+'<b class="en">'+esc(v.w)+'</b> = '+bidiText(v.he)+'</div>'+hintHTML(v, !wasCorrect)+
       '<img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'">'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+html;
     bar = '<button class="btn primary" id="drill-next" style="flex:1">'+(d.idx+1<d.queue.length||d.missed.length?'המשך →':'סיום')+'</button>';
@@ -10302,36 +10349,84 @@ function renderDrill(container){
   if(nb) nb.onclick=function(){ nextDrillQuestion(); vocabTab(container); };
 }
 
-/* the round summary: first the words that did not go well at first and then did, then everything else */
+/* 📊 Every round splits its words in three: no mistake at all, a mistake that was fixed, and a word that really was not remembered
+   (it did not sit, or there were HARD_AT mistakes or more). The mistakes are counted during the round (rec.mk) and kept when it ends (rec.res). */
+var HARD_AT = 3, RS_T = {clean:"✓ לא טעיתי בכלל", fixed:"🔁 טעיתי, אבל תיקנתי", hard:"🔥 טעיתי בצורה חריגה (ממש לא זכרתי)"}, RS_I = {clean:"✓", fixed:"🔁", hard:"🔥"};
+function roundMiss(deckId, w, k, stop){
+  if(deckId===null || deckId===undefined || !DECKS[deckId] || (!k && !stop)) return;
+  var rec = deckRec(deckId); if(rec.drilled) return;
+  var m = rec.mk || (rec.mk = {d:todayStr(), w:{}, stop:[]});
+  if(k) m.w[w] = (m.w[w]||0) + k;
+  if(stop && m.stop.indexOf(w)<0) m.stop.push(w);
+  scheduleSave();
+}
+function roundResult(deckId, wrong){
+  var rec = deckRec(deckId), m = rec.mk || {w:{}, stop:[]}, w = {}, ws = DECKS[deckId].words.map(function(v){ return v.w; });
+  if(rec.drilled) return; /* already closed: its split stays as it was */
+  ws.forEach(function(x){ var k = m.w[x]||0; if(!k && ((wrong||[]).indexOf(x)>=0 || selfCheckMark(x)===false)) k = 1; if(k) w[x] = k; });
+  rec.res = {d:todayStr(), w:w, stop:(m.stop||[]).filter(function(x){ return ws.indexOf(x)>=0; })};
+  delete rec.mk;
+}
+function roundCat(res, w){ return res.stop.indexOf(w)>=0 || (res.w[w]||0)>=HARD_AT ? "hard" : res.w[w] ? "fixed" : "clean"; }
+function roundSplit(deckId){
+  var res = deckRec(deckId).res; if(!res) return null;
+  var o = {clean:[], fixed:[], hard:[], res:res};
+  DECKS[deckId].words.forEach(function(v){ o[roundCat(res, v.w)].push(v.w); });
+  ["fixed","hard"].forEach(function(k){ o[k].sort(function(a, b){ return (res.w[b]||0)-(res.w[a]||0); }); });
+  return o;
+}
+function missText(k){ return k===1 ? 'טעות אחת' : k+' טעויות'; }
+/* the round summary: the words that were really not remembered first, then the ones fixed, then the ones with no mistake */
 function roundSummaryHTML(deck, hardNow){
-  var rs = vocabState.roundSum && vocabState.roundSum.deckId===deck.id && vocabState.roundSum.d===todayStr() ? vocabState.roundSum : null;
-  var bad = rs ? rs.bad : {}, first = [], rest = [];
-  deck.words.forEach(function(v){ ((rs && rs.hard.indexOf(v.w)>=0) || hardNow.indexOf(v.w)>=0 ? first : rest).push(v); });
-  first.sort(function(a, b){ return (bad[b.w]||0)-(bad[a.w]||0); });
-  var n = 0, total = deck.words.length;
-  function item(v, struggled){
-    n++;
-    var k = bad[v.w]||0, still = !!(rs && rs.stop && rs.stop.indexOf(v.w)>=0);
-    return '<div class="rs-item'+(struggled ? ' hard' : '')+'">'+
-      '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap"><div><span class="hint" style="font-size:11px">'+n+'/'+total+'</span> <b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
-        (struggled ? '<span class="pill '+(still ? 'warn' : 'accent')+'">'+(k ? k+' '+(k===1 ? 'טעות' : 'טעויות')+' ← ' : 'לא ישב ← ')+(still ? '⏸ עוד לא ישב, יחזור מחר' : '✓ הצלחת')+'</span>' : '<span class="pill" style="background:var(--good-soft); color:var(--good-ink)">✓ מההתחלה</span>')+'</div>'+
+  var sp = roundSplit(deck.id);
+  if(!sp){ /* a round that ended before 1.47 */
+    var rs = vocabState.roundSum && vocabState.roundSum.deckId===deck.id ? vocabState.roundSum : {bad:{}, hard:[], stop:[]}, res = {w:{}, stop:(rs.stop||[]).slice()};
+    deck.words.forEach(function(v){ var k = rs.bad[v.w]||0; if(!k && (rs.hard.indexOf(v.w)>=0 || hardNow.indexOf(v.w)>=0)) k = 1; if(k) res.w[v.w] = k; });
+    sp = {clean:[], fixed:[], hard:[], res:res};
+    deck.words.forEach(function(v){ sp[roundCat(res, v.w)].push(v.w); });
+  }
+  var res = sp.res, n = 0, total = deck.words.length;
+  function item(w, cat){
+    var v = vocByWord(w), k = res.w[w]||0, still = res.stop.indexOf(w)>=0; n++;
+    var pill = cat==="clean" ? '<span class="pill" style="background:var(--good-soft); color:var(--good-ink)">✓ בלי טעויות</span>'
+      : '<span class="pill '+(cat==="hard" ? 'warn' : 'accent')+'">'+(k ? missText(k) : '')+(k && still ? ' · ' : '')+(still ? '⏸ עוד לא ישב' : '')+'</span>';
+    return '<div class="rs-item '+cat+'">'+
+      '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap"><div><span class="hint" style="font-size:11px">'+n+'/'+total+'</span> <b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
+        '<div style="display:flex; gap:6px; align-items:center">'+pill+starBtnHTML(w)+'</div></div>'+
       '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+
-      towerTipLine(v)+
+      towerTipLine(v)+crazyHTML(v, cat==="hard")+
       (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
     '</div>';
   }
-  return '<div class="rs-wrap"><div class="section-title" style="margin-bottom:4px">📋 סיכום הסבב</div><div class="hint" style="margin-bottom:8px">עוברים על כל '+total+' המילים: קודם אלה שבהתחלה לא הלכו ואחר כך כן, ואז כל השאר.</div>'+
-    (first.length ? '<div class="rs-sub">🔁 בהתחלה לא הלך, ואז הצלחת ('+first.length+')</div>'+first.map(function(v){ return item(v, true); }).join('') : '<div class="rs-sub">✨ הכול הלך מהפעם הראשונה</div>')+
-    (rest.length ? '<div class="rs-sub">✓ ידעת מההתחלה ('+rest.length+')</div>'+rest.map(function(v){ return item(v, false); }).join('') : '')+
+  function sec(cat){ return sp[cat].length ? '<div class="rs-sub'+(cat==="hard" ? ' hard' : '')+'">'+RS_T[cat]+' ('+sp[cat].length+')</div>'+sp[cat].map(function(w){ return item(w, cat); }).join('') : ''; }
+  return '<div class="rs-wrap"><div class="section-title" style="margin-bottom:4px">📋 סיכום הסבב</div><div class="hint" style="margin-bottom:8px">כל '+total+' המילים, בשלוש קבוצות: קודם מה שממש לא זכרת, אחר כך מה שתיקנת, ובסוף מה שלא טעית בו בכלל. ☆ מסמן מילה בכוכב, לעתיד.</div>'+
+    (sp.hard.length || sp.fixed.length ? '' : '<div class="rs-sub">✨ לא טעית אף פעם בסבב הזה</div>')+
+    sec("hard")+sec("fixed")+sec("clean")+
   '</div>';
+}
+/* 📊 in the day view: how each finished round went, and its words in the three groups */
+var splitOpen = null;
+function roundSplitDayHTML(dt, ids){
+  var rows = ids.map(function(id){ return {id:id, sp:roundSplit(id)}; }).filter(function(x){ return x.sp; });
+  if(!rows.length) return '';
+  return '<div class="rsplit"><div class="section-title" style="margin-bottom:2px">📊 איך הלך בכל סבב</div><div class="hint">✓ לא טעיתי בכלל · 🔁 טעיתי ותיקנתי · 🔥 ממש לא זכרתי</div>'+
+    rows.map(function(x){
+      var on = splitOpen===dt+"|"+x.id, sp = x.sp;
+      return '<button class="rsplit-row" data-split="'+x.id+'" aria-expanded="'+on+'"><b>סבב '+ringNumber(ids, x.id)+'</b><span class="c"><span>✓ '+sp.clean.length+'</span><span>🔁 '+sp.fixed.length+'</span><span>🔥 '+sp.hard.length+'</span><span>'+(on ? '▴' : '▾')+'</span></span></button>'+
+        (on ? '<div class="rsplit-g">'+["hard","fixed","clean"].map(function(cat){
+          return sp[cat].length ? '<div class="t">'+RS_T[cat]+' ('+sp[cat].length+')</div><div class="ws">'+sp[cat].map(function(w){ var k = sp.res.w[w]||0;
+            return '<span><bdi class="en voc" data-w="'+esc(w)+'" style="cursor:pointer">'+esc(w)+'</bdi>'+(k ? '<small class="hint">×'+k+'</small>' : '')+starBtnHTML(w)+'</span>'; }).join('')+'</div>' : ''; }).join('')+'</div>' : '');
+    }).join('')+'</div>';
 }
 function renderDeckDone(container){
   var deck = DECKS[vocabState.deckId], ids = ringDecks(deck.id), left = ids.filter(function(id){ return deckStatus(id)!=="learned"; }).length;
   var hard = deck.words.map(function(v){ return v.w; }).filter(function(w){ var q = S.progress.vocabSR[w]; return (q && q.lastResult==="wrong") || selfCheckMark(w)===false; });
+  var sp = roundSplit(deck.id); if(sp) sp.hard.forEach(function(w){ if(hard.indexOf(w)<0) hard.push(w); });
   container.innerHTML = '<div class="card">'+
     wordRingHTML(deck.id, '<div class="wcenter"><div style="font-size:40px">🎉</div><div style="font-size:18px; font-weight:700">סבב '+ringNumber(ids, deck.id)+' הושלם</div>'+
       '<div class="k">'+(left?(left===1?'נשאר עוד סבב אחד':'נשארו עוד '+left+' סבבים'):'השלמת את כל המעגל!')+'</div></div>')+
-    '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">🎮 יחזרו גם מחר <b>'+hard.length+'</b></span></div>'+
+    (sp ? '<div class="rstat" style="justify-content:center; padding:2px 0 4px; flex-wrap:wrap"><span class="g">✓ לא טעית <b>'+sp.clean.length+'</b></span><span>🔁 תיקנת <b>'+sp.fixed.length+'</b></span><span class="w">🔥 ממש לא זכרת <b>'+sp.hard.length+'</b></span></div>'
+      : '<div class="rstat" style="justify-content:center; padding:2px 0 4px"><span class="g">✓ ידעת <b>'+(deck.words.length-hard.length)+'</b></span><span class="w">🎮 יחזרו גם מחר <b>'+hard.length+'</b></span></div>')+
     '<p style="color:var(--ink-700); text-align:center">כל '+deck.words.length+' המילים נכנסו לחזרה מרווחת: בעוד כשעתיים תיפתח בלו״ז חזרה קצרה עליהן, ושוב מחר.</p>'+
     roundSummaryHTML(deck, hard)+
     '<button class="btn primary" id="back-decks2" style="width:100%; justify-content:center; text-align:center">'+(scheduleRun?'חזרה ללוז':(left?'לסבב הבא':'חזרה ללו״ז'))+'</button>'+
@@ -10761,6 +10856,7 @@ function wireTab(){
     el.onclick=function(){ scheduleOpenDay = el.getAttribute("data-cal-day") || null; if(scheduleOpenDay) scheduleMonth = scheduleOpenDay.slice(0,7); renderTab(); };
   });
   c.querySelectorAll("[data-cal-move]").forEach(function(el){ el.onclick=function(){ scheduleMonth = monthAdd(scheduleMonth, +el.getAttribute("data-cal-move")); renderTab(); }; });
+  c.querySelectorAll("[data-split]").forEach(function(el){ el.onclick=function(){ var y = window.scrollY, k = scheduleOpenDay+"|"+el.getAttribute("data-split"); splitOpen = splitOpen===k ? null : k; renderTab(); window.scrollTo(0, y); }; });
   c.querySelectorAll("[data-day-k]").forEach(function(el){ el.onclick=function(){ var y = window.scrollY; openDayList(scheduleOpenDay, el.getAttribute("data-day-k")); renderTab(); window.scrollTo(0, y); }; });
   c.querySelectorAll("[data-dw]").forEach(function(el){ el.onclick=function(){ var y = window.scrollY, w = el.getAttribute("data-dw"), st = el.getAttribute("data-st"); setWordStatus(w, st); renderTab(); window.scrollTo(0, y); var f = Array.prototype.filter.call(document.querySelectorAll("[data-dw]"), function(b){ return b.getAttribute("data-dw")===w && b.getAttribute("data-st")===st; })[0]; if(f) f.focus({preventScroll:true}); }; });
   var cb = c.querySelector("#cal-back");
@@ -11167,7 +11263,7 @@ initPersistence(function(){
     }
   }
   if(!imported){ restoreUiSnapshot(); restoreSimRun(); render(); }
-  loadEnTips(); loadEnDrills();
+  loadEnTips(); loadEnTips2(); loadEnDrills();
 });
 
 })();
