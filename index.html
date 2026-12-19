@@ -4548,8 +4548,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.50";
-var BUILD_ID = "20261219094459";
+var APP_VERSION = "1.51";
+var BUILD_ID = "20261219095252";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8482,7 +8482,8 @@ function asideTabHTML(){
    until each one is right twice in a row, and only then the question is answered. Not in games, simulations or the timed test. */
 var preSel = {k:"", w:[]}, prePr = null;
 function preItems(list){ var out = [], seen = {}; (list||[]).forEach(function(o){ var w = optWordOf(o); if(w && vocByWord(w) && !seen[w]){ seen[w] = 1; out.push({w:w, s:/[\u0590-\u05FF]/.test(String(o)) ? w : String(o).trim()}); } }); return out; }
-function preGoLabel(){ var n = preSel.w.length; return preSel.done && !preSel.more ? '✓ תרגלת · 🎯 לתרגל שוב' : '🎯 לתרגל '+(n===1 ? 'אותה' : 'את '+n)+' עד שזוכרים, ואז לענות'; }
+function preTodo(){ var d = preSel.pr||[], t = preSel.w.filter(function(w){ return d.indexOf(w)<0; }); return t.length ? t : preSel.w.slice(); } /* the marked words that were not practised to the end yet */
+function preGoLabel(){ var n = preTodo().length; return preSel.done && !preSel.more ? '✓ תרגלת · 🎯 לתרגל שוב' : '🎯 לתרגל '+(n===1 ? 'אותה' : 'את '+n)+' עד שזוכרים, ואז לענות'; }
 function preMarkHTML(items){
   if(!items || !items.length || prePr || secondaryView==="games" || secondaryView==="sims" || (quiz && quiz.kind==="mock")) return '';
   var k = items.map(function(x){ return x.w; }).join("|"); if(preSel.k!==k) preSel = {k:k, w:[], open:false};
@@ -8582,7 +8583,7 @@ function renderPre(){
 function endPre(){
   if(prePr){ clearTimeout(prePr.bt); clearInterval(prePr.bi); }
   var ov = document.getElementById('pre-ov'); if(ov) ov.remove(); document.body.classList.remove('pre-on');
-  if(prePr && prePr.phase==="done"){ preSel.done = true; preSel.more = false; }
+  if(prePr && prePr.phase==="done"){ preSel.done = true; preSel.more = false; preSel.pr = (preSel.pr||[]).concat(prePr.words.filter(function(w){ return (preSel.pr||[]).indexOf(w)<0; })); }
   prePr = null; preRefreshChips();
 }
 function optionsHTML(opts, ansIdx, answered, selectedIdx){
@@ -9060,7 +9061,7 @@ document.addEventListener("click", function(e){
     e.preventDefault(); e.stopPropagation();
     if(po.hasAttribute("data-pre-open")){ preSel.open = !preSel.open; var bx = po.parentNode.querySelector('.pre-body'); if(bx) bx.style.display = preSel.open ? '' : 'none'; po.setAttribute('aria-expanded', preSel.open); }
     else if(po.hasAttribute("data-pre")){ var pw = po.getAttribute("data-pre"), pi = preSel.w.indexOf(pw); if(pi>=0) preSel.w.splice(pi, 1); else preSel.w.push(pw); preSel.more = true; preRefreshChips(); }
-    else startPrePractice(preSel.w.slice());
+    else startPrePractice(preTodo());
     return;
   }
   var ab = e.target.closest ? e.target.closest("[data-aside],[data-star]") : null;
@@ -9802,11 +9803,6 @@ function startCoach(deckId, words, opt){
   gameWordOverride = null; quizPane = true;
 }
 function coachActive(c){ return c.words.filter(function(w){ return !c.ok[w] && !c.stop[w]; }); }
-/* between two meetings with the same hard word: another word of this practice that already sits */
-function coachFill(c){
-  var f = c.words.filter(function(w){ return !!c.ok[w]; }); /* only the words of this practice: the ones that were missed */
-  return shuffle(f.filter(function(w){ return c.last.slice(-2).indexOf(w)<0; }));
-}
 function canCloze(v){ return new RegExp("\\b"+v.w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\w*\\b","i").test(v.ex||""); }
 /* the games this word can be asked in */
 function coachKinds(w){
@@ -9822,11 +9818,8 @@ function coachNext(c){
   var ready = need.filter(function(w){ return coachGot(c, w)>=coachNeed(c, w); });
   if(ready.length){ c.phase = "confirm"; c.cf = ready[0]; return; }
   var gap = need.length>2 ? 2 : 1, free = need.filter(function(w){ return c.last.slice(-gap).indexOf(w)<0; });
-  if(!free.length){
-    var fill = coachFill(c);
-    if(fill.length){ c.item = makeItem(fill[0], shuffle(["mcq","rev"])[0]); c.item.fill = true; }
-    else { free = need.filter(function(w){ return c.last[c.last.length-1]!==w; }); if(!free.length) free = need; }
-  }
+  /* a word that has its tick does not come back: when one word is left, it is asked again in another game, with nothing in between */
+  if(!free.length){ free = need.filter(function(w){ return c.last[c.last.length-1]!==w; }); if(!free.length) free = need; }
   if(!c.item){
     var low = Math.min.apply(null, free.map(function(w){ return coachGot(c, w); })), w = shuffle(free.filter(function(x){ return coachGot(c, x)<=low+1; }))[0], s = c.st[w];
     /* a game this word has not been right in yet, about as hard as its progress (recognising first, then recalling),
