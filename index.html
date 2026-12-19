@@ -568,6 +568,21 @@
   .wb-flag.aside.on{background:#fff4c2; color:#7a5300; border-color:#e0a800;}
   .star-btn{border:1px solid var(--line); background:var(--paper-raised); border-radius:50%; width:34px; height:34px; cursor:pointer; font-size:17px; line-height:1; flex-shrink:0; color:#b8860b; display:inline-grid; place-items:center; padding:0;}
   .star-btn.on{background:#fff4c2; border-color:#e0a800;}
+  .bomb{display:flex; align-items:center; gap:10px; margin:0 0 14px; direction:ltr;}
+  .bomb .ic{font-size:30px; line-height:1; display:inline-block;}
+  .bomb .fuse{flex:1; height:10px; border-radius:99px; background:var(--paper-sunk); overflow:hidden; position:relative;}
+  .bomb .fuse i{position:absolute; inset:0; background:linear-gradient(90deg,#ef4444,#f59e0b); border-radius:99px; transform-origin:left center; animation-name:bombfuse; animation-timing-function:linear; animation-fill-mode:forwards;}
+  .bomb .s{font-variant-numeric:tabular-nums; font-weight:800; min-width:30px; text-align:right; font-size:18px;}
+  .bomb .lv{font-size:12px; color:var(--ink-700); white-space:nowrap;}
+  .bomb.hot .ic{animation:bombshake .22s infinite;}
+  .bomb.hot .s{color:#e5484d;}
+  @keyframes bombfuse{from{transform:scaleX(1)} to{transform:scaleX(0)}}
+  @keyframes bombshake{0%,100%{transform:rotate(-9deg)} 50%{transform:rotate(9deg)}}
+  .boom{text-align:center; margin:0 0 10px;}
+  .boom b{display:block; font-size:44px; line-height:1.1; animation:boompop .45s ease-out;}
+  .boom span{font-weight:700;}
+  @keyframes boompop{from{transform:scale(.3); opacity:0} to{transform:scale(1); opacity:1}}
+  @media (prefers-reduced-motion: reduce){ .bomb.hot .ic, .boom b{animation:none;} }
   .rs-item.fixed{box-shadow:inset 4px 0 0 var(--accent);}
   .rs-item.hard{border-color:#e5484d; box-shadow:inset 4px 0 0 #e5484d;}
   .rs-sub.hard{color:#c4262b;}
@@ -4493,8 +4508,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.47";
-var BUILD_ID = "20261219090037";
+var APP_VERSION = "1.48";
+var BUILD_ID = "20261219090359";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8443,7 +8458,7 @@ function preRefreshChips(){
 function startPrePractice(ws){
   if(!ws.length) return;
   var all = (preSel.k||"").split("|").filter(Boolean);
-  prePr = {words:ws.slice(), st:{}, phase:"card", i:0, item:null, last:null, n:0, avoid:all.filter(function(w){ return ws.indexOf(w)<0; })};
+  prePr = {words:ws.slice(), st:{}, phase:"card", i:0, item:null, last:null, n:0, avoid:all.filter(function(w){ return ws.indexOf(w)<0; }), fuse:BOMB_MAX, bombN:0, bombOk:0, lv:1};
   ws.forEach(function(w){ prePr.st[w] = {run:0, ok:0, bad:0}; });
   var ov = document.getElementById('pre-ov'); if(ov) ov.remove();
   ov = document.createElement('div'); ov.className = 'qpane pre-ov'; ov.id = 'pre-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','תרגול לפני שעונים');
@@ -8454,7 +8469,43 @@ function preNext(){
   if(!left.length){ P.phase = "done"; P.item = null; return; }
   var pool = left.length>1 ? left.filter(function(w){ return w!==P.last; }) : left, w = shuffle(pool)[0], s = P.st[w];
   var kinds = ["rev","mcq"].concat(canCloze(vocByWord(w)) ? ["cloze"] : [], ["tf"]);
-  P.item = makeItem(w, kinds[(s.ok+s.bad)%kinds.length]); P.last = w; P.n++; P.phase = "q";
+  if(P.n%2===1){ P.item = makeItem(w, P.bombN%2 ? "rev" : "mcq"); P.item.bomb = true; P.item.ms = P.fuse; P.bombN++; } /* 🧨 every second question: a time bomb */
+  else P.item = makeItem(w, kinds[(s.ok+s.bad)%kinds.length]);
+  P.last = w; P.n++; P.phase = "q";
+}
+/* 🧨 time bomb: answer before the fuse burns out. Each bomb defused makes the next one faster; an explosion brings the crazy tip */
+var BOMB_MAX = 10000, BOMB_MIN = 4500;
+function preScore(ok){
+  var P = prePr, it = P.item, st = P.st[it.w];
+  if(ok){ st.run++; st.ok++; } else { st.run = 0; st.bad++; }
+  if(it.bomb){
+    if(ok){ P.bombOk++; P.fuse = Math.max(BOMB_MIN, P.fuse-1500); P.lv = Math.min(5, P.lv+1); }
+    else { P.fuse = Math.min(BOMB_MAX, P.fuse+2000); P.lv = Math.max(1, P.lv-1); }
+  }
+}
+function bombHTML(P){
+  var it = P.item;
+  if(it.done){
+    if(it.boom) return '<div class="boom"><b>💥</b><span>בום! הפתיל נגמר</span></div>';
+    if(!it.ok) return '<div class="boom"><b>💥</b><span>בום! זאת לא הייתה התשובה</span></div>';
+    return '<div class="boom"><b>🧯</b><span>נטרלת את הפצצה!'+(P.fuse<it.ms ? ' ⚡ הבאה מהירה יותר' : '')+'</span></div>';
+  }
+  if(!it.dl) it.dl = Date.now()+it.ms;
+  var left = Math.max(0, it.dl-Date.now());
+  return '<div class="bomb'+(left<3000 ? ' hot' : '')+'" role="timer" aria-label="פצצת זמן"><span class="ic">💣</span><span class="fuse"><i style="animation-duration:'+it.ms+'ms; animation-delay:-'+(it.ms-left)+'ms"></i></span><span class="s" id="bomb-s">'+Math.ceil(left/1000)+'</span><span class="lv">⚡'+P.lv+'</span></div>';
+}
+function bombArm(P){
+  clearTimeout(P.bt); clearInterval(P.bi);
+  var it = P.item; if(!it || !it.bomb || it.done || P.phase!=="q") return;
+  if(!it.dl) it.dl = Date.now()+it.ms;
+  function tick(){ var left = Math.max(0, it.dl-Date.now()), el = document.getElementById('bomb-s'), b = el && el.parentNode; if(el) el.textContent = Math.ceil(left/1000); if(b) b.classList.toggle('hot', left<3000); }
+  P.bi = setInterval(tick, 200);
+  P.bt = setTimeout(function(){
+    clearInterval(P.bi);
+    if(prePr!==P || P.item!==it || it.done) return;
+    it.boom = true; it.done = true; it.ok = false; soundWrong(); try{ if(navigator.vibrate) navigator.vibrate(180); }catch(x){}
+    preScore(false); renderPre(); speak(it.w);
+  }, Math.max(0, it.dl-Date.now()));
 }
 function renderPre(){
   var ov = document.getElementById('pre-ov'), P = prePr; if(!ov || !P) return;
@@ -8462,15 +8513,16 @@ function renderPre(){
   var track = '<div class="pre-track">'+P.words.map(function(w){ var r = Math.min(2, P.st[w].run); return '<span class="'+(r>=2 ? 'ok' : '')+'"><b class="en">'+esc(w)+'</b> '+(r>=2 ? '✓' : '●'.repeat(r)+'○'.repeat(2-r))+'</span>'; }).join('')+'</div>';
   if(P.phase==="card"){
     var v = vocByWord(P.words[P.i]);
-    inner = (P.i===0 ? '<div class="hint" style="text-align:center; margin:4px 0 10px; line-height:1.55">קודם מכירים כל מילה. אחר כך שאלות עליהן בלי סוף, עד שכל אחת נכונה פעמיים ברצף. רק אז חוזרים לשאלה.</div>' : '')+
+    inner = (P.i===0 ? '<div class="hint" style="text-align:center; margin:4px 0 10px; line-height:1.55">קודם מכירים כל מילה. אחר כך שאלות עליהן בלי סוף, עד שכל אחת נכונה פעמיים ברצף, ובכל שאלה שנייה 🧨 פצצת זמן: לענות לפני שהפתיל נגמר. רק אז חוזרים לשאלה.</div>' : '')+
       '<div style="text-align:center"><img class="voc-photo" src="'+esc(v.img)+'" alt="'+esc(v.w)+'" data-emo="'+esc(v.emo)+'"><div class="en" style="font-size:30px; font-weight:700">'+esc(v.w)+' '+starBtnHTML(v.w)+'</div><div style="font-size:20px; margin:4px 0 8px">'+bidiText(v.he)+'</div></div>'+
       '<div class="ex en" style="text-align:center; margin:6px 0 4px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v)+hintHTML(v, true);
     bar = '<button class="btn" id="pp-say" style="flex:1" aria-label="להשמיע">🔊</button><button class="btn primary" id="pp-next" style="flex:3">'+(P.i+1<P.words.length ? 'המילה הבאה' : 'לתרגל אותן')+'</button>';
   } else if(P.phase==="q"){
-    inner = itemHTML(P.item); ask = !P.item.done;
+    inner = (P.item.bomb ? bombHTML(P) : '')+itemHTML(P.item); ask = !P.item.done;
     if(P.item.done) bar = '<button class="btn primary" id="pp-next" style="flex:1">המשך</button>';
   } else {
     inner = '<div style="text-align:center; margin-top:16px"><div style="font-size:46px">🎉</div><h2 style="margin:4px 0 10px">עכשיו אתה זוכר '+(P.words.length===1 ? 'אותה' : 'את כולן')+'</h2></div>'+
+      (P.bombN ? '<div style="text-align:center; margin:-4px 0 10px; font-weight:700">🧨 נטרלת '+P.bombOk+' מתוך '+P.bombN+' פצצות</div>' : '')+
       '<div class="g-done">'+P.words.map(function(w){ return '<div><b class="en">✓ '+esc(w)+'</b><small>'+bidiText(vocByWord(w).he)+'</small> '+starBtnHTML(w)+'</div>'; }).join('')+'</div>'+
       '<div class="hint" style="text-align:center; margin-top:8px">☆ לסמן בכוכב מילה שעוד לא הבנת עד הסוף, לעתיד</div>';
     bar = '<button class="btn primary" id="pp-back" style="flex:1">← חזרה לשאלה, לענות</button>';
@@ -8483,10 +8535,12 @@ function renderPre(){
   var say = ov.querySelector('#pp-say'); if(say) say.onclick=function(){ speak(P.words[P.i]); };
   var nx = ov.querySelector('#pp-next'); if(nx) nx.onclick=function(){ if(P.phase==="card"){ P.i++; if(P.i>=P.words.length) preNext(); } else preNext(); renderPre(); };
   var bk = ov.querySelector('#pp-back'); if(bk) bk.onclick = endPre;
-  if(P.phase==="q") wireItem(ov, P.item, renderPre, function(ok){ var st = P.st[P.item.w]; if(ok){ st.run++; st.ok++; } else { st.run = 0; st.bad++; } });
+  if(P.phase==="q") wireItem(ov, P.item, renderPre, preScore);
+  bombArm(P);
   if(P.phase==="card" && P.i===0 && !P.said){ P.said = true; speak(P.words[0]); }
 }
 function endPre(){
+  if(prePr){ clearTimeout(prePr.bt); clearInterval(prePr.bi); }
   var ov = document.getElementById('pre-ov'); if(ov) ov.remove(); document.body.classList.remove('pre-on');
   if(prePr && prePr.phase==="done"){ preSel.done = true; preSel.more = false; }
   prePr = null; preRefreshChips();
