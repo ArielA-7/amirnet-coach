@@ -568,6 +568,41 @@
   .wb-flag.aside.on{background:#fff4c2; color:#7a5300; border-color:#e0a800;}
   .star-btn{border:1px solid var(--line); background:var(--paper-raised); border-radius:50%; width:34px; height:34px; cursor:pointer; font-size:17px; line-height:1; flex-shrink:0; color:#b8860b; display:inline-grid; place-items:center; padding:0;}
   .star-btn.on{background:#fff4c2; border-color:#e0a800;}
+  .clip-pill{display:inline-block; margin-top:8px; background:none; border:1px solid var(--line-strong); border-radius:999px; padding:6px 14px; font-size:12.5px; color:var(--ink-700); cursor:pointer; font-family:inherit;}
+  .clip-ov{position:fixed; inset:0; z-index:9000; background:#000; color:#fff; display:flex; flex-direction:column;}
+  body.clip-on #hb-btn{display:none;}
+  body.clip-on .toast{z-index:9010;}
+  .clip-bar{position:absolute; top:calc(env(safe-area-inset-top,0px) + 8px); left:12px; right:12px; height:4px; border-radius:99px; background:rgba(255,255,255,.28); overflow:hidden; z-index:5; direction:ltr;}
+  .clip-bar i{display:block; height:100%; width:0; background:#fff; border-radius:99px;}
+  .clip-x{position:absolute; top:calc(env(safe-area-inset-top,0px) + 20px); right:12px; z-index:6; width:42px; height:42px; border-radius:50%; border:none; background:rgba(0,0,0,.5); color:#fff; font-size:18px; cursor:pointer;}
+  .clip-tag{position:absolute; top:calc(env(safe-area-inset-top,0px) + 24px); left:14px; z-index:5; font-weight:800; font-size:17px; padding:5px 13px; border-radius:99px; background:rgba(0,0,0,.5); direction:ltr;}
+  .clip-mute{position:absolute; top:calc(env(safe-area-inset-top,0px) + 68px); left:14px; z-index:5; font-size:12px; padding:3px 10px; border-radius:99px; background:rgba(0,0,0,.5);}
+  .clip-stage{position:relative; flex:1; overflow:hidden; display:flex; align-items:flex-end; justify-content:center; background:#111827;}
+  .clip-stage .clip-bg{position:absolute; inset:-30px; background-size:cover; background-position:center; filter:blur(22px) brightness(.6); transform:scale(1.1);}
+  .clip-stage .clip-img{position:absolute; top:44%; left:50%; width:min(80vw,360px); height:auto; max-height:46vh; max-width:none; object-fit:cover; border-radius:18px; margin:0; box-shadow:0 12px 40px rgba(0,0,0,.6); transform:translate(-50%,-50%); animation:clipzoom 13s linear forwards;}
+  .clip-stage .voc-emoji{position:absolute; inset:0 0 18% 0; display:grid; place-items:center; font-size:150px;}
+  .clip-shade{position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.4) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 58%, rgba(0,0,0,.88) 100%);}
+  .clip-big{position:absolute; inset:0; z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:70px 22px 24px; background:rgba(0,0,0,.6); opacity:0; transition:opacity .35s; pointer-events:none; overflow:auto;}
+  .clip-big.on{opacity:1; pointer-events:auto;}
+  .clip-big .w{font-size:44px; font-weight:800; direction:ltr; line-height:1.15;}
+  .clip-big .p{opacity:.75; margin-top:4px; direction:ltr;}
+  .clip-big .h{font-size:25px; font-weight:700; margin-top:8px; color:#fde68a;}
+  .clip-big .e{direction:ltr; font-size:16px; margin-top:16px; line-height:1.45;}
+  .clip-big .eh{font-size:14px; opacity:.85; margin-top:4px; line-height:1.5;}
+  .clip-acts{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin-top:20px;}
+  .clip-acts button, .clip-acts a{min-height:44px; padding:0 16px; border-radius:99px; border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.12); color:#fff; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center;}
+  .clip-acts .star-btn{min-height:0; width:44px; height:44px; padding:0; justify-content:center; font-size:20px;}
+  .clip-acts a{font-weight:400; font-size:13px;}
+  .clip-sub{position:relative; z-index:2; width:100%; padding:16px 18px calc(env(safe-area-inset-bottom,0px) + 22px); text-align:center; opacity:0; transition:opacity .35s;}
+  .clip-sub.on{opacity:1;}
+  .clip-en{direction:ltr; font-size:23px; line-height:1.4; font-weight:700; text-shadow:0 1px 4px #000;}
+  .clip-en span{color:rgba(255,255,255,.45); transition:color .12s;}
+  .clip-en span.lit{color:#fff;}
+  .clip-en span.tg{text-decoration:underline; text-decoration-color:#fbbf24; text-underline-offset:5px;}
+  .clip-en span.tg.lit{color:#fbbf24;}
+  .clip-he{direction:rtl; font-size:18px; line-height:1.5; margin-top:10px; color:#fde68a; text-shadow:0 1px 4px #000;}
+  @keyframes clipzoom{from{transform:translate(-50%,-50%) scale(1)} to{transform:translate(-50%,-50%) scale(1.12)}}
+  @media (prefers-reduced-motion: reduce){ .clip-stage .clip-img{animation:none;} }
   .bomb{display:flex; align-items:center; gap:10px; margin:0 0 14px; direction:ltr;}
   .bomb .ic{font-size:30px; line-height:1; display:inline-block;}
   .bomb .fuse{flex:1; height:10px; border-radius:99px; background:var(--paper-sunk); overflow:hidden; position:relative;}
@@ -4508,8 +4543,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.48";
-var BUILD_ID = "20261219090359";
+var APP_VERSION = "1.49";
+var BUILD_ID = "20261219093507";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -8434,7 +8469,7 @@ function asideTabHTML(){
   return '<div class="card"><div class="section-title" style="margin-bottom:4px">⭐ מילים בכוכב · '+ws.length+'</div><div class="hint" style="margin-bottom:6px">מילים שלא הבנת עד הסוף, לעתיד. רשימה נפרדת: לעבור עליה מתי שנוח, והיא לא משנה את התרגולים ואת הלו״ז.</div>'+
     ws.map(function(w){ var v = vocByWord(w);
       return '<div class="rs-item"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px"><div><b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
-        '<div style="display:flex; gap:6px"><button class="btn sm" data-aside-say="'+esc(w)+'" aria-label="להשמיע">🔊</button><button class="btn ghost sm" data-aside-rm="'+esc(w)+'">✓ הבנתי, להוריד</button></div></div>'+
+        '<div style="display:flex; gap:6px"><button class="btn sm" data-aside-say="'+esc(w)+'" aria-label="להשמיע">🔊</button>'+clipBtnHTML(w)+'<button class="btn ghost sm" data-aside-rm="'+esc(w)+'">✓ הבנתי, להוריד</button></div></div>'+
         '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+towerTipLine(v)+crazyHTML(v, true)+
         (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+'</div>'; }).join('')+'</div>';
 }
@@ -9011,6 +9046,8 @@ function wireVocPhotoFallback(scope){
   });
 }
 document.addEventListener("click", function(e){
+  var cl = e.target.closest ? e.target.closest("[data-clip]") : null;
+  if(cl){ e.preventDefault(); e.stopPropagation(); playClip(cl.getAttribute("data-clip")); return; }
   var cz = e.target.closest ? e.target.closest("[data-crazy]") : null;
   if(cz){ e.preventDefault(); e.stopPropagation(); var ct = enTips2 && enTips2[cz.getAttribute("data-crazy")]; if(ct) cz.outerHTML = crazyBoxHTML(ct); return; }
   var po = e.target.closest ? e.target.closest("[data-pre-open],[data-pre],[data-pre-go]") : null;
@@ -9194,7 +9231,93 @@ function crazyHTML(v, force){
 function hintHTML(v, force){
   if(!enTips) loadEnTips();
   var t = v && enTips && enTips[v.w];
-  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '')+crazyHTML(v, force);
+  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '')+crazyHTML(v, force)+(v && !(secondaryView==="games" || secondaryView==="sims" || (quiz && quiz.kind==="mock")) ? clipBtnHTML(v.w, true) : '');
+}
+/* 🎬 A clip of about ten seconds for every word, built on the spot from its photo and its example sentence:
+   the word, the sentence spoken while its words light up one by one with the Hebrew translation under it,
+   the sentence once more, slower, and the meaning. Without sound it runs on timers alone. */
+var clipRun = null;
+function clipBtnHTML(w, pill){
+  var v = vocByWord(w); if(!v || !v.ex) return '';
+  return pill ? '<div><button class="clip-pill" data-clip="'+esc(w)+'">🎬 קטע של 10 שניות עם המילה</button></div>'
+    : '<button class="star-btn" data-clip="'+esc(w)+'" aria-label="קטע קצר עם המילה '+esc(w)+'" title="קטע של 10 שניות עם המילה">🎬</button>';
+}
+function clipTokens(v){
+  var ex = v.ex, a = -1, b = -1, out = [], r = /\S+/g, t;
+  [v.w].concat(v.w.split(/[,\/()]|\s-\s/)).some(function(f){
+    f = f.trim(); if(f.length<2) return false;
+    var m = new RegExp("\\b"+f.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\w*\\b","i").exec(ex);
+    if(m){ a = m.index; b = m.index+m[0].length; } return !!m; });
+  while((t = r.exec(ex))) out.push({t:t[0], i:t.index, tg:a>=0 && t.index<b && t.index+t[0].length>a});
+  return out;
+}
+function endClip(){
+  var R = clipRun; clipRun = null;
+  if(!R) return;
+  R.dead = true; R.t.forEach(function(x){ clearTimeout(x); clearInterval(x); });
+  try{ window.speechSynthesis.cancel(); }catch(e){}
+  document.removeEventListener('keydown', R.key);
+  if(R.ov) R.ov.remove(); document.body.classList.remove('clip-on');
+}
+function playClip(w, slow){
+  var v = vocByWord(w); if(!v || !v.ex) return;
+  endClip();
+  var tok = clipTokens(v), ov = document.createElement('div'), voice = !!(S.soundOn && window.speechSynthesis && window.SpeechSynthesisUtterance);
+  var r1 = slow ? 0.7 : 0.92, r2 = slow ? 0.58 : 0.72;
+  function est(text, r){ return Math.max(900, text.length*62/r+250); }
+  ov.className = 'clip-ov'; ov.id = 'clip-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','קטע קצר עם המילה '+v.w);
+  ov.innerHTML = '<div class="clip-bar"><i></i></div><div class="clip-tag en">🎬 '+esc(v.w)+'</div>'+(voice ? '' : '<div class="clip-mute">🔇 בלי קול'+(S.soundOn ? '' : ' (הקול כבוי בהגדרות)')+'</div>')+
+    '<button class="clip-x" data-cx="x" aria-label="סגירה">✕</button>'+
+    '<div class="clip-stage">'+(v.img ? '<div class="clip-bg" style="background-image:url(&quot;'+esc(encodeURI(v.img))+'&quot;)"></div>' : '')+'<img class="voc-photo clip-img" src="'+esc(v.img||'')+'" alt="" data-emo="'+esc(v.emo||'')+'"><div class="clip-shade"></div>'+
+      '<div class="clip-big on" id="clip-big"><div class="w en">'+esc(v.w)+'</div><div class="p en">'+esc(v.pos||'')+'</div></div>'+
+      '<div class="clip-sub" id="clip-sub"><div class="clip-en en">'+tok.map(function(x, i){ return '<span data-ct="'+i+'"'+(x.tg ? ' class="tg"' : '')+'>'+esc(x.t)+'</span>'; }).join(' ')+'</div>'+
+        '<div class="clip-he">'+bidiText(v.exh||'')+'</div></div></div>';
+  hidePopover(); document.body.appendChild(ov); document.body.classList.add('clip-on'); wireVocPhotoFallback(ov);
+  var R = clipRun = {w:w, ov:ov, t:[], dead:false, key:function(e){ if(e.key==='Escape') endClip(); }};
+  document.addEventListener('keydown', R.key);
+  ov.addEventListener('click', function(e){ var b = e.target.closest('[data-cx]'); if(!b) return; var k = b.getAttribute('data-cx'); if(k==="x") endClip(); else playClip(w, k==="slow"); });
+  var big = ov.querySelector('#clip-big'), sub = ov.querySelector('#clip-sub'), spans = ov.querySelectorAll('[data-ct]'), bar = ov.querySelector('.clip-bar i');
+  function later(f, ms){ var x = setTimeout(function(){ if(!R.dead) f(); }, ms); R.t.push(x); return x; }
+  function lit(k){ spans.forEach(function(sp, i){ sp.classList.toggle('lit', i<=k); }); }
+  function litAt(ci){ var k = -1; tok.forEach(function(x, i){ if(x.i<=ci) k = i; }); lit(k); }
+  /* speaks the text when there is a voice, and in any case moves on after about the time it takes to say it */
+  function say(text, rate, kar, done){
+    var ms = est(text, rate), fin = false, guard = null, kt = null, t0 = 0, heard = false, started = false;
+    function end(){ if(fin || R.dead) return; fin = true; clearTimeout(guard); clearInterval(kt); if(kar) lit(tok.length); done(); }
+    function tick(){ if(heard) return; var q = (Date.now()-t0)/(ms*0.9); litAt(Math.floor(q*text.length)); }
+    function go(){ if(started || fin || R.dead) return; started = true; t0 = Date.now(); if(kar){ kt = setInterval(tick, 70); R.t.push(kt); } }
+    if(voice){
+      try{
+        var u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = rate; R.u = u;
+        u.onstart = go;
+        u.onboundary = function(e){ if(kar && e.name!=="sentence" && typeof e.charIndex==="number"){ heard = true; litAt(e.charIndex); } };
+        /* a voice that ends at once (or fails) must not rush the clip: the scene still gets about the time it takes to say the text */
+        u.onend = u.onerror = function(){ if(!started){ go(); later(end, ms); return; } var el = Date.now()-t0; if(el<ms*0.55) later(end, ms-el); else end(); };
+        window.speechSynthesis.speak(u);
+        later(function(){ if(!started){ voice = false; try{ window.speechSynthesis.cancel(); }catch(x){} go(); later(end, ms); } }, 1500); /* no voice came: the rest runs on timers */
+        guard = later(end, ms*2+2500);
+        return;
+      }catch(x){ voice = false; }
+    }
+    go(); guard = later(end, ms);
+  }
+  var total = est(v.w, 0.9)+250+est(v.ex, r1)+600+est(v.ex, r2)+450;
+  later(function(){ bar.style.transition = 'width '+Math.round(total)+'ms linear'; bar.style.width = '94%'; }, 30);
+  say(v.w, 0.9, false, function(){ later(function(){
+    big.classList.remove('on'); sub.classList.add('on'); lit(-1);
+    say(v.ex, r1, true, function(){ later(function(){
+      lit(-1);
+      say(v.ex, r2, true, function(){ later(function(){
+        sub.classList.remove('on');
+        big.innerHTML = '<div class="w en">'+esc(v.w)+'</div><div class="h">'+bidiText(v.he)+'</div>'+
+          '<div class="e en">'+tok.map(function(x){ return x.tg ? '<b style="color:#fbbf24">'+esc(x.t)+'</b>' : esc(x.t); }).join(' ')+'</div><div class="eh">'+bidiText(v.exh||'')+'</div>'+
+          '<div class="clip-acts"><button data-cx="again">↻ שוב</button><button data-cx="slow">🐢 שוב, לאט</button>'+starBtnHTML(v.w)+'<button data-cx="x">סגירה</button></div>'+
+          '<div class="clip-acts" style="margin-top:10px"><a href="https://youglish.com/pronounce/'+encodeURIComponent(v.w)+'/english/us" target="_blank" rel="noopener">🎞 המילה בסרטונים אמיתיים מיוטיוב (YouGlish, באנגלית) ↗</a></div>';
+        big.classList.add('on'); bar.style.transition = 'width .3s'; bar.style.width = '100%'; R.end = true;
+        say(v.w, 0.9, false, function(){});
+      }, 450); });
+    }, 600); });
+  }, 250); });
 }
 /* Hebrew translation of a word's example sentence (VOCAB.exh). */
 function exHeHTML(v, inline){
@@ -10355,7 +10478,7 @@ function renderBrowse(container){
       (vocabState.flipped ? '<img class="voc-photo" id="browse-photo" src="'+esc(card.img)+'" alt="'+esc(card.w)+'" data-emo="'+esc(card.emo)+'">' : '')+
       '<div class="w" style="font-size:'+(vocabState.flipped?26:(card.w.length>13?25:(card.w.length>9?32:40)))+'px">'+esc(card.w)+'</div>'+
       (vocabState.flipped ? '<div class="back '+(card.he.length>34?'long':'')+'">'+bidiText(card.he)+'</div>' : '<div class="pos">'+esc(card.pos)+'</div>')+
-      '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button>'+starBtnHTML(card.w)+'</div>'+
+      '<div class="wbtns"><button class="voc-pop-speak" id="speak-card" style="position:static" aria-label="השמע">🔊</button>'+starBtnHTML(card.w)+clipBtnHTML(card.w)+'</div>'+
       (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
     '</div></div>'+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' : '')+
@@ -10446,7 +10569,7 @@ function roundSummaryHTML(deck, hardNow){
       : '<span class="pill '+(cat==="hard" ? 'warn' : 'accent')+'">'+(k ? missText(k) : '')+(k && still ? ' · ' : '')+(still ? '⏸ עוד לא ישב' : '')+'</span>';
     return '<div class="rs-item '+cat+'">'+
       '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap"><div><span class="hint" style="font-size:11px">'+n+'/'+total+'</span> <b class="en" style="font-size:19px">'+esc(v.w)+'</b> <span class="hint en">'+esc(v.pos||'')+'</span></div>'+
-        '<div style="display:flex; gap:6px; align-items:center">'+pill+starBtnHTML(w)+'</div></div>'+
+        '<div style="display:flex; gap:6px; align-items:center">'+pill+clipBtnHTML(w)+starBtnHTML(w)+'</div></div>'+
       '<div style="font-size:16px; font-weight:600; margin-top:2px">'+bidiText(v.he)+'</div>'+
       towerTipLine(v)+crazyHTML(v, cat==="hard")+
       (v.ex ? '<div class="en" style="direction:ltr; text-align:left; margin-top:8px; font-size:14.5px">'+exampleWithWordHTML(v)+'</div>'+exHeHTML(v, true) : '')+
