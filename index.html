@@ -587,6 +587,11 @@
   .clip-big .w{font-size:44px; font-weight:800; direction:ltr; line-height:1.15;}
   .clip-big .p{opacity:.75; margin-top:4px; direction:ltr;}
   .clip-big .h{font-size:25px; font-weight:700; margin-top:8px; color:#fde68a;}
+  .clip-big .tp{font-size:14px; font-weight:700; opacity:.85; margin-bottom:6px;}
+  .clip-big .tip{direction:rtl; text-align:right; font-size:19px; line-height:1.6; margin-top:16px; padding:14px 16px; border-radius:14px; background:rgba(0,0,0,.5); border-right:4px solid #fbbf24; max-width:440px;}
+  .clip-big .tip.sm{font-size:14.5px; line-height:1.55; padding:10px 12px; margin-top:12px;}
+  .clip-big .crazy-btn{color:#fff; border-color:rgba(255,255,255,.5); margin-top:10px;}
+  .clip-big .mnemonic.crazy{color:#fff; text-align:right; direction:rtl; max-width:440px; margin-top:10px;}
   .clip-big .e{direction:ltr; font-size:16px; margin-top:16px; line-height:1.45;}
   .clip-big .eh{font-size:14px; opacity:.85; margin-top:4px; line-height:1.5;}
   .clip-acts{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin-top:20px;}
@@ -4543,8 +4548,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.49";
-var BUILD_ID = "20261219093507";
+var APP_VERSION = "1.50";
+var BUILD_ID = "20261219094459";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -9233,14 +9238,15 @@ function hintHTML(v, force){
   var t = v && enTips && enTips[v.w];
   return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '')+crazyHTML(v, force)+(v && !(secondaryView==="games" || secondaryView==="sims" || (quiz && quiz.kind==="mock")) ? clipBtnHTML(v.w, true) : '');
 }
-/* 🎬 A clip of about ten seconds for every word, built on the spot from its photo and its example sentence:
+/* 🎬 A short clip for every word, built on the spot from its photo and its example sentence:
    the word, the sentence spoken while its words light up one by one with the Hebrew translation under it,
-   the sentence once more, slower, and the meaning. Without sound it runs on timers alone. */
+   the sentence once more, slower, then how to remember it (the Hebrew memory tip, read aloud when the device has a Hebrew voice),
+   and the meaning. Without sound it runs on timers alone. */
 var clipRun = null;
 function clipBtnHTML(w, pill){
   var v = vocByWord(w); if(!v || !v.ex) return '';
-  return pill ? '<div><button class="clip-pill" data-clip="'+esc(w)+'">🎬 קטע של 10 שניות עם המילה</button></div>'
-    : '<button class="star-btn" data-clip="'+esc(w)+'" aria-label="קטע קצר עם המילה '+esc(w)+'" title="קטע של 10 שניות עם המילה">🎬</button>';
+  return pill ? '<div><button class="clip-pill" data-clip="'+esc(w)+'">🎬 קטע קצר עם המילה</button></div>'
+    : '<button class="star-btn" data-clip="'+esc(w)+'" aria-label="קטע קצר עם המילה '+esc(w)+'" title="קטע קצר עם המילה">🎬</button>';
 }
 function clipTokens(v){
   var ex = v.ex, a = -1, b = -1, out = [], r = /\S+/g, t;
@@ -9281,14 +9287,15 @@ function playClip(w, slow){
   function lit(k){ spans.forEach(function(sp, i){ sp.classList.toggle('lit', i<=k); }); }
   function litAt(ci){ var k = -1; tok.forEach(function(x, i){ if(x.i<=ci) k = i; }); lit(k); }
   /* speaks the text when there is a voice, and in any case moves on after about the time it takes to say it */
-  function say(text, rate, kar, done){
-    var ms = est(text, rate), fin = false, guard = null, kt = null, t0 = 0, heard = false, started = false;
+  function say(text, rate, kar, done, o){
+    o = o||{};
+    var ms = o.ms || est(text, rate), fin = false, guard = null, kt = null, t0 = 0, heard = false, started = false;
     function end(){ if(fin || R.dead) return; fin = true; clearTimeout(guard); clearInterval(kt); if(kar) lit(tok.length); done(); }
     function tick(){ if(heard) return; var q = (Date.now()-t0)/(ms*0.9); litAt(Math.floor(q*text.length)); }
     function go(){ if(started || fin || R.dead) return; started = true; t0 = Date.now(); if(kar){ kt = setInterval(tick, 70); R.t.push(kt); } }
-    if(voice){
+    if(voice && !o.mute){
       try{
-        var u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = rate; R.u = u;
+        var u = new SpeechSynthesisUtterance(text); u.lang = o.lang || "en-US"; if(o.voice) u.voice = o.voice; u.rate = rate; R.u = u;
         u.onstart = go;
         u.onboundary = function(e){ if(kar && e.name!=="sentence" && typeof e.charIndex==="number"){ heard = true; litAt(e.charIndex); } };
         /* a voice that ends at once (or fails) must not rush the clip: the scene still gets about the time it takes to say the text */
@@ -9301,7 +9308,20 @@ function playClip(w, slow){
     }
     go(); guard = later(end, ms);
   }
-  var total = est(v.w, 0.9)+250+est(v.ex, r1)+600+est(v.ex, r2)+450;
+  if(!enTips) loadEnTips();
+  var tip = (enTips && enTips[v.w]) || v.mn || '', hv = null;
+  try{ hv = voice ? (window.speechSynthesis.getVoices()||[]).filter(function(x){ return /^(he|iw)/i.test(x.lang||''); })[0] || null : null; }catch(e){}
+  var tipMs = tip ? (hv ? Math.max(3500, tip.length*78) : Math.min(8500, Math.max(3500, tip.length*48))) : 0;
+  var total = est(v.w, 0.9)+250+est(v.ex, r1)+600+est(v.ex, r2)+450+(tip ? tipMs+500 : 0);
+  function endCard(){
+    big.innerHTML = '<div class="w en">'+esc(v.w)+'</div><div class="h">'+bidiText(v.he)+'</div>'+
+      (tip ? '<div class="tip sm"><b>🧠 איך לזכור:</b> '+bidiText(tip)+'</div>' : '')+crazyHTML(v)+
+      '<div class="e en">'+tok.map(function(x){ return x.tg ? '<b style="color:#fbbf24">'+esc(x.t)+'</b>' : esc(x.t); }).join(' ')+'</div><div class="eh">'+bidiText(v.exh||'')+'</div>'+
+      '<div class="clip-acts"><button data-cx="again">↻ שוב</button><button data-cx="slow">🐢 שוב, לאט</button>'+starBtnHTML(v.w)+'<button data-cx="x">סגירה</button></div>'+
+      '<div class="clip-acts" style="margin-top:10px"><a href="https://youglish.com/pronounce/'+encodeURIComponent(v.w)+'/english/us" target="_blank" rel="noopener">🎞 המילה בסרטונים אמיתיים מיוטיוב (YouGlish, באנגלית) ↗</a></div>';
+    big.classList.add('on'); bar.style.transition = 'width .3s'; bar.style.width = '100%'; R.end = true;
+    say(v.w, 0.9, false, function(){});
+  }
   later(function(){ bar.style.transition = 'width '+Math.round(total)+'ms linear'; bar.style.width = '94%'; }, 30);
   say(v.w, 0.9, false, function(){ later(function(){
     big.classList.remove('on'); sub.classList.add('on'); lit(-1);
@@ -9309,12 +9329,11 @@ function playClip(w, slow){
       lit(-1);
       say(v.ex, r2, true, function(){ later(function(){
         sub.classList.remove('on');
-        big.innerHTML = '<div class="w en">'+esc(v.w)+'</div><div class="h">'+bidiText(v.he)+'</div>'+
-          '<div class="e en">'+tok.map(function(x){ return x.tg ? '<b style="color:#fbbf24">'+esc(x.t)+'</b>' : esc(x.t); }).join(' ')+'</div><div class="eh">'+bidiText(v.exh||'')+'</div>'+
-          '<div class="clip-acts"><button data-cx="again">↻ שוב</button><button data-cx="slow">🐢 שוב, לאט</button>'+starBtnHTML(v.w)+'<button data-cx="x">סגירה</button></div>'+
-          '<div class="clip-acts" style="margin-top:10px"><a href="https://youglish.com/pronounce/'+encodeURIComponent(v.w)+'/english/us" target="_blank" rel="noopener">🎞 המילה בסרטונים אמיתיים מיוטיוב (YouGlish, באנגלית) ↗</a></div>';
-        big.classList.add('on'); bar.style.transition = 'width .3s'; bar.style.width = '100%'; R.end = true;
-        say(v.w, 0.9, false, function(){});
+        if(!tip) return endCard();
+        /* how to remember it: the Hebrew memory tip, read aloud when there is a Hebrew voice */
+        big.innerHTML = '<div class="tp">🧠 איך לזכור</div><div class="w en" style="font-size:32px">'+esc(v.w)+'</div><div class="h" style="font-size:20px">'+bidiText(v.he)+'</div><div class="tip">'+bidiText(tip)+'</div>';
+        big.classList.add('on'); R.tip = true;
+        say(tip, slow ? 0.85 : 1, false, function(){ later(endCard, 500); }, hv ? {lang:hv.lang, voice:hv, ms:tipMs} : {mute:true, ms:tipMs});
       }, 450); });
     }, 600); });
   }, 250); });
