@@ -4548,8 +4548,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.51";
-var BUILD_ID = "20261219095252";
+var APP_VERSION = "1.52";
+var BUILD_ID = "20261225230227";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7329,10 +7329,12 @@ function bodyWeightHTML(){
     (Object.keys(f.bw).length<3 ? '<div class="hint" style="margin-top:8px">כדאי להישקל כל בוקר: אחרי השירותים, לפני שאוכלים ושותים. המשקל קופץ מיום ליום בגלל מים ואוכל, אז את המגמה רואים בממוצע השבועי.</div>' : '')+
   '</div>';
 }
+/* items with "on" (a scanned plate) belong to that date only; the rest are the fixed daily menu */
+function dayItems(m){ return m.items.filter(function(i){ return !i.on || i.on===fitDate; }); }
 function foodHTML(){
   var f = fit(), log = f.foodLog[fitDate] || {};
   var all = [], eaten = [], marked = 0, totalItems = 0;
-  f.meals.forEach(function(m){ m.items.forEach(function(i){ all.push(i); totalItems++; if(log[i.id]) marked++; if(log[i.id]==="v") eaten.push(i); }); });
+  f.meals.forEach(function(m){ dayItems(m).forEach(function(i){ all.push(i); totalItems++; if(log[i.id]) marked++; if(log[i.id]==="v") eaten.push(i); }); });
   var plan = sumItems(all), got = sumItems(eaten), tg = f.targets;
   var overNow = MACROS.filter(function(m){ return got[m.k] > tg[m.k]+0.05; });
   var planOver = MACROS.filter(function(m){ return plan[m.k] > tg[m.k]+0.05; });
@@ -7346,14 +7348,14 @@ function foodHTML(){
     (fitEdit ? '<div class="fit-edit-row" style="border-top:none"><b style="width:100%; font-size:13px">יעד יומי מקסימלי</b>'+MACROS.map(function(m){ return '<label class="fit-num"><span>'+m.t+'</span><input class="fit-in mono" inputmode="decimal" data-target="'+m.k+'" value="'+tg[m.k]+'"></label>'; }).join('')+'</div>' : '')+
   '</div>';
   f.meals.forEach(function(m){
-    var ms = sumItems(m.items);
+    var its = dayItems(m), ms = sumItems(its);
     html += '<div class="card" style="margin-bottom:14px">'+
       '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px">'+
         (fitEdit ? '<input class="fit-in" style="flex:1; font-weight:700" data-meal-name="'+m.id+'" value="'+esc(m.name)+'">' : '<div class="section-title" style="margin:0">'+esc(m.name)+'</div>')+
         '<span class="pill flat mono">'+r1(ms.kcal)+' קל׳</span>'+
         (fitEdit ? '<button class="btn ghost sm" data-meal-del="'+m.id+'">🗑</button>' : '')+
       '</div>';
-    m.items.forEach(function(i){
+    its.forEach(function(i){
       var st = log[i.id] || "";
       if(fitEdit){
         html += '<div class="fit-edit-row">'+
@@ -7362,16 +7364,18 @@ function foodHTML(){
           '<button class="btn ghost sm" data-item-del="'+i.id+'">🗑</button></div>';
       } else {
         html += '<div class="food-row'+(st==="v"?' v':(st==="x"?' x':''))+'">'+
-          '<div class="fr-main"><div class="fr-name">'+esc(i.name)+(itemQty(i).mult && (i.mult||1)!==1 ? ' ×'+r1(i.mult) : '')+'</div>'+
+          '<div class="fr-main"><div class="fr-name">'+(i.on ? '📷 ' : '')+esc(i.name)+(itemQty(i).mult && (i.mult||1)!==1 ? ' ×'+r1(i.mult) : '')+'</div>'+
           '<div class="fr-mac">'+r1(i.kcal)+' קל׳ · חלבון '+r1(i.protein)+' · פחמ׳ '+r1(i.carbs)+' · שומן '+r1(i.fat)+'</div></div>'+
           '<label class="qty-box"><span>'+(itemQty(i).mult?'×':'כמות')+'</span><input class="fit-in mono" type="number" inputmode="decimal" min="0" step="any" data-qty="'+i.id+'" value="'+r1(itemQty(i).q)+'"></label>'+
           '<button class="vx'+(st==="v"?' on-v':'')+'" data-food="'+i.id+'" data-st="v">✓</button>'+
           '<button class="vx'+(st==="x"?' on-x':'')+'" data-food="'+i.id+'" data-st="x">✗</button>'+
+          (i.on ? '<button class="btn ghost sm" data-item-del="'+i.id+'" aria-label="מחק">🗑</button>' : '')+
         '</div>';
       }
     });
     if(foodAdd && foodAdd.mealId===m.id) html += foodAddPanelHTML(m.id);
-    else html += '<button class="btn ghost sm" style="margin-top:8px" data-item-add="'+m.id+'">＋ הוסף מאכל</button>';
+    else if(foodScan && foodScan.mealId===m.id) html += foodScanPanelHTML();
+    else html += '<button class="btn ghost sm" style="margin-top:8px" data-item-add="'+m.id+'">＋ הוסף מאכל</button>'+(fitEdit ? '' : ' <button class="btn ghost sm" style="margin-top:8px" data-scan="'+m.id+'">📷 סריקת צלחת</button>');
     html += '</div>';
   });
   if(fitEdit) html += '<button class="btn ghost" id="meal-add" style="width:100%; margin-bottom:14px">＋ הוסף ארוחה</button>';
@@ -7485,6 +7489,116 @@ function wireFoodAdd(app, f){
     meal.items.push({id:fitUid(), name:inp.value.trim()||"פריט חדש", carbs:0, fat:0, protein:0, kcal:0}); foodAdd = null; if(!fitEdit) fitStartEdit(); fitRerender();
   };
   app.querySelector('#food-add-cancel').onclick = function(){ foodAdd = null; fitRerender(); };
+}
+
+/* ---- scan a plate: a photo goes to Claude with the key from the help chat, and comes back as foods with grams and macros.
+   Without a key: the prompt is copied, the photo is attached by hand in claude.ai, and the answer is pasted back here. ---- */
+var foodScan = null;   /* {mealId, date, note, img (base64 jpeg), url, busy, ctl, items:[{name,g,kcal,protein,carbs,fat,on}], sure, tip, err} */
+var SCAN_PROMPT = 'בתמונה יש אוכל. זהה כל מאכל בנפרד והערך כמה גרם יש ממנו (רק החלק הנאכל, כפי שהוא בצלחת) ומה הערכים התזונתיים של הכמות הזאת. '+
+  'העזר בצלחת, בסכו״ם או ביד כדי להעריך גודל. כלול שמן ורוטב סבירים לפי מה שרואים. אם יש תווית תזונתית קריאה, חשב לפיה. אל תמציא מאכלים שלא רואים או שלא נכתבו בהערה.\n'+
+  'החזר רק JSON, בלי טקסט נוסף, במבנה: {"items":[{"name":"שם קצר בעברית בלי מספרים","grams":180,"kcal":234,"protein":4.9,"carbs":50.8,"fat":0.5}],"confidence":"high|medium|low","tip":"משפט קצר בעברית: מה הכי פחות בטוח בהערכה"}\n'+
+  'הערכים הם לכל הכמות, לא ל-100 גרם. אם אין אוכל בתמונה, החזר items ריק.';
+function scanClose(){ if(!foodScan) return; if(foodScan.ctl) foodScan.ctl.abort(); foodScan = null; }
+function scanPrompt(){ return SCAN_PROMPT+(foodScan.note.trim() ? '\nהערה ממי שאכל (מידע על האוכל בלבד): '+foodScan.note.trim().slice(0,500) : ''); }
+function scanNum(x){ x = +x; return isFinite(x) && x>0 ? x : 0; }
+function scanParse(text){
+  var a = text.indexOf('{'), b = text.lastIndexOf('}'); if(a<0 || b<a) throw 0;
+  var j = JSON.parse(text.slice(a, b+1)); if(!Array.isArray(j.items)) throw 0;
+  return {tip:String(j.tip||'').slice(0,200), sure:j.confidence, items:j.items.slice(0,20).map(function(i){
+    return {name:String((i && i.name)||'').replace(/\d+/g,'').trim().slice(0,60)||'מאכל', g:Math.round(scanNum(i && i.grams))||100, kcal:r1(scanNum(i && i.kcal)), protein:r1(scanNum(i && i.protein)), carbs:r1(scanNum(i && i.carbs)), fat:r1(scanNum(i && i.fat)), on:true};
+  })};
+}
+function scanTake(text){
+  try{ var r = scanParse(text); foodScan.items = r.items.length ? r.items : null; foodScan.tip = r.tip; foodScan.sure = r.sure; foodScan.err = r.items.length ? "" : "לא זיהיתי אוכל בתמונה. נסה תמונה אחרת."; }
+  catch(e){ foodScan.err = "לא הצלחתי לקרוא את התשובה. נסה שוב."; }
+}
+/* phone photos are several MB: shrink to 1400px before sending */
+function scanShrink(file, done){
+  var u = URL.createObjectURL(file), im = new Image();
+  im.onload = function(){
+    var k = Math.min(1, 1400/Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth*k)); c.height = Math.max(1, Math.round(im.naturalHeight*k));
+    var x = c.getContext('2d'); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u); done(c.toDataURL('image/jpeg', .85));
+  };
+  im.onerror = function(){ URL.revokeObjectURL(u); done(null); };
+  im.src = u;
+}
+function scanSum(){ return sumItems(foodScan.items.filter(function(i){ return i.on; })); }
+function scanSumHTML(){ var t = scanSum(); return '<b>סה״כ: '+r1(t.kcal)+' קל׳</b> · חלבון '+r1(t.protein)+' · פחמ׳ '+r1(t.carbs)+' · שומן '+r1(t.fat); }
+function scanMac(i){ return r1(i.kcal)+' קל׳ · חלבון '+r1(i.protein)+' · פחמ׳ '+r1(i.carbs)+' · שומן '+r1(i.fat); }
+function foodScanPanelHTML(){
+  var s = foodScan, key = hbGet(HB_KEY), h = '<div class="food-add" id="scan-panel">';
+  if(s.url) h += '<img src="'+s.url+'" alt="התמונה שנבחרה" style="display:block; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:8px">';
+  if(s.items){
+    s.items.forEach(function(i, n){
+      h += '<div class="food-row"><input type="checkbox" data-sc-on="'+n+'" aria-label="'+esc(i.name)+'" style="width:20px; height:20px; flex:none"'+(i.on?' checked':'')+'>'+
+        '<div class="fr-main"><div class="fr-name">'+esc(i.name)+'</div><div class="fr-mac" data-sc-mac="'+n+'">'+scanMac(i)+'</div></div>'+
+        '<label class="qty-box"><span>גרם</span><input class="fit-in mono" type="number" inputmode="decimal" min="1" step="any" data-sc-g="'+n+'" value="'+i.g+'"></label></div>';
+    });
+    h += '<div class="fr-mac" id="scan-sum" style="margin-top:10px; font-size:14px">'+scanSumHTML()+'</div>'+
+      '<div class="hint" style="margin-top:6px">זו הערכה מתמונה, והיא יכולה לסטות ב־20–30% ויותר. '+(s.sure==="low" ? 'כאן הביטחון נמוך. ' : '')+(s.tip ? esc(s.tip)+' ' : '')+'אפשר לתקן את הגרמים.</div>'+
+      '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap"><button class="btn primary sm" id="scan-add">הוסף ליומן ✓</button><button class="btn ghost sm" id="scan-again">סרוק שוב</button><button class="btn ghost sm" id="scan-x">ביטול</button></div>';
+  } else {
+    h += '<input type="file" accept="image/*" id="scan-file" style="display:none">'+
+      '<button class="btn '+(s.url?'ghost':'primary')+' sm" id="scan-pick"'+(s.busy?' disabled':'')+'>'+(s.url?'החלף תמונה':'📷 צלם או בחר תמונה')+'</button>'+
+      '<input class="fit-in" id="scan-note" style="width:100%; margin-top:8px" maxlength="500" placeholder="מה לא רואים? למשל: כף שמן, טחינה, 200 גרם עוף" value="'+esc(s.note)+'">';
+    if(s.err) h += '<div class="hint" role="alert" style="margin-top:8px; color:var(--warn)">'+esc(s.err)+'</div>';
+    if(key) h += '<div style="display:flex; gap:8px; margin-top:8px"><button class="btn primary sm" id="scan-go"'+(s.img && !s.busy?'':' disabled')+'>'+(s.busy?'מזהה את האוכל…':'סרוק')+'</button><button class="btn ghost sm" id="scan-x">ביטול</button></div>'+
+      '<div class="hint" style="margin-top:6px">התמונה נשלחת ל־Claude עם המפתח שלך ולא נשמרת באפליקציה.</div>';
+    else h += '<div class="hint" style="margin-top:8px">אין מפתח API במכשיר הזה. אפשר <a href="#" id="scan-key">להגדיר מפתח</a> ולקבל תשובה ישר כאן, או בלי מפתח: לחץ "העתק ופתח את Claude", צרף שם את התמונה, הדבק ושלח. את התשובה הדבק כאן:</div>'+
+      '<textarea class="fit-in" id="scan-paste" dir="auto" rows="2" aria-label="התשובה מ־Claude" style="width:100%; margin-top:8px; box-sizing:border-box" placeholder="הדבק כאן את התשובה"></textarea>'+
+      '<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap"><button class="btn primary sm" id="scan-copy">העתק ופתח את Claude</button><button class="btn ghost sm" id="scan-x">ביטול</button></div>';
+  }
+  return h+'</div>';
+}
+function scanSend(){
+  var s = foodScan; if(!s || !s.img || s.busy) return;
+  s.busy = true; s.err = ""; s.ctl = new AbortController(); fitRerender();
+  fetch("https://api.anthropic.com/v1/messages", {method:"POST", signal:s.ctl.signal, headers:{"content-type":"application/json","x-api-key":hbGet(HB_KEY),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:hbGet(HB_MODEL)||"claude-opus-5-5", max_tokens:8000, output_config:{effort:"low"}, messages:[{role:"user", content:[{type:"image", source:{type:"base64", media_type:"image/jpeg", data:s.img}}, {type:"text", text:scanPrompt()}]}]})}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if(foodScan!==s) return;
+      if(!r.ok){ var m = (j.error && j.error.message)||"";
+        s.err = r.status===401 ? "המפתח לא תקין. אפשר להחליף אותו ב־💬 ואז ⚙️." : r.status===429 ? "יש עומס או שהגעת למגבלה של החשבון. נסה שוב בעוד דקה." : /credit/i.test(m) ? "אין יתרה בחשבון ה־API. מוסיפים ב־platform.claude.com." : r.status>=500 ? "השירות עמוס כרגע. נסה שוב בעוד רגע." : "משהו השתבש ("+r.status+"): "+m; return; }
+      scanTake((j.content||[]).filter(function(c){ return c.type==="text"; }).map(function(c){ return c.text; }).join(''));
+    });
+  }).catch(function(){ s.err = "אין חיבור לשירות. בדוק את האינטרנט ונסה שוב."; }).then(function(){ s.busy = false; s.ctl = null; if(foodScan===s && appMode()==="fitness") fitRerender(); });
+}
+function wireFoodScan(app, f){
+  if(foodScan && foodScan.date!==fitDate) scanClose();
+  var s = foodScan, p = app.querySelector('#scan-panel'); if(!s || !p) return;
+  function on(id, fn){ var e = p.querySelector(id); if(e) e.onclick = fn; }
+  on('#scan-x', function(){ scanClose(); fitRerender(); });
+  on('#scan-pick', function(){ p.querySelector('#scan-file').click(); });
+  on('#scan-go', scanSend);
+  on('#scan-again', function(){ s.items = null; fitRerender(); });
+  on('#scan-key', function(e){ e.preventDefault(); hb_.open = true; hb_.set = true; hbDraw(); });
+  on('#scan-copy', function(){
+    var go = function(){ toast("הועתק. צרף את התמונה, הדבק ושלח"); window.open("https://claude.ai/new","_blank","noopener"); };
+    var no = function(){ var t = p.querySelector('#scan-paste'); t.value = scanPrompt(); t.select(); toast("ההעתקה נחסמה. העתק מהתיבה"); };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(scanPrompt()).then(go, no); else no();
+  });
+  var fi = p.querySelector('#scan-file'); if(fi) fi.onchange = function(){
+    if(!fi.files[0]) return;
+    scanShrink(fi.files[0], function(url){ if(foodScan!==s) return; if(url){ s.url = url; s.img = url.split(',')[1]; s.err = ""; } else s.err = "לא הצלחתי לפתוח את התמונה. נסה JPG או צילום חדש."; fitRerender(); });
+  };
+  var nt = p.querySelector('#scan-note'); if(nt) nt.oninput = function(){ s.note = nt.value; };
+  var ps = p.querySelector('#scan-paste'); if(ps) ps.oninput = function(){ if(ps.value.indexOf('"items"')<0 || ps.value.indexOf(SCAN_PROMPT.slice(0,30))>=0) return; scanTake(ps.value); fitRerender(); };
+  p.querySelectorAll('[data-sc-on]').forEach(function(c){ c.onchange = function(){ s.items[+c.getAttribute('data-sc-on')].on = c.checked; p.querySelector('#scan-sum').innerHTML = scanSumHTML(); }; });
+  p.querySelectorAll('[data-sc-g]').forEach(function(g){ g.oninput = function(){
+    var n = +g.getAttribute('data-sc-g'), i = s.items[n], v = parseFloat(g.value); if(!(v>0)) return;
+    if(!i.base) i.base = {g:i.g, kcal:i.kcal, protein:i.protein, carbs:i.carbs, fat:i.fat};
+    i.g = v; MACROS.forEach(function(m){ i[m.k] = r1(i.base[m.k]*v/i.base.g); });
+    p.querySelector('[data-sc-mac="'+n+'"]').textContent = scanMac(i); p.querySelector('#scan-sum').innerHTML = scanSumHTML();
+  }; });
+  on('#scan-add', function(){
+    var meal = f.meals.find(function(x){ return x.id===s.mealId; }), take = s.items.filter(function(i){ return i.on; });
+    if(!meal || !take.length){ toast("לא נבחר מאכל"); return; }
+    var log = f.foodLog[fitDate] = f.foodLog[fitDate] || {};
+    take.forEach(function(i){ var id = fitUid(); meal.items.push({id:id, name:i.name+' - '+r1(i.g)+' גרם', kcal:i.kcal, protein:i.protein, carbs:i.carbs, fat:i.fat, on:fitDate}); log[id] = "v"; });
+    scanClose(); fitSave(); toast("נוסף ליומן ✓"); fitRerender();
+  });
 }
 
 /* quantity of a menu item: the last number in its name ("אורז - 300 גרם" → 300),
@@ -7633,9 +7747,13 @@ function wireFitness(app){
     r.meal.items.splice(r.idx,1); fitSave(); fitRerender();
   }; });
   app.querySelectorAll('[data-item-add]').forEach(function(b){ b.onclick=function(){
-    foodAdd = {mealId:b.getAttribute('data-item-add'), seq:0}; fitRerender();
+    scanClose(); foodAdd = {mealId:b.getAttribute('data-item-add'), seq:0}; fitRerender();
   }; });
   wireFoodAdd(app, f);
+  app.querySelectorAll('[data-scan]').forEach(function(b){ b.onclick=function(){
+    scanClose(); foodAdd = null; foodScan = {mealId:b.getAttribute('data-scan'), date:fitDate, note:"", items:null, err:"", busy:false}; fitRerender();
+  }; });
+  wireFoodScan(app, f);
   app.querySelectorAll('[data-meal-del]').forEach(function(b){ b.onclick=function(){
     var i = f.meals.findIndex(function(x){ return x.id===b.getAttribute('data-meal-del'); });
     if(i<0 || !confirm('למחוק את הארוחה "'+f.meals[i].name+'" וכל הפריטים בה?')) return;
