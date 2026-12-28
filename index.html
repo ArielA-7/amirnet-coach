@@ -4626,8 +4626,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.54";
-var BUILD_ID = "20261228174051";
+var APP_VERSION = "1.55";
+var BUILD_ID = "20261228175217";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7352,7 +7352,7 @@ function defaultFit(){
   return {
     meals:[
       {id:"m1", name:"בוקר", items:[it("בננה בינונית",23.068,0.333,1.01,89.89), it("תמר מג'הול - 1",12.745,0.026,0.308,47.09), it("קשיו - 15 יחידות",9.81,13.905,4.59,172.2), it("פרו",17.85,5.25,25.2,220.5)]},
-      {id:"m2", name:"צהריים", items:[it("אורז - 300 גרם",78.6,0.6,8.7,354), it("חזה עוף - 200 גרם",0,6.06,57.96,302), it("מעדן",7.2,0,20,110)]},
+      {id:"m2", name:"צהריים", items:[it("אורז - 150 גרם",39.3,0.3,4.35,177), it("חזה עוף - 200 גרם",0,6.06,57.96,302), it("מעדן",7.2,0,20,110), it("בייגלה שטוחים - 43 גרם",33.45,2.75,4.21,175.44)]},
       {id:"m3", name:"ערב", items:[it("שמן זית (כפית אחת)",0,4.6,0,41.4), it("חביתה - 3 ביצים",2.904,16.116,14.64,220.44), it("3 לחם",40.59,1.53,8.28,216), it("טונה 112 גרם",0,11.2,29.12,217.28)]}
     ],
     targets:{kcal:2000, protein:170, carbs:195, fat:60},
@@ -7364,7 +7364,7 @@ function defaultFit(){
 }
 /* the built-in menu changed: move a saved one to it, once. Foods that left get "until" and new ones get "from", so the
    diary of earlier days stays as it was; a food already marked today stays for today. The ids are fixed, so two devices agree. */
-var MENU_V = "cut-2000";
+var MENU_V = "cut-2000-2";
 function menuUpdate(f, plan, today){
   f.menuV = MENU_V;
   var log = f.foodLog[today] || {}, yest = addDays(today,-1), tom = addDays(today,1), alias = {"שמן זית":"שמן זית (כפית אחת)"};
@@ -7372,6 +7372,7 @@ function menuUpdate(f, plan, today){
     var m = f.meals.find(function(x){ return x.id===p.id; }); if(!m){ m = {id:p.id, name:p.name, items:[]}; f.meals.push(m); }
     var stem = function(i){ return i.name.replace(/[\d\s-]+/g,''); }, eaten = {}, kept = {};
     m.items.forEach(function(i){
+      if(i.until===today) eaten[stem(i)] = 1; /* left in an earlier change but eaten today */
       if(i.on || i.until) return;
       var q = p.items.find(function(x){ return !kept[x.name] && x.name===(alias[i.name]||i.name) && MACROS.every(function(k){ return Math.abs(x[k.k]-i[k.k])<0.06; }); });
       if(q){ i.name = q.name; kept[q.name] = 1; return; }
