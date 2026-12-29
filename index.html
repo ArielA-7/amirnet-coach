@@ -4710,8 +4710,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.57";
-var BUILD_ID = "20261229185059";
+var APP_VERSION = "1.58";
+var BUILD_ID = "20261229210001";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -12334,7 +12334,11 @@ initPersistence(function(){
   if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
   if(WHO==="ariel" && !S.paceSet && S.onboarded){ /* asked for on 29.12.2026: exam in mid February, reviews first, new words at a steady pace from 6.1 */
     S.paceSet = 1; if(!S.pace) S.pace = {from:"2027-01-06", words:60};
-    if(S.examDate==="2027-01-31"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
+    scheduleSave();
+  }
+  if(WHO==="ariel" && !S.examFix && S.onboarded){ /* asked for on 29.12.2026: exam moves to 14.2, whichever earlier date was stored; once, so a date picked later in settings stays */
+    S.examFix = 1;
+    if(S.examDate && S.examDate<"2027-02-14"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
     scheduleSave();
   }
   var imported=false;
