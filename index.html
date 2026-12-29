@@ -232,6 +232,8 @@
   .cal-g{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px 2px;}
   .cal-h{font-size:12.5px; color:var(--ink-400); text-align:center; margin-bottom:6px;}
   .cal-d{user-select:none; -webkit-user-select:none; display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0 4px; min-height:62px; border:1.5px solid transparent; border-radius:12px; background:none; color:var(--ink-900); font:inherit; cursor:pointer;}
+  .cal-d{position:relative;}
+  .cal-t{position:absolute; top:1px; inset-inline-end:2px; font-size:12px; font-style:normal; z-index:1;} .cal-t.ok{opacity:.45;}
   .cal-d.off{cursor:default; color:var(--ink-400);}
   .cal-d.today{border-color:var(--accent); background:var(--accent-soft);}
   .cal-r{position:relative; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:conic-gradient(var(--accent) var(--p), var(--line-strong) 0);}
@@ -4708,8 +4710,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.56";
-var BUILD_ID = "20261229184047";
+var APP_VERSION = "1.57";
+var BUILD_ID = "20261229185059";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -4955,7 +4957,7 @@ function sameVal(a,b){
   return ka.length===kb.length && ka.every(function(k){ return sameVal(a[k], b[k]); });
 }
 function sameContent(a,b){ return sameVal(Object.assign({}, a, {updatedAt:0}), Object.assign({}, b, {updatedAt:0})); }
-var MERGE_WHOLE = {activeQuiz:1, studyMarker:1, dayLog:1}, MERGE_RECORDS = {vocabSR:1, mistakes:1, sr:1, selfCheck:1, gameBest:1, ws:1, dayTests:1};
+var MERGE_WHOLE = {activeQuiz:1, studyMarker:1, dayLog:1, dueDay:1}, MERGE_RECORDS = {vocabSR:1, mistakes:1, sr:1, selfCheck:1, gameBest:1, ws:1, dayTests:1};
 function merge3(base, mine, theirs, mineWins, key, parent){
   if(sameVal(mine,theirs) || sameVal(theirs,base)) return mine;
   if(sameVal(mine,base)) return theirs;
@@ -5286,7 +5288,7 @@ function wordDaysWeightFrom(dt){ var w = 0; for(var d=dt; dayDiff(d, S.examDate)
 /* The word schedule can start over on a chosen day (S.wordsFrom): that day becomes day 1, the words already
    learned count as if they were learned on it (its first rounds), and all the rest spread from it to a week
    before the exam, Friday and Saturday double. */
-function wordsFromDate(){ return S.wordsFrom && S.plan.length && S.wordsFrom>S.plan[0].date ? S.wordsFrom : null; }
+function wordsFromDate(){ return !S.pace && S.wordsFrom && S.plan.length && S.wordsFrom>S.plan[0].date ? S.wordsFrom : null; }
 function decksBeforeWordsFrom(){
   var R = wordsFromDate(), ids = []; if(!R) return ids;
   for(var i=0;i<DECKS.length;i++){ var r = S.progress.deckState[i]; if(r && r.drilled && (!r.date || r.date<R)) ids.push(i); }
@@ -5298,7 +5300,36 @@ function startWordsFrom(dt){
   Object.keys(ex).forEach(function(w){ if(ex[w] && (ex[w].addedAt||"")<dt) ex[w].day = 1; });
   _roundCache.key = null;
 }
+/* A fixed pace instead of "everything by the exam": S.pace = {from: first day of new words, words: new words a day}. The first 5 days are
+   gentler (up to 40). A missed day does not pile up: what was not learned moves on, and words that do not fit before the last week are
+   simply left out. Exam practice on Sunday, Tuesday and Thursday, a simulation on Friday, and two more in the last week. */
+function paceSum(dt){ var n = 0, k = dayDiff(S.pace.from, dt)+1; for(var i=0;i<k;i++) n += (i<5 ? Math.min(40, S.pace.words) : S.pace.words)/DECK_SIZE; return Math.round(n); }
+function paceDecks(dt){ return !S.pace || dt<S.pace.from || dayDiff(dt, S.examDate)<=WORDS_DONE_DAYS_BEFORE ? 0 : paceSum(dt)-paceSum(addDays(dt,-1)); }
+function paceTask(dt){
+  if(!S.pace || dt<S.pace.from || dt>=S.examDate) return ""; var left = dayDiff(dt, S.examDate), g = new Date(dt+"T00:00:00").getDay();
+  if(left<=WORDS_DONE_DAYS_BEFORE) return left===5 || left===2 ? "sim" : left>2 && (g===0 || g===2 || g===4) ? "practice" : "";
+  return g===5 ? "sim" : g===0 || g===2 || g===4 ? "practice" : "";
+}
+var PRACTICE_KINDS = {sentence:1, restatement:1, reading:1, mixed:1};
+function paceTaskDone(dt){
+  var k = paceTask(dt), P = S.progress, R = P.simResults || {};
+  return k==="sim" ? Object.keys(R).some(function(id){ return R[id].some(function(r){ return r.date===dt; }); }) : k==="practice" ? (P.quizHistory||[]).some(function(q){ return q.date===dt && PRACTICE_KINDS[q.type]; }) : false;
+}
+function paceByDate(){
+  var by = {}, left = [], t = todayStr(), add = function(dt, id){ (by[dt] = by[dt] || []).push(id); };
+  DECKS.forEach(function(d){ var r = S.progress.deckState[d.id]; if(deckStatus(d.id)==="learned") add((r && r.date) || (S.plan.length ? S.plan[0].date : t), d.id); else left.push(d.id); });
+  for(var dt = t; dayDiff(dt, S.examDate)>WORDS_DONE_DAYS_BEFORE && left.length; dt = addDays(dt,1)){
+    var n = paceDecks(dt)-(dt===t ? decksLearnedTodayIds().length : 0); while(n-- > 0 && left.length) add(dt, left.shift());
+  }
+  return {by:by, out:left.length};
+}
+var _paceSig = {at:0, v:""};
+function paceSig(){ /* roundMap asks for every word, so what was learned is counted at most once in a short while */
+  if(Date.now()-_paceSig.at>40){ var n = 0, x = 0; DECKS.forEach(function(d){ if(deckStatus(d.id)==="learned"){ n++; x += d.id*7+1; } }); _paceSig = {at:Date.now(), v:n+"."+x}; }
+  return "pace|"+S.pace.from+"|"+S.pace.words+"|"+S.examDate+"|"+todayStr()+"|"+_paceSig.v;
+}
 function decksNeededToday(){
+  if(S.pace) return Math.min(paceDecks(todayStr()), DECKS.length-DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned" ? 1 : 0); }, 0)+decksLearnedTodayIds().length);
   var learned = 0;
   for(var i=0;i<DECKS.length;i++){ if(deckStatus(i)==="learned") learned++; }
   var t = todayStr(), pre = wordsFromDate()===t ? decksBeforeWordsFrom().length : 0; /* on the restart day, what was learned before counts as that day's */
@@ -5649,7 +5680,7 @@ function introducedWords(){
    "round" (סבב). So "יום 3 סבב 4" is always the same 8 words, whenever you study them. */
 var _roundCache = {key:null, val:null};
 function roundMap(){
-  var key = (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE+"|"+WEEKEND_X2_FROM+"|"+(wordsFromDate()||"")+"|"+decksBeforeWordsFrom().join(",");
+  var key = S.pace ? paceSig() : (S.plan.length?S.plan[0].date:"")+"|"+S.examDate+"|"+S.plan.length+"|"+WORDS_DONE_DAYS_BEFORE+"|"+WEEKEND_X2_FROM+"|"+(wordsFromDate()||"")+"|"+decksBeforeWordsFrom().join(",");
   if(_roundCache.key===key) return _roundCache.val;
   var byDate = wordsByDateInfo().byDate;
   var dates = Object.keys(byDate).sort();
@@ -8634,6 +8665,11 @@ function renderTab(){
     wireSecondaryClose(c);
     return;
   }
+  if(secondaryView==="sims" && !simRun && quiz && quiz.kind==="practice" && PRACTICE_KINDS[quiz.qtype]){
+    c.innerHTML = '<button class="btn ghost sm" id="practice-back" style="margin-bottom:14px">&larr; חזרה לסימולציות ולתרגול</button>' + quizHTML(quiz);
+    wireTab(); c.querySelector("#practice-back").onclick=function(){ quiz = null; renderTab(); };
+    return;
+  }
   if(secondaryView==="sims"){
     c.innerHTML = (simRun && !simRun.done ? '' : '<button class="btn ghost sm" id="close-secondary" style="margin-bottom:14px">&larr; חזרה ללו״ז</button>') + simsTabHTML();
     wireTab();
@@ -8828,6 +8864,10 @@ function avgQuizScore(){
    S.plan has no session (e.g. a day off) have their decks folded into the next
    visible plan row, so nothing is lost from the display. */
 function wordsByDateInfo(){
+  if(S.pace){
+    var pb = paceByDate().by, pc = {}, pw = 0; Object.keys(pb).sort().forEach(function(d){ pb[d].forEach(function(id){ pw += DECKS[id].words.length; }); pc[d] = pw; });
+    return {byDate:pb, cumByDate:pc};
+  }
   if(!S.plan.length) return {byDate:{}, cumByDate:{}};
   var days = [];
   var cur = wordsFromDate() || S.plan[0].date;
@@ -8896,6 +8936,16 @@ function timelineHTML(){
   if(!roundMap().days.length) return '<div class="empty">אין תוכנית עדיין.</div>';
   return scheduleOpenDay ? scheduleDayHTML(scheduleOpenDay) : calendarHTML();
 }
+function paceTaskButton(){
+  var t = todayStr(), k = paceTask(t); if(!k) return ''; var ok = paceTaskDone(t);
+  return '<button class="btn" data-pace-go="'+k+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+(k==="sim" ? '⏱ סימולציה' : '✍️ תרגול שאלות')+'</span><span>'+(ok?'✓':'‹')+'</span></button>';
+}
+function paceCardHTML(){
+  if(!S.pace || todayStr()>=S.examDate) return '';
+  var p = paceByDate(), out = p.out*DECK_SIZE, total = DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned" ? 1 : 0); }, 0), t = todayStr(), plan = (DECKS.length-total-p.out)*DECK_SIZE;
+  var phase = t<S.pace.from ? 'עכשיו: רק חזרות. מילים חדשות מתחילות ב'+fmtDate(S.pace.from) : dayDiff(t, S.examDate)<=WORDS_DONE_DAYS_BEFORE ? 'השבוע האחרון: חזרות וסימולציות, בלי מילים חדשות' : 'עכשיו: '+(dayDiff(S.pace.from, t)<5 ? Math.min(40, S.pace.words) : S.pace.words)+' מילים חדשות ביום';
+  return '<div class="card" style="margin-top:12px"><b>'+phase+'</b><div class="hint" style="margin-top:6px">'+(dayDiff(t, S.examDate)<=WORDS_DONE_DAYS_BEFORE ? 'עכשיו הזמן לחזק את מה שלמדת. הקצב והתאריך: בהגדרות.</div>'+paceTaskButton()+'</div>' : 'עוד בערך '+plan+' מילים חדשות עד השבוע שלפני המבחן.'+(out>0 ? ' כ־'+out+' לא ייכנסו, וזה בסדר: עדיף לזכור טוב את מה שלמדת.' : ' זה כל המילים.')+' יום שהתפספס לא נערם, הוא פשוט זז. שינוי הקצב: בהגדרות.</div>'+paceTaskButton()+'</div>');
+}
 function calendarHTML(){
   var t = todayStr(), all = roundMap().days, first = (all[0].date<t?all[0].date:t).slice(0,7), last = (S.examDate>t?S.examDate:t).slice(0,7);
   var m = scheduleMonth || t.slice(0,7); if(m<first) m = first; if(m>last) m = last; scheduleMonth = m;
@@ -8904,18 +8954,20 @@ function calendarHTML(){
   var cells = ''; for(var i=0;i<lead;i++) cells += '<span></span>';
   for(var d=1; d<=len; d++){
     var dt = m+"-"+("0"+d).slice(-2), u = schedDay(dt, td), exam = dt===S.examDate;
-    if(!u.decks.length){ cells += '<div class="cal-d off'+(dt===t?' today':'')+(exam?' exam':'')+'"><span class="cal-r"><b>'+(exam?'🎯':d)+'</b></span><small>'+(exam?'המבחן':'')+'</small></div>'; continue; }
+    var tk = paceTask(dt), mark = tk ? '<i class="cal-t'+(paceTaskDone(dt)?' ok':'')+'" title="'+(tk==="sim"?'סימולציה':'תרגול שאלות')+'">'+(tk==="sim"?'⏱':'✍️')+'</i>' : '';
+    if(!u.decks.length){ cells += '<div class="cal-d off'+(dt===t?' today':'')+(exam?' exam':'')+'">'+mark+'<span class="cal-r"><b>'+(exam?'🎯':d)+'</b></span><small>'+(exam?'המבחן':S.pace && dt>=t && dt<S.examDate?'חזרה':'')+'</small></div>'; continue; }
     var full = u.learned===u.words, st = full ? 'full' : dt<t ? 'late' : u.learned ? 'part' : '';
-    cells += '<button class="cal-d '+st+(dt===t?' today':'')+'" data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+(dt===t?', היום':'')+', '+u.rounds+' מתוך '+u.decks.length+' סבבים הושלמו">'+
+    cells += '<button class="cal-d '+st+(dt===t?' today':'')+'" data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+(dt===t?', היום':'')+', '+u.rounds+' מתוך '+u.decks.length+' סבבים הושלמו'+(tk ? ', '+(tk==="sim"?'יום סימולציה':'יום תרגול שאלות') : '')+'">'+mark+
       '<span class="cal-r" style="--p:'+u.pct+'%"><b>'+(full?'✓':d)+'</b></span><small><bdi dir="ltr">'+u.rounds+'/'+u.decks.length+'</bdi></small></button>';
   }
   var now = schedDay(t, td);
   return '<div class="card cal"><div class="cal-top"><button class="cal-nav" data-cal-move="-1" aria-label="החודש הקודם" '+(m<=first?'disabled':'')+'>›</button><h2>'+MONTHS_HE[k-1]+' '+y+'</h2><button class="cal-nav" data-cal-move="1" aria-label="החודש הבא" '+(m>=last?'disabled':'')+'>‹</button></div>'+
     '<div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div><div class="cal-g">'+cells+'</div>'+
-    '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">בשישי ובשבת: כפול מילים מיום רגיל</div></div>'+
+    '<div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span><span><i></i>עוד לא הגיע</span></div><div class="hint" style="margin-top:8px; text-align:center">'+(S.pace ? '⏱ סימולציה · ✍️ תרגול שאלות' : 'בשישי ובשבת: כפול מילים מיום רגיל')+'</div></div>'+paceCardHTML()+
     '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; font-size:14px"><span>כל המילים · <bdi dir="ltr">'+learned+'/'+VOCAB.length+'</bdi></span><b class="mono">'+pct+'%</b></div>'+progressBarHTML(pct)+
+    (!now.decks.length && S.pace && t<S.examDate ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום: חזרה על מילים שלמדת</button>' : '')+
     (now.decks.length ? '<button class="btn primary" data-cal-day="'+t+'" style="width:100%; justify-content:center; min-height:48px; margin-top:14px">היום · <bdi dir="ltr">'+now.rounds+'/'+now.decks.length+'</bdi> סבבים</button>' : '')+grpButtonHTML(t, true)+laterBannerHTML()+asideLinkHTML()+
-    (wordsFromDate()===t ? '' : '<button class="btn ghost sm" id="cal-restart" style="width:100%; justify-content:center; margin-top:12px">🔄 להתחיל את הלוח מחדש מהיום</button>')+'</div>';
+    (S.pace || wordsFromDate()===t ? '' : '<button class="btn ghost sm" id="cal-restart" style="width:100%; justify-content:center; margin-top:12px">🔄 להתחיל את הלוח מחדש מהיום</button>')+'</div>';
 }
 var DAY_ST = {dontknow:"לחזק", know:"ידעתי", left:"לא עברתי"}, dayList = null; /* the open list keeps its words while their state changes */
 function dayWords(dt){ return schedDay(dt).decks.reduce(function(a, id){ return a.concat(DECKS[id].words); }, []); }
@@ -8949,7 +9001,7 @@ function scheduleDayHTML(dt){
   return '<button class="btn sm" id="cal-back" style="margin-bottom:12px">📅 לכל החודש</button><div class="card"><div class="cal-top"><button class="cal-nav" data-cal-day="'+(ds[i-1]||'')+'" aria-label="היום הקודם" '+(i>0?'':'disabled')+'>›</button>'+
     '<div style="text-align:center"><h2>'+(dt===t?'היום':(wd==="שבת"?'':'יום ')+wd)+' · '+(+dt.slice(8))+' ב'+MONTHS_HE[+dt.slice(5,7)-1]+'</h2><div class="hint">'+(u.day?'יום '+u.day+' בתוכנית · ':'')+'הושלם '+u.pct+'%</div></div>'+
     '<button class="cal-nav" data-cal-day="'+(ds[i+1]||'')+'" aria-label="היום הבא" '+(i>=0&&i<ds.length-1?'':'disabled')+'>‹</button></div>'+
-    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">אין סבבי מילים ביום הזה.</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t ? todayExtrasHTML() : '');
+    (u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">'+(S.pace && dt===t ? (dueWords().length || yesterdayProblemWords().length ? 'היום בלי מילים חדשות, רק חזרה.' : 'אין מילים חדשות היום, וגם אין מילים שמחכות לחזרה. אפשר לשחק 🎮 או לתרגל שאלות ב־🎯 סימולציות.') : 'אין סבבי מילים ביום הזה.')+'</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t ? todayExtrasHTML() : '');
 }
 function todayExtrasHTML(){
   ensureStudyFlow();
@@ -8959,7 +9011,8 @@ function todayExtrasHTML(){
     var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? s.count : 0, ok = stepDone(s);
     return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
   }).join('');
-  return laterBannerHTML()+h+asideLinkHTML();
+  var more = dueLater();
+  return laterBannerHTML()+h+(more ? '<div class="hint" style="text-align:center; margin-top:8px">עוד '+more+' מילים מחכות לחזרה, והן יגיעו בימים הבאים. לא צריך להשלים הכול היום.</div>' : '')+paceTaskButton()+asideLinkHTML();
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
    swipe tells us know/don't-know as it happens. Once the deck is "learned", the
@@ -9082,7 +9135,7 @@ function startPractice(kind){
   var levelTier = Math.max(1, Math.min(3, Math.round((S.startLevelIdx+S.targetLevelIdx)/2/5*3) || 2));
   var seenTier = maxViewedVocabTier();
   var progressTier = seenTier ? Math.max(1, Math.min(3, Math.ceil(seenTier/10*3))) : 1;
-  var tier = Math.min(levelTier, progressTier);
+  var tier = secondaryView==="sims" ? 3 : Math.min(levelTier, progressTier); /* chosen on the exam page: all the levels, like the exam */
   var items=[];
   if(kind==="mistakes"){
     var ids = Object.keys(S.progress.mistakes).filter(function(id){return !S.progress.mistakes[id].mastered;});
@@ -9920,8 +9973,19 @@ function yesterdayProblemWords(){
 }
 function dueWords(){
   var t = todayStr();
-  return Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].nextReview<=t; });
+  var all = Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].nextReview<=t; });
+  if(!S.pace) return all;
+  /* after a break everything is due at once: take a daily portion, the longest waiting first, fixed for the day so it can be finished */
+  var D = S.dueDay;
+  if(!D || D.date!==t || !D.ws){
+    if(!all.length) return all;
+    all.sort(function(a,b){ var x = S.progress.vocabSR[a].nextReview, y = S.progress.vocabSR[b].nextReview; return x<y ? -1 : x>y ? 1 : 0; });
+    D = S.dueDay = {date:t, ws:all.slice(0, t<S.pace.from ? 120 : 200)};
+  }
+  var today = {}; D.ws.forEach(function(w){ today[w] = 1; });
+  return all.filter(function(w){ return today[w]; });
 }
+function dueLater(){ if(!S.pace) return 0; var t = todayStr(); return Math.max(0, Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].nextReview<=t; }).length-dueWords().length); }
 function logActivity(){
   var t=todayStr();
   S.progress.reviewLog[t] = (S.progress.reviewLog[t]||0)+1;
@@ -11608,6 +11672,10 @@ function finishSim(){
   renderTab();
 }
 function pct(o){ return o && o.t ? Math.round(100*o.c/o.t) : 0; }
+function practicePickHTML(){
+  return '<div class="card" style="margin-top:10px"><div class="section-title">תרגול שאלות</div><div class="hint">בלי שעון, עם הסבר אחרי כל שאלה. שאלות שעוד לא ראית מופיעות קודם.</div><div class="choice-grid" style="margin-top:10px">'+
+    practiceCard("sentence","השלמת משפטים","6 שאלות")+practiceCard("restatement","ניסוח מחדש","6 שאלות")+practiceCard("reading","הבנת הנקרא","קטע ושאלות")+practiceCard("mixed","תרגול משולב","מכל הסוגים")+'</div></div>';
+}
 function adListHTML(){
   var R = simResults(), ids = Object.keys(adSims()).filter(function(k){ return R[k] && R[k].length; }).sort(function(a,b){ return a.slice(1)-b.slice(1); });
   return '<div class="card" style="margin-top:10px; border-color:var(--accent)"><div class="section-title">סימולציה מסתגלת</div>'+
@@ -11624,7 +11692,7 @@ function simsListHTML(){
     '<div class="hint">כל סימולציה בנויה בדיוק במבנה האמירנט: 3 פרקי השלמת משפטים (4 שאלות · 4 דק׳), 2 פרקי ניסוח מחדש (3 שאלות · 6 דק׳) ופרק הבנת הנקרא (5 שאלות · 15 דק׳) — 23 שאלות, 39 דקות. לכל פרק טיימר משלו, אפשר לנווט בין השאלות בתוך הפרק, מסיימים פרק מוקדם רק אחרי שעונים על הכול, ואין משוב עד הסוף, כמו בבחינה. השאלות מקוריות (לא מבחנים אמיתיים) והציון הוא הערכה.</div>'+
   '</div>';
   if(all.length) html += simInsightsHTML(all);
-  html += adListHTML()+SIMS.map(function(sim){
+  html += practicePickHTML()+adListHTML()+SIMS.map(function(sim){
     var rs = R[sim.id] || [];
     var best = rs.length ? Math.max.apply(null, rs.map(function(r){return r.score;})) : null;
     var last = rs.length ? rs[rs.length-1] : null;
@@ -11797,11 +11865,13 @@ function settingsTab(container){
       '<div class="field"><label>תאריך מבחן</label><input type="date" id="st-exam" min="'+todayStr()+'" value="'+S.examDate+'"></div>'+
       '<div class="field"><label>דקות ליום</label><input type="number" id="st-mins" min="10" max="180" value="'+S.dailyMinutes+'"></div>'+
       '<input type="hidden" id="st-days" value="'+S.daysPerWeek+'">'+
+      '<div class="field"><label>מילים חדשות ביום</label><input type="number" id="st-pace" min="8" max="200" step="1" placeholder="לפי התאריך" value="'+(S.pace?S.pace.words:'')+'"></div>'+
+      '<div class="field"><label>מילים חדשות מתאריך</label><input type="date" id="st-pace-from" value="'+(S.pace?S.pace.from:todayStr())+'"></div>'+
       '<div class="field"><label>רמת פתיחה</label><select id="st-start">'+LEVELS.map(function(L){return '<option value="'+L.idx+'" '+(L.idx===S.startLevelIdx?'selected':'')+'>'+L.he+' ('+L.lo+'–'+L.hi+')</option>';}).join('')+'</select></div>'+
       '<div class="field"><label>רמת מטרה</label><select id="st-target">'+LEVELS.map(function(L){return '<option value="'+L.idx+'" '+(L.idx===S.targetLevelIdx?'selected':'')+'>'+L.he+' ('+L.lo+'–'+L.hi+')</option>';}).join('')+'</select></div>'+
     '</div>'+
     '<div style="margin-top:14px"><button class="btn primary" id="st-save">עדכן ובנה תוכנית מחדש</button></div>'+
-    '<div class="hint">בניית תוכנית מחדש תאפס את סימוני ה"הושלם" של המפגשים (היסטוריית התרגול והציונים נשמרת).</div>'+
+    '<div class="hint">אם משאירים את "מילים חדשות ביום" ריק, האפליקציה מחלקת את כל המילים עד שבוע לפני המבחן.</div><div class="hint">בניית תוכנית מחדש תאפס את סימוני ה"הושלם" של המפגשים (היסטוריית התרגול והציונים נשמרת).</div>'+
   '</div>'+
   '<div class="card" style="margin-top:16px">'+
     '<div class="section-title">חוויה</div>'+
@@ -12086,11 +12156,14 @@ function wireTab(){
     toast(ok ? "הנתונים יובאו בהצלחה" : "קוד לא תקין");
   };
 
+  c.querySelectorAll("[data-pace-go]").forEach(function(b){ b.onclick=function(){ secondaryView = "sims"; simShowResult = null; quiz = null; renderTab(); window.scrollTo(0,0); }; });
   var stSave=c.querySelector("#st-save");
   if(stSave) stSave.onclick=function(){
     S.examDate = document.getElementById("st-exam").value;
     S.dailyMinutes = Math.max(10, +document.getElementById("st-mins").value || 25);
     S.daysPerWeek = Math.max(1, Math.min(7, +document.getElementById("st-days").value || 5));
+    var pw = Math.round(+document.getElementById("st-pace").value), pf = document.getElementById("st-pace-from").value;
+    if(pw>=8) S.pace = {from:/^\d{4}-\d\d-\d\d$/.test(pf) ? pf : todayStr(), words:Math.min(200, pw)}; else delete S.pace;
     S.startLevelIdx = +document.getElementById("st-start").value;
     S.targetLevelIdx = +document.getElementById("st-target").value;
     S.startDate = todayStr();
@@ -12111,7 +12184,7 @@ function currentQuizItem(){
   return null;
 }
 function wireQuizOptions(c, isMock){
-  if(secondaryView==="games" || secondaryView==="sims") return;
+  if(secondaryView==="games" || (secondaryView==="sims" && (simRun || !quiz || !PRACTICE_KINDS[quiz.qtype]))) return;
   var active = isMock ? (quiz && quiz.kind==="mock" && !quiz.done) : (quiz && quiz.kind==="practice" && !quiz.done);
   if(!active) return;
   c.querySelectorAll(".opt").forEach(function(btn){
@@ -12259,6 +12332,11 @@ initPersistence(function(){
   normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
   migrateVocabKnownToSR();
   if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
+  if(WHO==="ariel" && !S.paceSet && S.onboarded){ /* asked for on 29.12.2026: exam in mid February, reviews first, new words at a steady pace from 6.1 */
+    S.paceSet = 1; if(!S.pace) S.pace = {from:"2027-01-06", words:60};
+    if(S.examDate==="2027-01-31"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
+    scheduleSave();
+  }
   var imported=false;
   if(location.hash.indexOf('#sync=')===0){
     var syncCode = decodeURIComponent(location.hash.slice(6));
