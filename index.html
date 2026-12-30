@@ -4711,8 +4711,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.63";
-var BUILD_ID = "20261230151019";
+var APP_VERSION = "1.64";
+var BUILD_ID = "20261230152008";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -9024,7 +9024,7 @@ function dayPlanHTML(dt){
     h += planBox(++step+'.', '🔁 חזרה', p.rev.filter(function(g){ return !g.left.length; }).length, p.rev.length, p.rev.length ? grid(p.rev.map(function(g,i){ var n = g.left.length; return planCell(n ? 'data-rgo="'+i+'"' : 'disabled', i+1, !n ? 'הושלמה' : n<g.ws.length ? 'נשארו '+n : plWords(n), !n ? 'done' : n<g.ws.length ? 'mid' : ''); }).join('')) : '',
       !p.rev.length ? 'אין היום מילים לחזרה.' : left ? 'גוררים ימינה או שמאלה. נשארו '+plWords(left)+(more ? ', ועוד '+more+' יגיעו בימים הבאים' : '')+'.' : '');
   } else {
-    var cap = dt<S.pace.from ? 0 : dt<addDays(S.pace.from,5) ? 120 : 200;
+    var cap = dt<S.pace.from ? 0 : revCap(dt);
     h += planBox(++step+'.', '🔁 חזרה', 0, 0, '', 'עד '+(cap||120)+' מילים, בקבוצות של כ־'+REVIEW_GROUP+'. המספר המדויק ייקבע באותו יום, לפי מה שתזכור.');
   }
   if(p.dec.length){
@@ -10039,6 +10039,51 @@ function renderSwipeDone(container){
 function recallChunk(ws){ startSwipe(ws.slice(0, REVIEW_GROUP), {kind:"recall", label:"🧠 לפי זכירה", rest:ws.slice(REVIEW_GROUP)}); quizPane = true; }
 function toDayPlan(){ resetStepState(); flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = todayStr(); renderTab(); }
 var LEITNER_DAYS = [1,1,3,7,14,30]; // index = box (1..5); [0] unused
+/* the learner's own gaps (settings): S.revDays = days for box 1..5, S.revMax = most reviews a day, S.revExam = false turns off the return before the exam */
+function revGap(box){ var d = S.pace && S.revDays && S.revDays[box-1]; return d>=1 ? d : LEITNER_DAYS[box]; }
+function revCap(dt){ return S.revMax>=10 ? S.revMax : dt<addDays(S.pace.from,5) ? 120 : 200; }
+function revExamFrom(){ return addDays(S.examDate,-14); }
+/* a word that would only return after the exam gets a day in the two weeks before it, spread evenly */
+function beforeExam(w, next){
+  if(!S.pace || S.revExam===false || !S.examDate || todayStr()>=revExamFrom() || next<=addDays(S.examDate,-2)) return next;
+  for(var h=0,i=0;i<w.length;i++) h = (h*31+w.charCodeAt(i))%9973;
+  return addDays(revExamFrom(), h%13);
+}
+function revNext(w, box, from){ return beforeExam(w, addDays(from||todayStr(), revGap(box))); }
+/* after a change in settings: words that are not waiting yet are dated again from the last time they were seen */
+function revReschedule(){
+  var t = todayStr();
+  Object.keys(S.progress.vocabSR).forEach(function(w){ var r = S.progress.vocabSR[w]; if(r.nextReview<=t || !r.lastSeen) return;
+    var n = revNext(w, r.box||1, r.lastSeen); r.nextReview = n>t ? n : r.lastSeen===t ? addDays(t,1) : t; });
+}
+function revSettingsHTML(){
+  var L = ["מילה חדשה, או מילה ששכחתי","זכרתי פעם אחת","זכרתי פעמיים ברצף","זכרתי 3 פעמים ברצף","זכרתי 4 פעמים ברצף ומעלה"];
+  return '<div class="card" style="margin-top:16px" id="rev-card"><div class="section-title">🔁 כל כמה זמן מילה חוזרת</div>'+
+    L.map(function(l,i){ return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px"><label for="rv-'+i+'">'+l+'</label><span style="display:flex; align-items:center; gap:6px; white-space:nowrap">אחרי <input type="number" inputmode="numeric" id="rv-'+i+'" min="1" max="60" value="'+revGap(i+1)+'" style="width:68px; text-align:center"> ימים</span></div>'; }).join('')+
+    '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px"><label for="rv-max">הכי הרבה חזרות ביום</label><input type="number" inputmode="numeric" id="rv-max" min="10" max="1000" placeholder="'+revCap(todayStr())+'" value="'+(S.revMax||'')+'" style="width:90px; text-align:center"></div>'+
+    '<label style="display:flex; align-items:center; gap:8px; margin-top:14px; cursor:pointer"><input type="checkbox" id="rv-exam" '+(S.revExam===false?'':'checked')+' style="width:auto"> להחזיר כל מילה גם בשבועיים שלפני המבחן</label>'+
+    '<div style="display:flex; gap:8px; margin-top:14px"><button class="btn primary" id="rv-save" style="flex:1; justify-content:center">שמירה</button><button class="btn ghost" id="rv-reset">ברירת מחדל</button></div>'+
+    '<div class="hint" style="margin-top:8px">השינוי חל גם על מילים שכבר למדת. אם מחכות יותר מילים מהמקסימום, קודם נכנסות אלה שלא זכרת. מקסימום ריק = 120 ביום בהתחלה, ואחר כך 200.</div></div>';
+}
+function revApply(days, max, exam){
+  if(days) S.revDays = days; else delete S.revDays;
+  if(max) S.revMax = max; else delete S.revMax;
+  if(exam) delete S.revExam; else S.revExam = false;
+  revReschedule();
+  delete S.dueDay; if(dueWords().length) delete todayLog().vocabreview; /* today's groups are made again from what is left */
+  studyFlow = null; scheduleSave(); toast("זמני החזרה נשמרו"); renderTab();
+}
+function wireRevSettings(c){
+  var b = c.querySelector('#rv-save'); if(!b) return;
+  b.onclick=function(){
+    var d = [], bad = false; for(var i=0;i<5;i++){ var v = Math.round(+c.querySelector('#rv-'+i).value); if(!(v>=1 && v<=60)) bad = true; d.push(v); }
+    var m = c.querySelector('#rv-max').value.trim(), mx = Math.round(+m);
+    if(bad){ toast("כל זמן צריך להיות בין 1 ל־60 ימים"); return; }
+    if(m && !(mx>=10 && mx<=1000)){ toast("המקסימום ביום צריך להיות בין 10 ל־1000"); return; }
+    revApply(d, m ? mx : 0, c.querySelector('#rv-exam').checked);
+  };
+  c.querySelector('#rv-reset').onclick=function(){ revApply(null, 0, true); };
+}
 
 function getDecks(){
   var decks=[];
@@ -10081,7 +10126,7 @@ function reviewWord(word, correct){
   var rec = S.progress.vocabSR[word] || {box:0, nextReview:todayStr(), lastResult:null};
   if(correct){ rec.box = Math.min(5, rec.box+1); rec.lastResult="correct"; recHit(word); }
   else { rec.box = 1; rec.lastResult="wrong"; markStruggled(word); if(S.progress.weakDismissed) delete S.progress.weakDismissed[word]; }
-  rec.nextReview = addDays(todayStr(), LEITNER_DAYS[rec.box]);
+  rec.nextReview = revNext(word, rec.box);
   rec.lastSeen = todayStr();
   if(S.progress.redo) delete S.progress.redo[word];
   S.progress.vocabSR[word]=rec;
@@ -10105,8 +10150,9 @@ function dueWords(){
   var D = S.dueDay;
   if(!D || D.date!==t || !D.ws){
     if(!all.length) return all;
-    all.sort(function(a,b){ var p = S.progress.vocabSR[a], q = S.progress.vocabSR[b], x = (p.lastResult==="wrong" ? "0" : "1")+p.nextReview, y = (q.lastResult==="wrong" ? "0" : "1")+q.nextReview; return x<y ? -1 : x>y ? 1 : 0; });
-    D = S.dueDay = {date:t, ws:t<S.pace.from ? all : all.slice(0, t<addDays(S.pace.from,5) ? 120 : 200)};
+    var last2 = S.examDate && t>=revExamFrom(), mk = function(w){ return last2 ? String(9-Math.min(9, (recOf(w)||{}).m||0)) : ""; }; /* close to the exam: the words forgotten most often go first */
+    all.sort(function(a,b){ var p = S.progress.vocabSR[a], q = S.progress.vocabSR[b], x = mk(a)+(p.lastResult==="wrong" ? "0" : "1")+p.nextReview, y = mk(b)+(q.lastResult==="wrong" ? "0" : "1")+q.nextReview; return x<y ? -1 : x>y ? 1 : 0; });
+    D = S.dueDay = {date:t, ws:t<S.pace.from ? all : all.slice(0, revCap(t))};
   }
   var today = {}; D.ws.forEach(function(w){ today[w] = 1; });
   return all.filter(function(w){ return today[w]; });
@@ -11202,8 +11248,8 @@ function finalizeDeckAfterRetest(deckId){
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = stillWeak[v.w]
-      ? {box:1, nextReview:addDays(todayStr(),1), lastResult:"wrong", lastSeen:todayStr()}
-      : {box:2, nextReview:addDays(todayStr(),2), lastResult:"correct", lastSeen:todayStr()};
+      ? {box:1, nextReview:revNext(v.w, 1), lastResult:"wrong", lastSeen:todayStr()}
+      : S.pace ? {box:1, nextReview:revNext(v.w, 1), lastResult:"correct", lastSeen:todayStr()} : {box:2, nextReview:addDays(todayStr(),2), lastResult:"correct", lastSeen:todayStr()};
   });
   logActivity();
   soundMastered();
@@ -11355,7 +11401,7 @@ function finishDeck(deckId, wrong, flags){
   if(!S.progress.vocabManualFlags) S.progress.vocabManualFlags = {};
   DECKS[deckId].words.forEach(function(v){
     if(rec.viewed.indexOf(v.w)===-1) rec.viewed.push(v.w);
-    S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:bad[v.w]?"wrong":"correct", lastSeen:todayStr()};
+    S.progress.vocabSR[v.w] = {box:1, nextReview:revNext(v.w, 1), lastResult:bad[v.w]?"wrong":"correct", lastSeen:todayStr()};
     if(flags ? flags.indexOf(v.w)>=0 : bad[v.w]) S.progress.vocabManualFlags[v.w] = {addedAt:todayStr()};
     if(bad[v.w]){ markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
   });
@@ -12103,7 +12149,7 @@ function settingsTab(container){
     '</div>'+
     '<div style="margin-top:14px"><button class="btn primary" id="st-save">עדכן ובנה תוכנית מחדש</button></div>'+
     '<div class="hint">אם משאירים את "מילים חדשות ביום" ריק, האפליקציה מחלקת את כל המילים עד שבוע לפני המבחן.</div><div class="hint">בניית תוכנית מחדש תאפס את סימוני ה"הושלם" של המפגשים (היסטוריית התרגול והציונים נשמרת).</div>'+
-  '</div>'+
+  '</div>'+(S.pace ? revSettingsHTML() : '')+
   '<div class="card" style="margin-top:16px">'+
     '<div class="section-title">חוויה</div>'+
     '<label style="display:inline-flex; align-items:center; gap:7px; font-weight:500; cursor:pointer">'+
@@ -12391,6 +12437,7 @@ function wireTab(){
   };
 
   c.querySelectorAll("[data-pace-go]").forEach(function(b){ b.onclick=function(){ secondaryView = "sims"; simShowResult = null; quiz = null; renderTab(); window.scrollTo(0,0); }; });
+  wireRevSettings(c);
   var stSave=c.querySelector("#st-save");
   if(stSave) stSave.onclick=function(){
     S.examDate = document.getElementById("st-exam").value;
@@ -12582,6 +12629,7 @@ initPersistence(function(){
     scheduleSave();
   }
   if(WHO==="ariel" && !S.revGroups && S.onboarded){ S.revGroups = 1; delete S.dueDay; scheduleSave(); } /* 30.12.2026: the groups are made of what is still left today */
+  if(WHO==="ariel" && !S.revSet && S.onboarded && S.pace){ S.revSet = 1; Object.keys(S.progress.vocabSR).forEach(function(w){ var r = S.progress.vocabSR[w]; r.nextReview = beforeExam(w, r.nextReview); }); scheduleSave(); }
   if(WHO==="ariel" && !S.examFix && S.onboarded){ /* asked for on 29.12.2026: exam moves to 14.2, whichever earlier date was stored; once, so a date picked later in settings stays */
     S.examFix = 1;
     if(S.examDate && S.examDate<"2027-02-14"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
