@@ -4710,8 +4710,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.60";
-var BUILD_ID = "20261230143104";
+var APP_VERSION = "1.61";
+var BUILD_ID = "20261230145223";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5570,7 +5570,11 @@ function renderStudyFlow(container){
     if(vocabState.mode!=="reviewQuiz" && vocabState.mode!=="reviewDone") startYesterdayReview(step.words);
     vocabTab(body);
   } else if(step.type==="vocabreview"){
-    if(vocabState.mode!=="drill" && vocabState.mode!=="dailyDone") startDailyReview();
+    var rg = reviewGroups(), whole = vocabState.mode==="drill" && !(vocabState.drill && vocabState.drill.grp>=0); /* one long review left open from before the groups */
+    if((vocabState.mode!=="drill" && vocabState.mode!=="dailyDone") || (rg && whole)){
+      if(rg){ renderReviewGroups(body, rg); return; }
+      startDailyReview();
+    }
     vocabTab(body);
   } else if(step.type==="mistakes"){
     if(!quiz || quiz.kind!=="practice" || quiz.qtype!=="mistakes"){
@@ -9008,7 +9012,7 @@ function todayExtrasHTML(){
   var L = {yreview:["🔁","חזרה על המילים הקשות מאתמול"], vocabreview:["🔁","חזרה על מילים שלמדת"], daytest:["🧠","מבחן על המילים של היום"]};
   var h = studyFlow.steps.map(function(s,i){
     var x = L[s.type]; if(!x) return '';
-    var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? s.count : 0, ok = stepDone(s);
+    var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? dueWords().length : 0, ok = stepDone(s);
     return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
   }).join('');
   var more = dueLater();
@@ -9985,6 +9989,30 @@ function dueWords(){
   var today = {}; D.ws.forEach(function(w){ today[w] = 1; });
   return all.filter(function(w){ return today[w]; });
 }
+/* the day's review in short groups of about 20: fixed for the day, so each one can be closed separately */
+var REVIEW_GROUP = 20;
+function reviewGroups(){
+  var due = dueWords(), D = S.pace && S.dueDay;
+  if(!D || D.date!==todayStr() || !D.ws || D.ws.length<=REVIEW_GROUP+5) return null;
+  var open = {}, k = Math.ceil(D.ws.length/REVIEW_GROUP), out = []; due.forEach(function(w){ open[w] = 1; });
+  for(var i=0;i<k;i++){ var ws = D.ws.slice(Math.round(i*D.ws.length/k), Math.round((i+1)*D.ws.length/k)); out.push({ws:ws, left:ws.filter(function(w){ return open[w]; })}); }
+  return out;
+}
+function startReviewGroup(i){
+  var g = (reviewGroups()||[])[i]; if(!g || !startDailyReview(g.left)) return false;
+  vocabState.drill.grp = i; quizPane = true; return true;
+}
+function renderReviewGroups(container, gs){
+  var done = gs.filter(function(g){ return !g.left.length; }).length, next = gs.findIndex(function(g){ return g.left.length; });
+  container.innerHTML = '<div class="card"><div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px"><b>'+(done===gs.length?'כל הקבוצות הושלמו 🎉':'הושלמו '+done+' מתוך '+gs.length+' קבוצות')+'</b><span class="hint">'+(done===gs.length?'':'נשארו '+dueWords().length+' מילים')+'</span></div>'+
+    '<button class="btn primary" id="rg-go" style="width:100%; justify-content:center; min-height:52px">'+(next<0?'חזרה ללו״ז':(gs[next].left.length<gs[next].ws.length?'להמשיך את קבוצה ':'להתחיל את קבוצה ')+(next+1))+'</button>'+
+    '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px">'+gs.map(function(g,i){
+      var n = g.left.length;
+      return '<button class="btn" data-rg="'+i+'" '+(n?'':'disabled')+' style="flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:64px; padding:8px 4px'+(n?'':'; border-color:var(--good)')+'"><b>'+(n?'':'✓ ')+'קבוצה '+(i+1)+'</b><span class="hint">'+(!n?'הושלמה':n<g.ws.length?'נשארו '+n:n+' מילים')+'</span></button>';
+    }).join('')+'</div></div>';
+  container.querySelector('#rg-go').onclick=function(){ if(next<0) return advanceStudyStep(); startReviewGroup(next); renderTab(); };
+  container.querySelectorAll('[data-rg]').forEach(function(b){ b.onclick=function(){ if(startReviewGroup(+b.getAttribute('data-rg'))) renderTab(); }; });
+}
 function dueLater(){ if(!S.pace) return 0; var t = todayStr(); return Math.max(0, Object.keys(S.progress.vocabSR).filter(function(w){ return S.progress.vocabSR[w].nextReview<=t; }).length-dueWords().length); }
 function logActivity(){
   var t=todayStr();
@@ -10183,8 +10211,8 @@ function startDeckDrill(deckId){
   vocabState.drill = {source:"deck", deckId:deckId, queue:shuffle(words).map(buildDrillItem),
     idx:0, correctCount:0, totalAsked:0, missed:[], answered:false, selected:null};
 }
-function startDailyReview(){
-  var words = dueWords();
+function startDailyReview(only){
+  var words = only || dueWords();
   if(!words.length) return false;
   vocabState.mode="drill";
   vocabState.drill = {source:"daily", queue:shuffle(words).map(buildDrillItem),
@@ -11328,7 +11356,7 @@ function renderBrowse(container){
 
 function renderDrill(container){
   var d = vocabState.drill, item = d.queue[d.idx];
-  var progressLabel = d.source==="deck" ? "בדיקת כרטיסיה" : "חזרה יומית";
+  var progressLabel = d.source==="deck" ? "בדיקת כרטיסיה" : d.grp>=0 ? "חזרה · קבוצה "+(d.grp+1) : "חזרה יומית";
   var again = function(){ vocabTab(container); };
   if(!quizPane) return paneGate(container, progressLabel, d.idx, d.queue.length, again);
   var html = '<div class="q-card">'+
@@ -11455,7 +11483,16 @@ function renderReviewDone(container){
   };
 }
 function renderDailyDone(container){
-  var d = vocabState.drill;
+  var d = vocabState.drill, gs = d.grp>=0 ? reviewGroups() : null, next = gs ? gs.findIndex(function(g){ return g.left.length; }) : -1;
+  if(next>=0){
+    container.innerHTML = '<div class="card score-banner"><div class="big mono">'+d.correctCount+'/'+d.totalAsked+'</div>'+
+      '<p style="color:var(--ink-700)">קבוצה '+(d.grp+1)+' הושלמה. נשארו עוד '+dueWords().length+' מילים להיום.</p>'+
+      '<button class="btn primary" id="rg-next" style="width:100%; justify-content:center; min-height:52px">לקבוצה '+(next+1)+'</button>'+
+      '<button class="btn" id="rg-all" style="width:100%; justify-content:center; margin-top:10px">לכל הקבוצות</button></div>';
+    container.querySelector("#rg-next").onclick=function(){ startReviewGroup(next); renderTab(); };
+    container.querySelector("#rg-all").onclick=function(){ resetStepState(); renderTab(); };
+    return;
+  }
   container.innerHTML = '<div class="card score-banner">'+
     '<div class="big mono">'+d.correctCount+'/'+d.totalAsked+'</div>'+
     '<p style="color:var(--ink-700)">חזרה יומית הושלמה — '+computeStreak()+' ימים ברצף 🔥</p>'+
@@ -12347,6 +12384,7 @@ initPersistence(function(){
     }
     scheduleSave();
   }
+  if(WHO==="ariel" && !S.revGroups && S.onboarded){ S.revGroups = 1; delete S.dueDay; scheduleSave(); } /* 30.12.2026: the groups are made of what is still left today */
   if(WHO==="ariel" && !S.examFix && S.onboarded){ /* asked for on 29.12.2026: exam moves to 14.2, whichever earlier date was stored; once, so a date picked later in settings stays */
     S.examFix = 1;
     if(S.examDate && S.examDate<"2027-02-14"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
