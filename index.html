@@ -354,6 +354,7 @@
   .wcenter .wbtns{display:flex; gap:8px;}
   /* flashcards: drag right = knew it, left = didn't */
   #flashcard{touch-action:pan-y; user-select:none; -webkit-user-select:none; will-change:transform;}
+  .mnemonic.wlinks{background:var(--paper-sunk); border-color:var(--good); font-size:14px; line-height:1.6;}
   #flashcard img{pointer-events:none; -webkit-user-drag:none;}
   #flashcard.drag{z-index:3; cursor:grabbing !important;}
   #flashcard.yes{border-color:var(--good); box-shadow:0 0 0 4px var(--good-soft);}
@@ -4711,8 +4712,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.65";
-var BUILD_ID = "20261230152846";
+var APP_VERSION = "1.66";
+var BUILD_ID = "20261230153757";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10248,10 +10249,34 @@ function crazyHTML(v, force){
   if(!t) return '';
   return force || wordHard(v.w) ? crazyBoxHTML(t) : '<button class="crazy-btn" data-crazy="'+esc(v.w)+'">🤪 עוד טיפ, מטורף יותר</button>';
 }
+/* 🧩 how a word is built and what it is tied to (courses/amirnet_links.json): b = beginning + base, e = base + ending, s = similar words, a = opposites, f = same family */
+var enLinks = null, enLinksAt = 0;
+function loadEnLinks(){
+  if(enLinks || Date.now()-enLinksAt<60000) return; enLinksAt = Date.now(); enLinks = {};
+  fetch("courses/amirnet_links.json").then(function(x){ if(!x.ok) throw 0; return x.json(); }).then(function(j){ enLinks = j; }, function(){ enLinks = null; });
+}
+function linksHTML(v){
+  if(!enLinks) loadEnLinks();
+  var o = v && enLinks && enLinks[v.w]; if(!o) return '';
+  var en = function(t){ return '<bdi class="en" style="font-weight:700">'+esc(t)+'</bdi>'; }, he = function(t){ return '<bdi>'+esc(t)+'</bdi>'; };
+  var row = function(i, t, h){ return '<div style="margin-top:4px"><b>'+i+' '+t+':</b> '+h+'</div>'; }, pairs = function(l){ return l.map(function(x){ return en(x[0])+' ('+he(x[1])+')'; }).join(' · '); };
+  return '<div class="mnemonic wlinks">'+
+    (o.b ? '<div><b>🧩 פירוק:</b> '+en(o.b[0])+' ('+he(o.b[1])+') + '+en(o.b[2])+' ('+he(o.b[3])+')<div>← '+he(o.b[4])+'</div></div>' : '')+
+    (o.e ? '<div><b>🧩 פירוק:</b> '+en(o.e[0])+' ('+he(o.e[1])+') + '+en(o.e[2])+' ('+he(o.e[3])+')<div>← '+he(o.e[4])+'</div></div>' : '')+
+    (o.s ? row('🟰', 'דומות', o.s.map(function(x){ return en(x[0]); }).join(' · ')) : '')+
+    (o.a ? row('↔️', 'הפוך', pairs(o.a)) : '')+
+    (o.f ? row('👪', 'אותה משפחה', pairs(o.f)) : '')+'</div>';
+}
+/* the short note without the similar and opposite words that the box above it already shows */
+function noteLeft(v){
+  var o = v && enLinks && enLinks[v.w]; if(!o || !v.mn) return v ? v.mn : '';
+  return v.mn.split(/\s*[;.]\s+/).filter(function(p){ return !((o.b || o.e) && /[A-Za-z][^+]*\+/.test(p)) && !(o.s && /^נרדפ/.test(p)) && !(o.a && /^(הפך|הפוך|ניגוד)\s*:/.test(p)); }).join('; ');
+}
 function hintHTML(v, force){
   if(!enTips) loadEnTips();
+  var lk = linksHTML(v), note = noteLeft(v);
   var t = v && enTips && enTips[v.w];
-  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+(v && v.mn ? '<div class="mnemonic"'+(t ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(v.mn)+'</div>' : '')+crazyHTML(v, force)+(v && !(secondaryView==="games" || secondaryView==="sims" || (quiz && quiz.kind==="mock")) ? clipBtnHTML(v.w, true) : '');
+  return (t ? '<div class="mnemonic"><b>🧠 איך לזכור:</b> '+bidiText(t)+'</div>' : '')+lk+(note ? '<div class="mnemonic"'+(t || lk ? ' style="background:transparent; font-weight:400; font-size:13px; color:var(--ink-700); margin-top:6px"' : '')+'>🔗 '+bidiText(note)+'</div>' : '')+crazyHTML(v, force)+(v && !(secondaryView==="games" || secondaryView==="sims" || (quiz && quiz.kind==="mock")) ? clipBtnHTML(v.w, true) : '');
 }
 /* 🎬 A short clip for every word, built on the spot from its photo and its example sentence:
    the word, the sentence spoken while its words light up one by one with the Hebrew translation under it,
@@ -12613,7 +12638,7 @@ async function refreshOfflineImgStatus(){
 
 initPersistence(function(){
   normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
-  migrateVocabKnownToSR(); recInit();
+  migrateVocabKnownToSR(); recInit(); loadEnLinks();
   if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
   if(WHO==="ariel" && !S.paceSet && S.onboarded){ /* asked for on 29.12.2026: exam in mid February, reviews first, new words at a steady pace from 6.1 */
     S.paceSet = 1; if(!S.pace) S.pace = {from:"2027-01-06", words:60};
