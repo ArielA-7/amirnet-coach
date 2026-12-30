@@ -4710,8 +4710,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.61";
-var BUILD_ID = "20261230145223";
+var APP_VERSION = "1.62";
+var BUILD_ID = "20261230150014";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -4957,7 +4957,7 @@ function sameVal(a,b){
   return ka.length===kb.length && ka.every(function(k){ return sameVal(a[k], b[k]); });
 }
 function sameContent(a,b){ return sameVal(Object.assign({}, a, {updatedAt:0}), Object.assign({}, b, {updatedAt:0})); }
-var MERGE_WHOLE = {activeQuiz:1, studyMarker:1, dayLog:1, dueDay:1}, MERGE_RECORDS = {vocabSR:1, mistakes:1, sr:1, selfCheck:1, gameBest:1, ws:1, dayTests:1};
+var MERGE_WHOLE = {activeQuiz:1, studyMarker:1, dayLog:1, dueDay:1}, MERGE_RECORDS = {vocabSR:1, mistakes:1, sr:1, selfCheck:1, gameBest:1, ws:1, dayTests:1, recall:1};
 function merge3(base, mine, theirs, mineWins, key, parent){
   if(sameVal(mine,theirs) || sameVal(theirs,base)) return mine;
   if(sameVal(mine,base)) return theirs;
@@ -5846,6 +5846,7 @@ function answerSpeed(optIdx){
   var word = g.words[g.idx];
   var correct = optIdx>=0 && g.options[optIdx]===word.w;
   if(correct){ g.correct++; soundCorrect(); } else { soundWrong(); }
+  if(!correct) recMiss(word.w, 1);
   reviewWord(word.w, correct);
   renderTab();
 }
@@ -5907,6 +5908,7 @@ function submitSpell(value){
   var ok = (value||"").trim().toLowerCase() === word.w.toLowerCase();
   g.answered=true; g.isCorrect=ok; g.input=value;
   if(ok){ g.correct++; soundCorrect(); } else { soundWrong(); }
+  if(!ok) recMiss(word.w, 1);
   reviewWord(word.w, ok);
   renderTab();
 }
@@ -6523,7 +6525,7 @@ function takeFromQueue(g){
   g.lastWord = v;
   return v;
 }
-function gameReviewWrong(g, v){ reviewWord(v.w, false); if(g.missed.indexOf(v)<0) g.missed.push(v); }
+function gameReviewWrong(g, v){ recMiss(v.w, 1); reviewWord(v.w, false); if(g.missed.indexOf(v)<0) g.missed.push(v); }
 /* promote a word at most once per game, and never one that was missed earlier in the same game */
 function gameReviewRight(g, v){
   if(g.missed.indexOf(v)>=0 || g.promoted[v.w]) return;
@@ -8647,7 +8649,7 @@ function renderTab(){
       var srb = c.querySelector("#sched-run-body");
       vocabTab(srb);
       wireTab();
-      c.querySelector("#sched-run-exit").onclick=function(){ endScheduleRun(); renderTab(); };
+      c.querySelector("#sched-run-exit").onclick=leaveRun;
       return;
     }
     c.innerHTML = timelineHTML();
@@ -8985,7 +8987,7 @@ function setWordStatus(w, st){
   if(id===null || deckStatus(id)!=="learned"){ if(st==="know" && P.vocabManualFlags) delete P.vocabManualFlags[w]; setSelfCheck(w, st==="left" ? undefined : st==="know"); return; }
   var rec = P.vocabSR[w] = P.vocabSR[w] || {box:1, nextReview:addDays(today,1), lastResult:"correct", lastSeen:today};
   if(!P.vocabManualFlags) P.vocabManualFlags = {};
-  if(st==="dontknow"){ reviewWord(w, false); P.vocabManualFlags[w] = {addedAt:today}; }
+  if(st==="dontknow"){ recMiss(w, 1); reviewWord(w, false); P.vocabManualFlags[w] = {addedAt:today}; }
   else { delete P.vocabManualFlags[w]; rec.lastResult = "correct"; if(st==="left"){ (P.redo = P.redo || {})[w] = today; rec.box = 1; rec.nextReview = today; } } /* left = back to the review list today */
   scheduleSave();
 }
@@ -9015,7 +9017,8 @@ function todayExtrasHTML(){
     var n = s.type==="yreview" ? (s.words||[]).length : s.type==="vocabreview" ? dueWords().length : 0, ok = stepDone(s);
     return '<button class="btn" data-step-jump="'+i+'" style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>'+x[0]+' '+x[1]+'</span><span>'+(ok?'✓':(n?n:'‹'))+'</span></button>';
   }).join('');
-  var more = dueLater();
+  var more = dueLater(), rn = recCount();
+  if(rn) h += '<button class="btn" data-rec-open style="width:100%; justify-content:space-between; min-height:48px; margin-top:10px"><span>🧠 תרגול לפי זכירה: מה שלא זכרת</span><span>'+rn+'</span></button>';
   return laterBannerHTML()+h+(more ? '<div class="hint" style="text-align:center; margin-top:8px">עוד '+more+' מילים מחכות לחזרה, והן יגיעו בימים הבאים. לא צריך להשלים הכול היום.</div>' : '')+paceTaskButton()+asideLinkHTML();
 }
 /* For today's deck (quiz not yet passed), the live self-check from the flashcard
@@ -9553,12 +9556,13 @@ function mistakesTab(){
   var recovered = recoveredWords();
   var textWords = weakWords.filter(isTextMark), roundWords = weakWords.filter(function(w){ return !isTextMark(w); });
   var extraLearned = Object.keys(ew).filter(function(w){ return ew[w].mastered; });
-  var tabs = [["list","📘 מהסבבים", roundWords.length], ["extra","🔎 ממשפטים ותשובות", textWords.length+extraCount],
+  var tabs = [["recall","🧠 לפי זכירה", recCount()], ["list","📘 מהסבבים", roundWords.length], ["extra","🔎 ממשפטים ותשובות", textWords.length+extraCount],
     ["learned","✅ נלמדו (היה קושי)", recovered.length+extraLearned.length]];
   html += '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px">'+tabs.map(function(t){
     return '<button class="btn sm '+(mistakesSection===t[0]?'primary':'ghost')+'" data-msec="'+t[0]+'">'+t[1]+' ('+t[2]+')</button>';
   }).join('')+'</div>';
-  if(mistakesSection==="extra") html += textWordsSectionHTML(textWords, extraCount);
+  if(mistakesSection==="recall") html += recSectionHTML();
+  else if(mistakesSection==="extra") html += textWordsSectionHTML(textWords, extraCount);
   else if(mistakesSection==="learned") html += learnedSectionHTML(recovered, extraLearned);
   else html += listWordsSectionHTML(roundWords);
   return html;
@@ -9957,7 +9961,7 @@ function completeDeckDrill(deckId){
 }
 function reviewWord(word, correct){
   var rec = S.progress.vocabSR[word] || {box:0, nextReview:todayStr(), lastResult:null};
-  if(correct){ rec.box = Math.min(5, rec.box+1); rec.lastResult="correct"; }
+  if(correct){ rec.box = Math.min(5, rec.box+1); rec.lastResult="correct"; recHit(word); }
   else { rec.box = 1; rec.lastResult="wrong"; markStruggled(word); if(S.progress.weakDismissed) delete S.progress.weakDismissed[word]; }
   rec.nextReview = addDays(todayStr(), LEITNER_DAYS[rec.box]);
   rec.lastSeen = todayStr();
@@ -10303,8 +10307,65 @@ function finishPart1(deckId){
 }
 /* 💪 Words with a mistake stay on this list and open every next session (each part of a round),
    until they are answered right and the learner says they are sure. */
+/* ---------- how well each word is remembered: every "did not remember", even one, is kept here for good ----------
+   m = how many times it was not remembered, n = how far it is from sitting: a miss adds, a right answer takes one off (0-5) */
+var REC_T = [["🔴","הכי פחות זכורות"],["🟠","זכורות חלש"],["🟡","כמעט יושבות"],["🟢","הכי זכורות"]];
+function recOf(w){ var r = (S.progress.recall||{})[w]; return r || ((S.progress.struggled||{})[w] ? {m:1, n:1} : null); }
+function recMiss(w, k){
+  if(!w || !vocByWord(w)) return;
+  var R = S.progress.recall || (S.progress.recall = {}), o = R[w] || {m:0, n:0}; k = Math.max(1, k||0);
+  R[w] = {m:o.m+k, n:Math.min(5, o.n+k), d:todayStr()};
+}
+function recHit(w){
+  var o = recOf(w); if(!o || !vocByWord(w)) return;
+  (S.progress.recall || (S.progress.recall = {}))[w] = {m:o.m, n:Math.max(0, o.n-1), d:o.d||todayStr()};
+}
+/* the first time: built from what was already saved about each word */
+function recInit(){
+  var P = S.progress; if(P.recall) return; P.recall = {};
+  var c = {}, up = function(w, k){ if(vocByWord(w)) c[w] = Math.max(c[w]||0, k||1); };
+  Object.keys(P.struggled||{}).forEach(function(w){ up(w, 1); });
+  Object.keys(P.reinf||{}).forEach(function(w){ up(w, P.reinf[w].n); });
+  Object.keys(P.vocabSR).forEach(function(w){ if(P.vocabSR[w].lastResult==="wrong") up(w, 1); });
+  Object.keys(P.deckState||{}).forEach(function(i){ var x = P.deckState[i]||{}, a = (x.res||{}).w||{}, b = (x.mk||{}).w||{}; Object.keys(a).forEach(function(w){ up(w, a[w]); }); Object.keys(b).forEach(function(w){ up(w, b[w]); }); ((x.res||{}).stop||[]).forEach(function(w){ up(w, 3); }); });
+  Object.keys(c).forEach(function(w){ var r = P.vocabSR[w]; P.recall[w] = {m:c[w], n:Math.max(0, Math.min(5, c[w])-(r && r.lastResult==="correct" ? Math.max(0, r.box-1) : 0)), d:(r && r.lastSeen)||todayStr()}; });
+}
+/* four groups, the least remembered first; only words that were already learned */
+function recLevels(){
+  var L = [[],[],[],[]], all = {}; [S.progress.recall, S.progress.struggled].forEach(function(o){ Object.keys(o||{}).forEach(function(w){ all[w] = 1; }); });
+  Object.keys(all).forEach(function(w){ if(!S.progress.vocabSR[w] || !vocByWord(w)) return; var r = recOf(w); L[r.n>=3 ? 0 : 3-r.n].push(w); });
+  L.forEach(function(l){ l.sort(function(a, b){ var x = recOf(a), y = recOf(b); return (y.n-x.n) || (y.m-x.m) || (a<b ? -1 : 1); }); });
+  return L;
+}
+function recCount(){ return recLevels().reduce(function(a, l){ return a+l.length; }, 0); }
+function recSectionHTML(){
+  var L = recLevels(), all = [].concat.apply([], L);
+  if(!all.length) return '<div class="empty">כאן יופיעו מילים שלא זכרת, אפילו פעם אחת, מסודרות לפי כמה הן זכורות לך.</div>';
+  return '<div class="hint" style="margin:0 0 10px; line-height:1.55">כל מילה שלא זכרת, אפילו פעם אחת, נמצאת כאן. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה קבוצה.</div>'+
+    '<button class="btn primary" data-rec="all" style="width:100%; justify-content:center; min-height:52px">לתרגל הכול, מהכי פחות זכור ('+all.length+')</button>'+
+    L.map(function(l, i){
+      if(!l.length) return '<div class="card" style="margin-top:10px; opacity:.6"><b>'+REC_T[i][0]+' '+REC_T[i][1]+' (0)</b></div>';
+      return '<div class="card" style="margin-top:10px">'+foldHTML('R'+i, REC_T[i][0]+' '+REC_T[i][1]+' ('+l.length+')', 'לתרגל', 'data-rec="'+i+'"', true, l.map(function(w){
+        var v = vocByWord(w), m = recOf(w).m;
+        return '<div class="day-row" style="margin-top:10px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(v.he)+'</div></div><span class="hint" style="white-space:nowrap">'+(m===1 ? 'לא זכרת פעם אחת' : 'לא זכרת '+m+' פעמים')+'</span></div>';
+      }).join(''))+'</div>';
+    }).join('');
+}
+/* practised with the same groups as a day's words: a question on each word, then games on what was missed */
+function startRecall(k){
+  var L = recLevels(), ws = k==="all" ? [].concat.apply([], L) : (L[+k]||[]).slice(); if(!ws.length) return;
+  if(scheduleRun) endScheduleRun();
+  var g = S.progress.grp; if(g && g.dt!=="recall") S.progress.grpDay = g;
+  startScheduleRun("groups", null);
+  vocabState = {mode:"groups", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
+  S.progress.grp = {dt:"recall", words:ws, b:grpSplit(ws.length, Math.ceil(ws.length/8)), g:0, ok:0, n:0, miss:[]}; scheduleSave();
+  grpLoad(); quizPane = true; secondaryView = "schedule";
+}
+function isRecallRun(){ return !!(scheduleRun && scheduleRun.type==="groups" && S.progress.grp && S.progress.grp.dt==="recall" && vocabState.gq && vocabState.gq.phase!=="pick"); }
+function leaveRun(){ var r = isRecallRun(); endScheduleRun(); if(r){ secondaryView = "mistakes"; mistakesSection = "recall"; } renderTab(); }
 function reinfAdd(w, k){
   if(!w || !vocByWord(w)) return;
+  recMiss(w, k);
   var R = S.progress.reinf || (S.progress.reinf = {}), o = R[w] || {d:todayStr(), n:0};
   o.n = (o.n||0) + (k||0); if(!o.n) o.n = 1; o.last = todayStr(); R[w] = o;
 }
@@ -10354,6 +10415,7 @@ var GRP_SIZE = 4; /* a split saved before the number of groups could be chosen *
 function grpDayWords(dt){ return schedDay(dt).decks.filter(function(id){ return deckStatus(id)==="learned"; }).reduce(function(a, id){ return a.concat(DECKS[id].words.map(function(v){ return v.w; })); }, []); }
 function grpState(dt){
   var g = S.progress.grp, all = grpDayWords(dt);
+  if(g && g.dt==="recall" && !isRecallRun() && S.progress.grpDay){ g = S.progress.grp = S.progress.grpDay; delete S.progress.grpDay; }
   if(!g || g.dt!==dt || !g.words) return {dt:dt, words:all, g:0, ok:0, n:0, miss:[], fresh:true};
   all.forEach(function(w){ if(g.words.indexOf(w)<0) g.words.push(w); }); /* a round learned since then joins the last group */
   return g;
@@ -10437,7 +10499,7 @@ function renderGroups(container){
     var it = q.items[q.i], upto = q.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
     container.innerHTML = roundPaneHTML(label+' · <bdi>'+(q.i+1)+'/'+q.items.length+'</bdi>', 100*(q.g+q.i/q.items.length)/N, roundStat('ידעת', ok, upto.length-ok, q.items.length-upto.length), itemHTML(it), it.done ? '<button class="btn primary" id="gq-next" style="flex:1">'+(q.i+1<q.items.length ? 'המשך' : 'סיום הקבוצה')+'</button>' : '', !it.done);
     openPane(container, redraw); wireVocPhotoFallback(container);
-    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } scheduleSave(); });
+    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } else recHit(it.w); scheduleSave(); });
     var nx = container.querySelector('#gq-next'); if(nx) nx.onclick=function(){
       q.i++;
       if(q.i>=q.items.length){
@@ -10466,16 +10528,16 @@ function renderGroups(container){
     container.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:44px">🏁</div><div class="section-title">עברת על כל '+G.words.length+' המילים</div>'+
       '<div style="font-size:40px; font-weight:700"><bdi>'+pc+'%</bdi></div><div>ידעת מהפעם הראשונה (<bdi>'+G.ok+'/'+G.n+'</bdi>)</div>'+
       (G.miss.length ? '<div style="text-align:right; margin-top:14px"><b>המילים שהיו חלשות ('+G.miss.length+'):</b>'+G.miss.map(function(w){ return row(w, (S.progress.reinf||{})[w] ? '💪 ' : '✓ '); }).join('')+'</div><div class="hint" style="margin-top:8px">💪 = עוד ברשימת החיזוק, ויחזרו בסבבים הבאים.</div>' : '<div style="margin-top:10px">ידעת את כולן 🎉</div>')+
-      '<button class="btn primary" id="gq-exit" style="width:100%; margin-top:14px; min-height:50px; justify-content:center">חזרה ללו״ז</button></div>';
+      '<button class="btn primary" id="gq-exit" style="width:100%; margin-top:14px; min-height:50px; justify-content:center">'+(G.dt==="recall" ? 'לקבוצות הזכירה' : 'חזרה ללו״ז')+'</button></div>';
   } else {
     container.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:40px">✓</div><div class="section-title">קבוצה '+(q.g+1)+' מתוך '+N+' הושלמה</div>'+
       '<div style="margin:10px 0 6px">'+progressBarHTML(Math.round(100*G.g/N))+'</div><div class="hint">'+(G.g)+' מתוך '+N+' קבוצות · ידעת מהפעם הראשונה <bdi>'+G.ok+'/'+G.n+'</bdi></div>'+
       grpWordsNow(G, q.g).map(function(w){ return row(w, miss.indexOf(w)>=0 ? '🎮 ' : '✓ '); }).join('')+
       '<button class="btn primary" id="gq-go" style="width:100%; margin-top:14px; min-height:52px; justify-content:center">לקבוצה '+(G.g+1)+' →</button>'+
-      '<button class="btn ghost" id="gq-exit" style="width:100%; margin-top:10px; min-height:46px; justify-content:center">לעצור כאן ולהמשיך אחר כך</button></div>';
+      '<button class="btn ghost" id="gq-exit" style="width:100%; margin-top:10px; min-height:46px; justify-content:center">'+(G.dt==="recall" ? 'לעצור כאן' : 'לעצור כאן ולהמשיך אחר כך')+'</button></div>';
     container.querySelector('#gq-go').onclick=function(){ grpLoad(); quizPane = true; renderTab(); };
   }
-  container.querySelector('#gq-exit').onclick=function(){ endScheduleRun(); renderTab(); };
+  container.querySelector('#gq-exit').onclick=leaveRun;
 }
 function renderLater(container){
   var L = vocabState.lt, redraw = function(){ renderTab(); };
@@ -10485,7 +10547,7 @@ function renderLater(container){
     var it = L.items[L.i], upto = L.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
     container.innerHTML = roundPaneHTML('🔁 חזרה מרווחת · <bdi>'+(L.i+1)+'/'+L.items.length+'</bdi>', 100*L.i/L.items.length, roundStat('הצלחת', ok, upto.length-ok, L.items.length-upto.length), itemHTML(it), it.done ? '<button class="btn primary" id="lt-next" style="flex:1">'+(L.i+1<L.items.length ? 'המשך' : 'לתוצאה')+'</button>' : '', !it.done);
     openPane(container, redraw); wireVocPhotoFallback(container);
-    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); scheduleSave(); } });
+    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } else recHit(it.w); scheduleSave(); });
     var nx = container.querySelector('#lt-next'); if(nx) nx.onclick=function(){
       L.i++;
       if(L.i>=L.items.length){
@@ -10850,7 +10912,7 @@ function renderDayTest(container){
     var it = d.items[d.i], upto = d.items.filter(function(x){ return x.done; }), ok = upto.filter(function(x){ return x.ok; }).length;
     container.innerHTML = roundPaneHTML('מבחן סוף היום · <bdi>'+(d.i+1)+'/'+d.items.length+'</bdi>', 100*d.i/d.items.length, roundStat('הצלחת', ok, upto.length-ok, d.items.length-upto.length), itemHTML(it), it.done?'<button class="btn primary" id="dt-next" style="flex:1">'+(d.i+1<d.items.length?'המשך':'לתוצאה')+'</button>':'', !it.done);
     openPane(container, redraw); wireVocPhotoFallback(container);
-    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } });
+    wireItem(container, it, redraw, function(good){ if(!good){ reviewWord(it.w, false); reinfAdd(it.w, 1); } else recHit(it.w); });
     var nx = container.querySelector('#dt-next'); if(nx) nx.onclick=function(){
       d.i++;
       if(d.i>=d.items.length){
@@ -11110,6 +11172,7 @@ function setSelfCheck(word, knew){
     delete S.progress.selfCheck[word];
     if(flags[word] && flags[word].self) delete flags[word];
   } else {
+    if(!knew && selfCheckMark(word)!==false) recMiss(word, 1);
     S.progress.selfCheck[word] = {knew:knew, date:todayStr()};
     if(!knew){ if(!flags[word] || isTextMark(word)) flags[word] = {addedAt: todayStr(), self:true}; markStruggled(word); }
     else if(flags[word] && flags[word].self) delete flags[word];
@@ -12025,6 +12088,8 @@ function wireTab(){
   c.querySelectorAll("details[data-mkey] > summary button").forEach(function(b){
     b.addEventListener("click", function(e){ e.preventDefault(); });
   });
+  c.querySelectorAll("[data-rec]").forEach(function(el){ el.onclick=function(e){ e.preventDefault(); startRecall(el.getAttribute("data-rec")); renderTab(); }; });
+  c.querySelectorAll("[data-rec-open]").forEach(function(el){ el.onclick=function(){ secondaryView = "mistakes"; mistakesSection = "recall"; renderTab(); window.scrollTo(0,0); }; });
   c.querySelectorAll("[data-msec]").forEach(function(el){
     el.onclick=function(){ mistakesSection = el.getAttribute("data-msec"); renderTab(); };
   });
@@ -12367,7 +12432,7 @@ async function refreshOfflineImgStatus(){
 
 initPersistence(function(){
   normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
-  migrateVocabKnownToSR();
+  migrateVocabKnownToSR(); recInit();
   if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
   if(WHO==="ariel" && !S.paceSet && S.onboarded){ /* asked for on 29.12.2026: exam in mid February, reviews first, new words at a steady pace from 6.1 */
     S.paceSet = 1; if(!S.pace) S.pace = {from:"2027-01-06", words:60};
