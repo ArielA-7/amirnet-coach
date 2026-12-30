@@ -4711,8 +4711,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.64";
-var BUILD_ID = "20261230152008";
+var APP_VERSION = "1.65";
+var BUILD_ID = "20261230152846";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10462,7 +10462,7 @@ var PART_NAME = ['', 'חלק א׳', 'חלק ב׳'];
 function partWords(deck, p){ var h = Math.ceil(deck.words.length/2); return p===1 ? deck.words.slice(0,h) : p===2 ? deck.words.slice(h) : deck.words; }
 function deckPart(deck){
   var rec = deckRec(deck.id);
-  if(deck.words.length<=4 || rec.drilled) return 0;
+  if(S.pace || deck.words.length<=4 || rec.drilled) return 0; /* asked for on 30.12.2026: a group of new words opens with dragging all of its cards, games only after */
   if(rec.p1===todayStr()) return 2;
   return partWords(deck, 2).some(function(v){ return selfCheckMark(v.w)!==undefined; }) ? 0 : 1;
 }
@@ -11480,10 +11480,13 @@ function wireWordRing(container){
 /* Cards are sorted by dragging: right = knew it, left = didn't (goes to the mistakes list). */
 function browseSort(container, deck, knew){
   var vs = vocabState, i = vs.browseIdx;
+  if(vs.show){ vs.show = false; vs.flipped = false; vs.hist.push(i); if(vs.pile.length) vs.browseIdx = vs.pile.shift(); else vs.sum = true; return vocabTab(container); }
   if(!knew && selfCheckMark(deck.words[i].w)===false) recMiss(deck.words[i].w, 1);
   setSelfCheck(deck.words[i].w, knew);
   var rk = deckRec(deck.id); if(!knew && rk.ok) rk.ok.w = rk.ok.w.filter(function(w){ return w!==deck.words[i].w; });
-  (vs.hist = vs.hist||[]).push(i); vs.flipped = false;
+  vs.hist = vs.hist||[];
+  if(S.pace && !knew && !vs.flipped){ vs.show = vs.flipped = true; return vocabTab(container); } /* thrown left before the meaning was seen: show it first */
+  vs.hist.push(i); vs.flipped = false;
   if(vs.pile.length) vs.browseIdx = vs.pile.shift(); else vs.sum = true;
   vocabTab(container);
 }
@@ -11540,7 +11543,7 @@ function partsHTML(deck, p){
 function browseGate(container, deck){
   var n = deck.words.length, seen = deck.words.filter(function(v){ return selfCheckMark(v.w)!==undefined; }).length;
   var open = !scheduleRun && roundTodo(deck.id, []).length>0, p = deckPart(deck), pSeen = partWords(deck, p).some(function(v){ return selfCheckMark(v.w)!==undefined; });
-  var warm = !deckRec(deck.id).drilled && !pSeen && vocabState.warmDone!==deck.id+":"+p+":"+todayStr() ? reinfFor(deck.id).length : 0;
+  var warm = !S.pace && !deckRec(deck.id).drilled && !pSeen && vocabState.warmDone!==deck.id+":"+p+":"+todayStr() ? reinfFor(deck.id).length : 0;
   container.innerHTML = '<div class="card">'+wordRingHTML(deck.id, '<div class="wcenter"><div class="k">'+rw()+'</div><div style="font-size:44px; font-weight:700; line-height:1.1">'+ringNumber(ringDecks(deck.id), deck.id)+'</div><div class="k">'+(seen?'עברת על '+seen+' מתוך '+n:plWords(n))+'</div></div>')+
     partsHTML(deck, p)+
     (p===2 && !pSeen ? '<div style="text-align:center; margin-top:8px; line-height:1.55">✓ <b>חלק א׳ הושלם.</b> אפשר לקחת הפסקה קצרה, ולחזור לחלק ב׳.</div>' : '')+
@@ -11558,9 +11561,9 @@ function renderBrowse(container){
   var part = deckPart(deck), pw = partWords(deck, part), key = deck.id+":"+part;
   if(!vocabState.pile || vocabState.pileOf!==key){
     /* a part that has not begun opens with the 💪 words from earlier sessions */
-    var wk = key+":"+todayStr(), rw = !deckRec(deck.id).drilled && vocabState.warmDone!==wk && pw.every(function(v){ return selfCheckMark(v.w)===undefined; }) ? reinfFor(deck.id) : [];
+    var wk = key+":"+todayStr(), rw = !S.pace && !deckRec(deck.id).drilled && vocabState.warmDone!==wk && pw.every(function(v){ return selfCheckMark(v.w)===undefined; }) ? reinfFor(deck.id) : [];
     if(rw.length){ vocabState.warmDone = wk; startCoach(null, rw, {warm:true, after:true, back:"browse"}); return vocabTab(container); }
-    vocabState.pileOf = key;
+    vocabState.pileOf = key; vocabState.show = false;
     var left = deck.words.map(function(v,i){ return i; }).filter(function(i){ return pw.indexOf(deck.words[i])>=0 && selfCheckMark(deck.words[i].w)===undefined; });
     vocabState.hist = []; vocabState.sum = !left.length;
     if(left.length){ if(left.indexOf(vocabState.browseIdx)<0) vocabState.browseIdx = left[0]; left = left.filter(function(i){ return i!==vocabState.browseIdx; }); }
@@ -11579,17 +11582,16 @@ function renderBrowse(container){
       (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
     '</div></div>'+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' : '')+
-    '<div class="hint" style="text-align:center; margin-top:8px">גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת</div>'+
-    (vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
-    '', '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ אני יודע →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא הכרתי ✗</button>');
+    '<div class="hint" style="text-align:center; margin-top:8px">'+(vocabState.show ? 'זה הפירוש. קרא, ואז הלאה. אחרי הכרטיסים מתרגלים אותה.' : 'גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת')+'</div>'+
+    (!vocabState.show && vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
+    '', vocabState.show ? '<button class="btn primary" id="v-next" style="flex:1">הבנתי, הלאה</button>' : '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ אני יודע →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא הכרתי ✗</button>');
   wireVocPhotoFallback(container);
   container.querySelector("#flashcard").onclick=function(e){
-    if(e.target.id==="speak-card") return;
+    if(e.target.id==="speak-card" || vocabState.show) return;
     vocabState.flipped=!vocabState.flipped; vocabTab(container);
   };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(card.w); };
-  container.querySelector("#v-yes").onclick=function(){ browseSort(container, deck, true); };
-  container.querySelector("#v-no").onclick=function(){ browseSort(container, deck, false); };
+  [["#v-yes",true],["#v-no",false],["#v-next",true]].forEach(function(b){ var el = container.querySelector(b[0]); if(el) el.onclick=function(){ browseSort(container, deck, b[1]); }; });
   wireSwipe(container.querySelector("#flashcard"), function(knew){ browseSort(container, deck, knew); });
   var pv = container.querySelector("#v-prev"); if(pv) pv.onclick=function(){ vocabState.pile.unshift(vocabState.browseIdx); vocabState.browseIdx = vocabState.hist.pop(); vocabState.flipped = false; recUnmiss(deck.words[vocabState.browseIdx].w); vocabTab(container); };
 }
@@ -12220,7 +12222,7 @@ function wireTab(){
     startWordsFrom(todayStr()); scheduleSave(); refreshStudyFlowKeepPosition(); renderTab(); toast("הלוח מתחיל מהיום");
   };
   c.querySelectorAll("[data-sched-deck]").forEach(function(el){
-    el.onclick=function(){ startScheduleRun("deck", +el.getAttribute("data-sched-deck")); renderTab(); };
+    el.onclick=function(){ var id = +el.getAttribute("data-sched-deck"); startScheduleRun("deck", id); if(S.pace && deckStatus(id)!=="learned") quizPane = true; renderTab(); };
   });
   c.querySelectorAll("[data-grp]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp"), false); renderTab(); }; });
   c.querySelectorAll("[data-grp-new]").forEach(function(el){ el.onclick=function(){ grpOpen(el.getAttribute("data-grp-new"), true); renderTab(); }; });
