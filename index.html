@@ -4712,8 +4712,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.67";
-var BUILD_ID = "20261231212227";
+var APP_VERSION = "1.68";
+var BUILD_ID = "20261231213153";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7943,7 +7943,7 @@ var WK_MUS = {biceps:"יד קדמית", triceps:"יד אחורית", back:"גב"
 var WK_SITES = [["arm","זרוע (מכווצת)"],["forearm","אמה"],["shoulders","היקף כתפיים"],["chest","חזה"],["waist","מותניים"]];
 var WK_DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
 var WK_IDLE = 30*60000; /* a longer break than this is not counted as workout time */
-var wkCur = null, wkView = "", wkProg = "ex", wkOpen = null, wkExSel = "", wkSite = "bw", wkWeek = 0, wkDraft = null, wkEdTpl = "", wkTimer = null, wkLock = null, wkLanded = false, wkTapAt = 0;
+var wkCur = null, wkView = "", wkProg = "ex", wkOpen = null, wkExSel = "", wkSite = "bw", wkWeek = 0, wkDraft = null, wkEdTpl = "", wkTimer = null, wkLock = null, wkLanded = false, wkTapAt = 0, wkDay = null, wkHomeWk = 0;
 var wkRest = (function(){ try{ return JSON.parse(localStorage.getItem(LS_KEY+"_rest")||"null"); }catch(e){ return null; } })();
 
 /* ---- data ---- */
@@ -7957,7 +7957,7 @@ function wkSeed(w, seed){
 }
 function wk(){
   var f = fit(), w = f.wk = f.wk || {};
-  ["seeded","ex","tpl","snap","sess","circ"].forEach(function(k){ if(!w[k]) w[k] = {}; });
+  ["seeded","ex","tpl","snap","sess","circ","day"].forEach(function(k){ if(!w[k]) w[k] = {}; });
   wkSeed(w, WK_SEED);
   return w;
 }
@@ -7989,10 +7989,53 @@ function wkFreeze(w, e){
   return k;
 }
 function wkInfo(e){ return wk().snap[e.k] || wk().ex[e.id] || {name:"תרגיל", en:"", m:"other", lo:8, hi:12, rest:90}; }
+/* ---- the calendar: what is planned on a date. The weekly schedule is the default; w.day[date] = {t:"A" or "-" for rest, x:{exercise:{n:sets, s0:"weight|reps"}}} changes that date only ---- */
+function wkDow(d){ return new Date(d+"T12:00:00").getDay(); }
+function wkDayT(d){ var w = wk(), o = w.day[d], t = o && o.t ? (o.t==="-" ? "" : o.t) : w.prog.schedule["d"+wkDow(d)]; return w.tpl[t] ? t : ""; }
+function wkDayItems(d, tplId){
+  var w = wk(), t = w.tpl[tplId], own = d && wkDayT(d)===tplId ? (w.day[d]||{}).x||{} : {};
+  return t ? t.items.filter(function(it){ return w.ex[it.id]; }).map(function(it){ var o = own[it.id]; return {id:it.id, n:o ? o.n : it.sets, p:o || it.p || {}, own:!!o}; }) : [];
+}
+function wkPl(p, i){ var a = String((p||{})["s"+i]||"").split("|"), x = {}; if(a[0]) x.w = +a[0]; if(a[1]) x.r = +a[1]; return x; }
+function wkDayRec(d){ var w = wk(); return w.day[d] = w.day[d] || {}; }
+function wkDayClean(d){ var w = wk(), o = w.day[d]; if(!o) return; if(o.x && !Object.keys(o.x).length) delete o.x; if(o.t && (o.t==="-" ? "" : o.t)===(w.prog.schedule["d"+wkDow(d)]||"")) delete o.t; if(!o.t && !o.x) delete w.day[d]; }
+/* a date gets its own copy of the exercise's sets the first time it is edited */
+function wkDayEx(d, id){
+  var o = wkDayRec(d); o.x = o.x || {};
+  if(!o.x[id]){ var it = wkDayItems(d, wkDayT(d)).filter(function(q){ return q.id===id; })[0], c = {n:it.n}; for(var i=0;i<it.n;i++) if(it.p["s"+i]) c["s"+i] = it.p["s"+i]; o.x[id] = c; }
+  return o.x[id];
+}
+function wkLim(){ var p = wk().prog; return {lo:p.minS||1, hi:p.maxS||10}; }
+function wkDayHTML(d){
+  var w = wk(), today = todayStr(), T = wkDayT(d), t = w.tpl[T], did = wkFinished().filter(function(s){ return s.date===d; }), act = wkActive(), live = act && act.date===d, past = d<today, L = wkLim(), dw = wkDow(d), its = wkDayItems(d, T), own = its.some(function(i){ return i.own; });
+  var h = '<div class="card wk-card"><div style="display:flex; align-items:center; gap:10px">'+wkBtn('day',addDays(d,-1),'‹','sm','aria-label="היום הקודם"')+'<div style="flex:1; text-align:center"><b style="font-size:18px">יום '+WK_DAYS[dw]+' · <bdi>'+wkDate(d)+'</bdi></b><div class="fr-mac">'+(d===today ? 'היום' : d===addDays(today,1) ? 'מחר' : past ? 'עבר' : '')+'</div></div>'+wkBtn('day',addDays(d,1),'›','sm','aria-label="היום הבא"')+'</div><div class="wk-row">'+wkBtn('dayback','','חזרה ללו״ז','ghost')+'</div></div>';
+  did.forEach(function(s){ h += '<div class="card wk-card done"><div class="kicker">✓ בוצע</div><div class="wk-name">'+esc(s.name)+'</div><div class="fr-mac">'+wkCount(s).d+' סטים · '+wkNum(wkSessVol(s))+' ק״ג נפח</div><div class="wk-row">'+wkBtn('hist',s.id,'לראות ולתקן את הסטים')+'</div></div>'; });
+  if(live) return h+'<div class="card wk-card cur"><div class="wk-name">האימון כבר התחיל</div><div class="fr-mac">את הסטים עורכים מתוך האימון.</div>'+wkBtn('resume','','המשך אימון','primary wk-go')+'</div>';
+  if(past) return h+(did.length ? '' : '<div class="card wk-card"><div class="hint">'+(t ? 'תוכנן: '+esc(t.name)+'. לא נרשם אימון ביום הזה.' : 'היה יום מנוחה.')+'</div></div>');
+  h += '<div class="card wk-card"><div class="section-title">מה עושים ביום הזה?</div>'+[["-","מנוחה"]].concat(Object.keys(w.tpl).sort().map(function(k){ return [k, k+' · '+w.tpl[k].name]; })).map(function(o){ var on = o[0]===(T||"-"); return '<button class="btn'+(on?' primary':'')+'" data-wk="dayset" data-a="'+esc(o[0])+'" aria-pressed="'+on+'" style="width:100%; justify-content:flex-start; min-height:48px; margin-top:8px">'+(on?'✓ ':'')+esc(o[1])+'</button>'; }).join('')+
+    (T!==(w.prog.schedule["d"+dw]||"") ? '<div class="hint" style="margin-top:10px">השינוי הוא רק לתאריך הזה.</div><div class="wk-row">'+wkBtn('dayevery','','לקבוע ככה בכל יום '+WK_DAYS[dw])+'</div>' : '')+
+    (t ? '<label style="display:block; margin-top:14px">להעביר את האימון ליום אחר<select id="wk-mv" style="min-height:46px; font-size:16px; width:100%; margin-top:4px"><option value="">בחר יום…</option>'+(function(){ var o = ''; for(var i=0;i<15;i++){ var q = addDays(today,i); if(q===d || wkFinished().some(function(s){ return s.date===q; }) || (act && act.date===q)) continue; o += '<option value="'+q+'">'+WK_DAYS[wkDow(q)]+' '+wkDate(q)+' · '+(wkDayT(q) ? 'אימון '+esc(wkDayT(q))+' (יתחלפו)' : 'מנוחה')+'</option>'; } return o; })()+'</select></label>' : '')+'</div>';
+  if(!t) return h;
+  if(d===today && !act) h += wkBtn('start',T,did.length ? 'להתחיל עוד אימון' : 'התחל אימון','primary wk-go');
+  h += '<div class="section-title" style="margin:18px 4px 8px">הסטים של האימון הזה</div><div class="hint" style="margin:0 4px 10px">מה שתכתוב כאן יחכה לך באימון. שדה ריק = יופיע המשקל מהפעם הקודמת.</div>';
+  its.forEach(function(it, k){
+    var e = w.ex[it.id], last = wkLast(it.id), sg = last ? '' : e.kg;
+    h += '<div class="card wk-card"><div style="display:flex; align-items:center; gap:10px"><span class="wk-n">'+(k+1)+'</span><span style="flex:1; min-width:0"><b style="display:block">'+esc(e.name)+'</b><span class="fr-mac">יעד <bdi dir="ltr">'+e.lo+'–'+e.hi+'</bdi> חזרות'+(e.hand?' · משקל לכל יד':'')+'</span></span>'+'<span class="pill accent" data-own'+(it.own?'':' style="display:none"')+'>שונה</span>'+'</div>'+
+      '<div style="display:grid; grid-template-columns:52px 1fr 1fr; gap:8px; align-items:center; margin-top:12px"><span></span><span class="fr-mac" style="text-align:center">משקל (ק״ג)</span><span class="fr-mac" style="text-align:center">חזרות</span>';
+    for(var i=0;i<it.n;i++){ var x = wkPl(it.p,i), ls = last ? last.sets[Math.min(i,last.sets.length-1)] : null, f = function(k2, v, ph, m){ return '<input class="fit-in" data-dp="'+esc(it.id)+':'+i+':'+k2+'" inputmode="'+m+'" autocomplete="off" aria-label="'+esc(e.name)+', סט '+(i+1)+', '+(k2==="w"?'משקל':'חזרות')+'" value="'+(v===undefined?'':v)+'" placeholder="'+ph+'" style="width:100%; min-height:46px; font-size:17px; text-align:center">'; };
+      h += '<b>סט '+(i+1)+'</b>'+f('w', x.w===undefined?undefined:wkKg(x.w), ls ? wkKg(ls.w) : sg===undefined ? '' : wkKg(sg), 'decimal')+f('r', x.r, e.lo+'–'+e.hi, 'numeric'); }
+    h += '</div><div class="wk-row">'+wkBtn('dayrm',it.id,'− סט','sm',it.n>L.lo?'':'disabled')+wkBtn('dayadd',it.id,'＋ סט','sm',it.n<L.hi?'':'disabled')+'</div></div>';
+  });
+  h += '<div class="card wk-card" id="wk-own"'+(own?'':' style="display:none"')+'><div class="hint">השינויים בסטים הם רק לתאריך הזה.</div><div class="wk-row">'+wkBtn('dayall','','לשמור לכל אימוני '+esc(T))+wkBtn('dayreset','','לבטל את השינויים','ghost')+'</div></div>';
+  return h;
+}
 function wkNewSession(w, tplId, now){
   var t = w.tpl[tplId]; if(!t) return null;
   var s = {id:toLocalISO(new Date(now))+"_"+fitUid(), tpl:t.id, name:t.name, date:toLocalISO(new Date(now)), start:now, act:now, off:0, ex:[]};
-  t.items.forEach(function(it){ var e = w.ex[it.id]; if(e) s.ex.push({id:e.id, k:wkFreeze(w,e), n:it.sets, sets:{}}); });
+  (w===wk() ? wkDayItems(s.date, tplId) : t.items.filter(function(it){ return w.ex[it.id]; }).map(function(it){ return {id:it.id, n:it.sets, p:it.p||{}}; })).forEach(function(it){
+    var e = w.ex[it.id], q = {id:e.id, k:wkFreeze(w,e), n:it.n, sets:{}}, p = {}; for(var i=0;i<it.n;i++) if(it.p["s"+i]) p["s"+i] = it.p["s"+i];
+    if(Object.keys(p).length) q.p = p; s.ex.push(q);
+  });
   w.sess[s.id] = s;
   return s;
 }
@@ -8001,7 +8044,9 @@ function wkSuggest(s, ei, si){
   var e = s.ex[ei], x = wkSet(e,si), last = wkLast(e.id, s.start), at = function(i){ return last ? last.sets.filter(function(q){ return q.i===i; })[0] || last.sets[last.sets.length-1] : null; };
   var l = at(si), p = si>0 && wkSet(e,si-1).t ? wkSet(e,si-1) : null, w = "", r = "";
   if(l){ w = l.w; r = l.r; } else { var pk = (wk().ex[e.id]||{}).kg; if(pk>=0) w = pk; }
-  if(p){ var lp = at(si-1); if(!l || p.w!==lp.w) w = p.w; if(!l) r = p.r; }
+  var pl = wkPl(e.p,si), pb = wkPl(e.p,si-1); /* written in advance for this workout */
+  if(pl.w!==undefined) w = pl.w; if(pl.r) r = pl.r;
+  if(p){ var lp = at(si-1), ref = pb.w!==undefined ? pb.w : l ? lp.w : undefined; if(ref===undefined ? pl.w===undefined : p.w!==ref) w = p.w; if(!l && !pl.r) r = p.r; }
   return {w:x.w!==undefined ? x.w : w, r:x.r!==undefined ? x.r : r};
 }
 function wkNext(s, ei, si){
@@ -8027,10 +8072,11 @@ function wkRecords(exId){
 }
 function wkWeekStart(d){ return addDays(d, -new Date(d+"T12:00:00").getDay()); }
 function wkWeekSess(ws){ var we = addDays(ws,6); return wkFinished().filter(function(s){ return s.date>=ws && s.date<=we; }); }
-function wkGoal(){ var sc = wk().prog.schedule; return Object.keys(sc).filter(function(k){ return sc[k] && wk().tpl[sc[k]]; }).length; }
+function wkWeekDays(ws){ return [0,1,2,3,4,5,6].map(function(i){ return addDays(ws||wkWeekStart(todayStr()), i); }); }
+function wkGoal(){ return wkWeekDays().filter(wkDayT).length; }
 function wkMuscles(list){ var out = {}; list.forEach(function(s){ s.ex.forEach(function(e){ var d = wkDoneSets(e); if(!d.length) return; var m = wkInfo(e).m, o = out[m] = out[m] || {sets:0, vol:0}; o.sets += d.length; o.vol += wkVol(d); }); }); return out; }
-function wkPlanMuscles(){ var w = wk(), out = {}; Object.keys(w.prog.schedule).forEach(function(k){ var t = w.tpl[w.prog.schedule[k]]; if(t) t.items.forEach(function(i){ var e = w.ex[i.id]; if(e) out[e.m] = (out[e.m]||0)+i.sets; }); }); return out; }
-function wkTplInfo(t){ var w = wk(), n = 0, sec = w.prog.warm*60; t.items.forEach(function(i){ var e = w.ex[i.id]; if(e){ n += i.sets; sec += i.sets*(40+e.rest); } }); return {sets:n, min:t.est && t.est.n===n ? t.est.min : Math.round(sec/60)}; }
+function wkPlanMuscles(ws){ var w = wk(), out = {}; wkWeekDays(ws).forEach(function(d){ wkDayItems(d, wkDayT(d)).forEach(function(i){ var m = w.ex[i.id].m; out[m] = (out[m]||0)+i.n; }); }); return out; }
+function wkTplInfo(t, d){ var w = wk(), n = 0, sec = w.prog.warm*60; wkDayItems(d, t.id).forEach(function(i){ n += i.n; sec += i.n*(40+w.ex[i.id].rest); }); return {sets:n, min:t.est && t.est.n===n ? t.est.min : Math.round(sec/60)}; }
 
 /* ---- small view helpers ---- */
 function wkNum(x){ return Math.round(x).toLocaleString("en-US"); }
@@ -8061,10 +8107,10 @@ function wkLine(pts, unit){
 function wkTrainHTML(){
   if(wkDraft) return wkEditHTML();
   var s = wkActive();
-  return s && wkView!=="home" ? wkSessionHTML(s) : wkHomeHTML(s);
+  return s && wkView!=="home" ? wkSessionHTML(s) : wkDay ? wkDayHTML(wkDay) : wkHomeHTML(s);
 }
 function wkHomeHTML(act){
-  var w = wk(), today = todayStr(), dow = new Date(today+"T12:00:00").getDay(), ws = wkWeekStart(today), sc = w.prog.schedule, tId = sc["d"+dow], t = w.tpl[tId], h = '';
+  var w = wk(), today = todayStr(), dow = new Date(today+"T12:00:00").getDay(), ws = addDays(wkWeekStart(today), 7*wkHomeWk), t = w.tpl[wkDayT(today)], h = '';
   var doneToday = wkFinished().filter(function(s){ return s.date===today; }).pop();
   if(act){
     var c = wkCount(act);
@@ -8072,15 +8118,14 @@ function wkHomeHTML(act){
   } else if(doneToday){
     h += '<div class="card wk-card done"><div class="kicker">✓ התאמנת היום</div><div class="wk-name" style="margin-top:4px">'+esc(doneToday.name)+'</div><div class="fr-mac">'+wkFmt(wkElapsed(doneToday))+' · '+wkCount(doneToday).d+' סטים · '+wkNum(wkSessVol(doneToday))+' ק״ג נפח</div><div class="wk-row">'+wkBtn('hist',doneToday.id,'סיכום והשוואה')+'</div></div>';
   } else if(t){
-    var inf = wkTplInfo(t);
-    h += '<div class="card wk-card cur"><div class="kicker">האימון של היום · '+esc(t.id.length<3 ? t.id : '')+'</div><div class="wk-name" style="margin-top:4px; font-size:20px">'+esc(t.name)+'</div><div class="fr-mac">'+t.items.length+' תרגילים · '+inf.sets+' סטים · בערך '+inf.min+' דק׳ (יעד '+w.prog.target+')</div>'+wkBtn('start',t.id,'התחל אימון','primary wk-go')+'</div>';
+    var inf = wkTplInfo(t, today);
+    h += '<div class="card wk-card cur"><div class="kicker">האימון של היום · '+esc(t.id.length<3 ? t.id : '')+'</div><div class="wk-name" style="margin-top:4px; font-size:20px">'+esc(t.name)+'</div><div class="fr-mac">'+t.items.length+' תרגילים · '+inf.sets+' סטים · בערך '+inf.min+' דק׳ (יעד '+w.prog.target+')</div>'+wkBtn('start',t.id,'התחל אימון','primary wk-go')+'<div class="wk-row">'+wkBtn('day',today,'לערוך את הסטים של היום')+'</div></div>';
   } else h += '<div class="card wk-card"><div class="wk-name">היום מנוחה</div><div class="fr-mac">השריר נבנה גם בימים האלה. אפשר לבחור אימון אחר למטה.</div></div>';
-  h += '<div class="card wk-card"><div class="section-title">השבוע שלי</div>';
-  for(var i=0;i<7;i++){
-    var d = addDays(ws,i), x = w.tpl[sc["d"+i]], did = wkFinished().filter(function(s){ return s.date===d; });
-    h += '<details class="wk-day'+(i===dow?' today':'')+'"><summary><span class="d">'+WK_DAYS[i]+'</span><span class="w">'+(x ? esc(x.name) : '<span style="color:var(--ink-400)">מנוחה</span>')+'</span>'+(did.length ? '<span class="pill good">✓ בוצע</span>' : i===dow ? '<span class="pill accent">היום</span>' : '')+'</summary>'+
-      (x ? '<ol>'+x.items.map(function(it){ var e = w.ex[it.id]; return e ? '<li>'+esc(e.name)+' · <bdi dir="ltr">'+it.sets+' × '+e.lo+'–'+e.hi+'</bdi></li>' : ''; }).join('')+'</ol>' : '<div class="hint" style="margin:0 0 10px">אין אימון מתוכנן ביום הזה.</div>')+'</details>';
-  }
+  h += '<div class="card wk-card"><div style="display:flex; align-items:center; gap:10px">'+wkBtn('homewk',-1,'‹','sm','aria-label="שבוע קודם"')+'<div style="flex:1; text-align:center"><b>הלו״ז שלי</b><div class="fr-mac">'+(wkHomeWk===0 ? 'השבוע' : wkHomeWk===1 ? 'שבוע הבא' : wkHomeWk===-1 ? 'שבוע שעבר' : '')+' <bdi dir="ltr">'+wkDate(ws)+' – '+wkDate(addDays(ws,6))+'</bdi></div></div>'+wkBtn('homewk',1,'›','sm','aria-label="שבוע הבא"')+'</div><div class="hint" style="margin:8px 0">לחץ על יום כדי לבחור אימון ולערוך את הסטים.</div>';
+  wkWeekDays(ws).forEach(function(d, i){
+    var x = w.tpl[wkDayT(d)], did = wkFinished().filter(function(s){ return s.date===d; }), o = w.day[d], n = x ? wkDayItems(d, x.id).reduce(function(a,q){ return a+q.n; }, 0) : 0;
+    h += '<button class="wk-day'+(d===today?' today':'')+'" data-wk="day" data-a="'+d+'" style="display:flex; align-items:center; gap:10px; width:100%; min-height:54px; background:transparent; border-width:1px 0 0; border-style:solid; border-color:var(--line); color:inherit; font:inherit; text-align:start; cursor:pointer"><span class="d">'+WK_DAYS[i]+'<br><bdi class="fr-mac" style="font-weight:400">'+wkDate(d)+'</bdi></span><span class="w">'+(did.length ? esc(did[did.length-1].name) : x ? '<b>'+esc(x.id)+'</b> · '+esc(x.name)+'<br><span class="fr-mac">'+n+' סטים'+(o ? ' · שינית' : '')+'</span>' : '<span style="color:var(--ink-400)">מנוחה</span>')+'</span>'+(did.length ? '<span class="pill good">✓ בוצע</span>' : d===today ? '<span class="pill accent">היום</span>' : '')+'<span aria-hidden="true" style="color:var(--ink-400)">›</span></button>';
+  });
   h += '</div>';
   if(!act) h += '<div class="card wk-card"><div class="section-title">להתחיל אימון אחר</div>'+Object.keys(w.tpl).sort().map(function(k){ return '<div class="wk-row" style="margin-top:8px">'+wkBtn('start',k,(k.length<3 ? '<b>'+esc(k)+'</b> ' : '')+esc(w.tpl[k].name))+'</div>'; }).join('')+'</div>';
   return h+'<div class="wk-row">'+wkBtn('edit','','✏️ עריכת התוכנית')+wkBtn('old','','האימונים הקודמים שלי','ghost')+'</div>';
@@ -8172,7 +8217,7 @@ function wkCarry(from, to){
   var a = from && from.fit && from.fit.wk; if(!a) return to;
   if(!to.fit){ to.fit = from.fit; return to; }
   var b = to.fit.wk = to.fit.wk || {};
-  ["snap","sess","circ"].forEach(function(k){ if(!b[k]) b[k] = {}; Object.keys(a[k]||{}).forEach(function(id){ if(!b[k][id]) b[k][id] = a[k][id]; }); });
+  ["snap","sess","circ","day"].forEach(function(k){ if(!b[k]) b[k] = {}; Object.keys(a[k]||{}).forEach(function(id){ if(!b[k][id]) b[k][id] = a[k][id]; }); });
   return to;
 }
 /* a render replaces the inputs: put the focus and the caret back where they were */
@@ -8218,7 +8263,7 @@ function wkExHTML(){
   return h;
 }
 function wkMusHTML(){
-  var ws = addDays(wkWeekStart(todayStr()), -7*wkWeek), m = wkMuscles(wkWeekSess(ws)), pm = wkMuscles(wkWeekSess(addDays(ws,-7))), plan = wkPlanMuscles(), keys = Object.keys(WK_MUS).filter(function(k){ return m[k] || plan[k]; }), max = Math.max.apply(null, keys.map(function(k){ return Math.max(plan[k]||0, m[k]?m[k].sets:0); }).concat([1]));
+  var ws = addDays(wkWeekStart(todayStr()), -7*wkWeek), m = wkMuscles(wkWeekSess(ws)), pm = wkMuscles(wkWeekSess(addDays(ws,-7))), plan = wkPlanMuscles(ws), keys = Object.keys(WK_MUS).filter(function(k){ return m[k] || plan[k]; }), max = Math.max.apply(null, keys.map(function(k){ return Math.max(plan[k]||0, m[k]?m[k].sets:0); }).concat([1]));
   return '<div class="card wk-card"><div style="display:flex; align-items:center; justify-content:space-between">'+wkBtn('week',1,'→','','aria-label="שבוע קודם"')+'<b>'+(wkWeek ? 'שבוע ' : 'השבוע, ')+wkDate(ws)+'–'+wkDate(addDays(ws,6))+'</b>'+wkBtn('week',-1,'←','','aria-label="שבוע הבא"'+(wkWeek?'':' disabled'))+'</div>'+
     keys.map(function(k){ var x = m[k] || {sets:0, vol:0}, p = pm[k]; return '<div class="wk-mus"><div class="l"><b>'+WK_MUS[k]+'</b><span><b>'+x.sets+'</b> מתוך '+(plan[k]||0)+' סטים</span></div><div class="wk-hbar"><div style="width:'+(100*x.sets/max)+'%"></div></div><div class="fr-mac">נפח '+wkNum(x.vol)+' ק״ג'+(p && wkWeek ? ' · לעומת שבוע קודם: '+wkDelta(x.vol-p.vol,'ק״ג') : '')+'</div></div>'; }).join('')+
     '<div class="hint" style="margin-top:12px">נפח = משקל × חזרות בכל הסטים שסומנו. נספר רק השריר העיקרי של כל תרגיל.</div></div>';
@@ -8301,9 +8346,21 @@ function wkShow(){ /* the current exercise in view, and its main button above th
 }
 function wkAct(a, arg){
   var w = wk(), s = wkActive(), D = wkDraft, t = D && D.tpl[wkEdTpl], p;
-  if(a==="start"){ if(!s){ s = wkNewSession(w, arg, Date.now()); wkCur = null; scheduleSave(); } wkView = ""; fitRerender(); window.scrollTo(0,0); return; }
+  if(a==="start"){ if(!s){ s = wkNewSession(w, arg, Date.now()); wkCur = null; scheduleSave(); } wkView = ""; wkDay = null; fitRerender(); window.scrollTo(0,0); return; }
   if(a==="resume"){ if(s){ wkTouch(s); wkCur = null; scheduleSave(); } wkView = ""; fitRerender(); wkShow(); return; }
-  if(a==="home"){ wkView = "home"; fitRerender(); window.scrollTo(0,0); return; }
+  if(a==="day"){ wkDay = arg; if(s) wkView = "home"; fitRerender(); window.scrollTo(0,0); return; }
+  if(a==="dayback"){ wkDay = null; fitRerender(); window.scrollTo(0,0); return; }
+  if(a==="homewk"){ wkHomeWk = Math.max(-12, Math.min(12, wkHomeWk+(+arg))); fitRerender(); return; }
+  if(a==="dayset"){ wkDayRec(wkDay).t = arg; wkDayClean(wkDay); scheduleSave(); fitRerender(); return; }
+  if(a==="dayevery"){ var dk = "d"+wkDow(wkDay), nt = wkDayT(wkDay); w.prog.schedule[dk] = nt; w.prog.rev = (w.prog.rev||0)+1; wkDayClean(wkDay); scheduleSave(); toast("נקבע לכל יום "+WK_DAYS[wkDow(wkDay)]); fitRerender(); return; }
+  if(a==="dayadd" || a==="dayrm"){ p = wkDayEx(wkDay, arg); var lm = wkLim(); if(a==="dayadd"){ if(p.n<lm.hi){ if(p["s"+(p.n-1)]) p["s"+p.n] = p["s"+(p.n-1)]; p.n++; } } else if(p.n>lm.lo){ p.n--; delete p["s"+p.n]; } scheduleSave(); fitRerender(); return; }
+  if(a==="dayreset"){ delete wkDayRec(wkDay).x; wkDayClean(wkDay); scheduleSave(); fitRerender(); return; }
+  if(a==="dayall"){
+    var tp = w.tpl[wkDayT(wkDay)], ox = wkDayRec(wkDay).x||{};
+    tp.items.forEach(function(it){ var o = ox[it.id]; if(!o) return; it.sets = o.n; var pp = {}; for(var i=0;i<o.n;i++) if(o["s"+i]) pp["s"+i] = o["s"+i]; if(Object.keys(pp).length) it.p = pp; else delete it.p; });
+    tp.rev = (tp.rev||0)+1; delete wkDayRec(wkDay).x; wkDayClean(wkDay); scheduleSave(); toast("נשמר לכל אימוני "+tp.id); fitRerender(); return;
+  }
+  if(a==="home"){ wkDay = null; wkView = "home"; fitRerender(); window.scrollTo(0,0); return; }
   if(a==="old"){ fitTab = "work"; fitRerender(); window.scrollTo(0,0); return; }
   if(a==="warm"){ wkTouch(s); wkSetRest(w.prog.warm*60, 'חימום'); scheduleSave(); fitRerender(); wkShow(); return; }
   if(a==="pick"){ p = +arg; if(wkCur.e===p) return; var n = wkNext(s,p,-1); wkGo(n && n.e===p ? n : {e:p, s:-1}, s); fitRerender(); return; }
@@ -8360,6 +8417,19 @@ function wireWk(app){
   on('#wk-exsel', function(v){ wkExSel = v; });
   on('#wk-site', function(v){ wkSite = v; });
   on('#wk-addsel', function(v){ if(!v) return; if(v==="+"){ v = fitUid(); wkDraft.ex[v] = {id:v, name:"", en:"", m:"other", lo:8, hi:12, rest:90, url:"", rev:0, fresh:1}; } wkDraft.tpl[wkEdTpl].items.push({id:v, sets:3}); });
+  var mv = root.querySelector('#wk-mv'); if(mv) mv.onchange = function(){ /* the two dates change places, with their sets */
+    var to = mv.value, from = wkDay, w = wk(); if(!to) return;
+    var A = {t:wkDayT(from)||"-", x:(w.day[from]||{}).x}, B = {t:wkDayT(to)||"-", x:(w.day[to]||{}).x}, set = function(d, o){ w.day[d] = {t:o.t}; if(o.x) w.day[d].x = o.x; wkDayClean(d); };
+    set(to, A); set(from, B); wkDay = to; wkHomeWk = Math.round((new Date(wkWeekStart(to)+"T12:00:00")-new Date(wkWeekStart(todayStr())+"T12:00:00"))/6048e5);
+    scheduleSave(); toast("האימון עבר ליום "+WK_DAYS[wkDow(to)]+" "+wkDate(to)); fitRerender(); window.scrollTo(0,0);
+  };
+  root.querySelectorAll('[data-dp]').forEach(function(i){ i.onfocus = function(){ i.select(); }; i.onchange = function(){
+    var q = i.getAttribute('data-dp').split(':'), v = i.value.trim().replace(',', '.'), ww = q[2]==="w", fresh = !((wk().day[wkDay]||{}).x||{})[q[0]];
+    if(v && (!/^\d+(\.\d+)?$/.test(v) || +v>(ww?1000:200) || (!ww && +v<1))){ toast("ערך לא תקין"); i.value = ""; v = ""; }
+    var p = wkDayEx(wkDay, q[0]), x = wkPl(p, +q[1]); if(v) x[q[2]] = ww ? Math.round(+v*100)/100 : Math.round(+v); else delete x[q[2]];
+    if(x.w===undefined && x.r===undefined) delete p["s"+q[1]]; else p["s"+q[1]] = (x.w===undefined?"":x.w)+"|"+(x.r===undefined?"":x.r);
+    scheduleSave(); if(fresh){ i.closest('.card').querySelector('[data-own]').style.display = ''; root.querySelector('#wk-own').style.display = ''; } /* no redraw here: it would swallow the tap that ended the typing */
+  }; });
   root.querySelectorAll('[data-fix]').forEach(function(i){ i.onfocus = function(){ i.select(); }; i.onchange = function(){
     var p = i.getAttribute('data-fix').split(':'), s = wk().sess[wkOpen], e = s && s.ex[+p[1]], k = p[0], v = i.value.trim().replace(',', '.'); if(!e) return;
     var x = wkSet(e, +p[2]);
