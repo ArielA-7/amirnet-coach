@@ -4712,8 +4712,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.66";
-var BUILD_ID = "20261230153757";
+var APP_VERSION = "1.67";
+var BUILD_ID = "20261231212227";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7925,6 +7925,20 @@ function workoutHTML(){
      circ {date: {site: cm}}      body circumferences. Body weight stays in f.bw, shared with the food tab
    ex, tpl and prog carry rev, and merge3 keeps the higher one whole. */
 var WK_SEED = {"id":"upper-arms-shoulders-1","ex":{"ez_bar_curl":{"id":"ez_bar_curl","name":"מוט W","en":"EZ Bar Curl","m":"biceps","lo":8,"hi":12,"rest":90,"url":"https://www.tiktok.com/@a.mfit/video/7270839377658465569","rev":0},"incline_curl":{"id":"incline_curl","name":"משקולות בכיסא בשיפוע","en":"Incline Dumbbell Curl","m":"biceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@quanbfit/video/7544903574887664909","rev":0},"hammer_curl":{"id":"hammer_curl","name":"פטישים","en":"Hammer Curl","m":"biceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@kiandeehanfitness/video/7685577714849369365","rev":0},"lat_pulldown":{"id":"lat_pulldown","name":"פולי עליון במוט באחיזה רחבה","en":"Wide Grip Lat Pulldown","m":"back","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@deltabolic/video/7668819778538081553","rev":0},"machine_row":{"id":"machine_row","name":"חתירה במכונה","en":"Machine Row","m":"back","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@tylerpath/video/7471444364288380206","rev":0},"reverse_pec_deck":{"id":"reverse_pec_deck","name":"פרפר הפוך במכונה","en":"Reverse Pec Deck","m":"rear_delts","lo":12,"hi":15,"rest":90,"url":"https://www.tiktok.com/@petermiljak/video/7222056950404549893","rev":0},"triceps_pushdown":{"id":"triceps_pushdown","name":"פשיטת מרפקים בפולי עם מוט ישר","en":"Straight Bar Triceps Pushdown","m":"triceps","lo":8,"hi":12,"rest":90,"url":"https://www.tiktok.com/@tylerpath/video/7482066322642259243","rev":0},"overhead_extension":{"id":"overhead_extension","name":"פשיטה מעל הראש עם משקולת","en":"Overhead Dumbbell Extension","m":"triceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@deltabolic/video/7479964650256239877","rev":0},"pec_deck":{"id":"pec_deck","name":"פרפר במכונה","en":"Pec Deck","m":"chest","lo":12,"hi":15,"rest":90,"url":"https://www.tiktok.com/@harleyalexander.fit/video/7662422858571812118","rev":0},"incline_chest_press":{"id":"incline_chest_press","name":"לחיצת חזה במכונה בשיפוע חיובי","en":"Incline Machine Chest Press","m":"chest","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@goldsgymoc/video/7622396003978661134","rev":0},"shoulder_press":{"id":"shoulder_press","name":"לחיצת כתפיים עם משקולות בישיבה","en":"Seated Dumbbell Shoulder Press","m":"shoulders","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@petermiljak/video/7221684084676857094","rev":0},"lateral_raise":{"id":"lateral_raise","name":"הרחקת כתפיים לצדדים","en":"Dumbbell Lateral Raise","m":"side_delts","lo":12,"hi":15,"rest":75,"url":"https://www.tiktok.com/@deltabolic/video/7570556618874604818","rev":0},"upright_row":{"id":"upright_row","name":"הרמת מוט לסנטר","en":"Barbell Upright Row","m":"shoulders_traps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@petermiljak/video/7177172516996140293","rev":0}},"tpl":{"A":{"id":"A","name":"יד קדמית, גב וכתף אחורית","items":[{"id":"ez_bar_curl","sets":3},{"id":"incline_curl","sets":3},{"id":"hammer_curl","sets":2},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":3},{"id":"reverse_pec_deck","sets":2}],"rev":0},"B":{"id":"B","name":"יד אחורית, חזה וכתפיים","items":[{"id":"triceps_pushdown","sets":4},{"id":"overhead_extension","sets":4},{"id":"pec_deck","sets":2},{"id":"incline_chest_press","sets":2},{"id":"shoulder_press","sets":2},{"id":"lateral_raise","sets":3}],"rev":0},"C":{"id":"C","name":"יד קדמית, גב, כתפיים וטרפזים","items":[{"id":"ez_bar_curl","sets":3},{"id":"incline_curl","sets":3},{"id":"hammer_curl","sets":2},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":1},{"id":"reverse_pec_deck","sets":2},{"id":"upright_row","sets":2}],"rev":0}},"prog":{"name":"Upper Body - Arms & Shoulders","schedule":{"d0":"A","d1":"B","d2":"","d3":"C","d4":"B","d5":"","d6":""},"target":60,"warm":5,"rev":0}};
+/* the program from 31.12.2026 (Push Pull): replaces the days and workouts once; exercises that were already there keep their id, so their history and videos stay */
+var WK_PLAN2 = {"id":"push-pull-2","ex":{"ez_bar_curl":{"id":"ez_bar_curl","name":"כפיפת מרפקים במוט W","en":"EZ Bar Curl","m":"biceps","lo":8,"hi":12,"rest":90,"kg":25},"lat_pulldown":{"id":"lat_pulldown","name":"פולי עליון במוט ישר באחיזה רחבה","en":"Wide Grip Lat Pulldown","m":"back","lo":8,"hi":12,"rest":120,"kg":30,"est":1},"machine_row":{"id":"machine_row","name":"חתירה במכונה","en":"Seated Machine Row","m":"back","lo":8,"hi":12,"rest":120,"kg":25,"est":1},"hammer_curl":{"id":"hammer_curl","name":"פטישים במשקולות","en":"Dumbbell Hammer Curl","m":"biceps","lo":10,"hi":15,"rest":90,"kg":8,"hand":1},"overhead_cable_extension":{"id":"overhead_cable_extension","name":"פשיטת מרפקים בכבל עם חבל מעל הראש","en":"Overhead Cable Triceps Extension","m":"triceps","lo":10,"hi":15,"rest":90,"kg":7.5,"est":1},"incline_chest_press":{"id":"incline_chest_press","name":"לחיצת חזה בשיפוע חיובי במכונה","en":"Incline Machine Chest Press","m":"chest","lo":8,"hi":12,"rest":120,"kg":15,"est":1},"shoulder_press":{"id":"shoulder_press","name":"לחיצת כתפיים במשקולות","en":"Seated Dumbbell Shoulder Press","m":"shoulders","lo":8,"hi":12,"rest":120,"kg":6,"est":1,"hand":1},"pec_deck":{"id":"pec_deck","name":"פרפר במכונה","en":"Pec Deck Fly","m":"chest","lo":10,"hi":15,"rest":90,"kg":15,"est":1},"lateral_raise":{"id":"lateral_raise","name":"הרחקת כתפיים לצדדים במשקולות","en":"Dumbbell Lateral Raise","m":"side_delts","lo":12,"hi":20,"rest":75,"kg":3,"est":1,"hand":1},"reverse_pec_deck":{"id":"reverse_pec_deck","name":"פרפר הפוך במכונה","en":"Reverse Pec Deck Fly","m":"rear_delts","lo":12,"hi":20,"rest":75,"kg":10,"est":1},"triceps_pushdown":{"id":"triceps_pushdown","name":"פשיטת מרפקים בכבל עם מוט ישר","en":"Straight Bar Triceps Pushdown","m":"triceps","lo":10,"hi":15,"rest":90,"kg":21}},"tpl":{"A":{"id":"A","name":"יד קדמית וגב","items":[{"id":"ez_bar_curl","sets":3},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":3},{"id":"hammer_curl","sets":2}],"est":{"n":11,"min":40}},"B":{"id":"B","name":"יד אחורית, חזה וכתפיים","items":[{"id":"overhead_cable_extension","sets":2},{"id":"incline_chest_press","sets":3},{"id":"shoulder_press","sets":2},{"id":"pec_deck","sets":2},{"id":"lateral_raise","sets":2},{"id":"reverse_pec_deck","sets":2},{"id":"triceps_pushdown","sets":3}],"est":{"n":16,"min":55}}},"prog":{"name":"Push Pull - Upper Body","schedule":{"d0":"B","d1":"","d2":"A","d3":"B","d4":"","d5":"","d6":"A"},"target":60,"warm":5,"minS":2,"maxS":3,"rir":2}};
+function wkApplyPlan(w, P){
+  if(w.seeded[P.id]){ /* a workout of the old program that a stale device brought back */
+    var gone = Object.keys(w.tpl).filter(function(k){ return !P.tpl[k]; }); gone.forEach(function(k){ delete w.tpl[k]; });
+    return gone.length>0;
+  }
+  var up = function(old, v){ var n = Object.assign({}, old||{}, JSON.parse(JSON.stringify(v))); n.rev = Math.max((old && old.rev)||0, 999)+1; return n; }; /* above any edit of the old program that another device may still send */
+  Object.keys(P.ex).forEach(function(k){ var n = up(w.ex[k], P.ex[k]); ["est","hand"].forEach(function(q){ if(!P.ex[k][q]) delete n[q]; }); if(n.url===undefined) n.url = ""; w.ex[k] = n; });
+  Object.keys(w.tpl).forEach(function(k){ if(!P.tpl[k]) delete w.tpl[k]; });
+  Object.keys(P.tpl).forEach(function(k){ w.tpl[k] = up(w.tpl[k], P.tpl[k]); });
+  w.prog = up(w.prog, P.prog); w.seeded[P.id] = 1;
+  return true;
+}
 var WK_MUS = {biceps:"יד קדמית", triceps:"יד אחורית", back:"גב", chest:"חזה", shoulders:"כתפיים", side_delts:"כתף אמצעית", rear_delts:"כתף אחורית", shoulders_traps:"כתפיים וטרפזים", legs:"רגליים", core:"בטן", other:"אחר"};
 var WK_SITES = [["arm","זרוע (מכווצת)"],["forearm","אמה"],["shoulders","היקף כתפיים"],["chest","חזה"],["waist","מותניים"]];
 var WK_DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
@@ -7986,7 +8000,7 @@ function wkNewSession(w, tplId, now){
 function wkSuggest(s, ei, si){
   var e = s.ex[ei], x = wkSet(e,si), last = wkLast(e.id, s.start), at = function(i){ return last ? last.sets.filter(function(q){ return q.i===i; })[0] || last.sets[last.sets.length-1] : null; };
   var l = at(si), p = si>0 && wkSet(e,si-1).t ? wkSet(e,si-1) : null, w = "", r = "";
-  if(l){ w = l.w; r = l.r; }
+  if(l){ w = l.w; r = l.r; } else { var pk = (wk().ex[e.id]||{}).kg; if(pk>=0) w = pk; }
   if(p){ var lp = at(si-1); if(!l || p.w!==lp.w) w = p.w; if(!l) r = p.r; }
   return {w:x.w!==undefined ? x.w : w, r:x.r!==undefined ? x.r : r};
 }
@@ -8016,7 +8030,7 @@ function wkWeekSess(ws){ var we = addDays(ws,6); return wkFinished().filter(func
 function wkGoal(){ var sc = wk().prog.schedule; return Object.keys(sc).filter(function(k){ return sc[k] && wk().tpl[sc[k]]; }).length; }
 function wkMuscles(list){ var out = {}; list.forEach(function(s){ s.ex.forEach(function(e){ var d = wkDoneSets(e); if(!d.length) return; var m = wkInfo(e).m, o = out[m] = out[m] || {sets:0, vol:0}; o.sets += d.length; o.vol += wkVol(d); }); }); return out; }
 function wkPlanMuscles(){ var w = wk(), out = {}; Object.keys(w.prog.schedule).forEach(function(k){ var t = w.tpl[w.prog.schedule[k]]; if(t) t.items.forEach(function(i){ var e = w.ex[i.id]; if(e) out[e.m] = (out[e.m]||0)+i.sets; }); }); return out; }
-function wkTplInfo(t){ var w = wk(), n = 0, sec = w.prog.warm*60; t.items.forEach(function(i){ var e = w.ex[i.id]; if(e){ n += i.sets; sec += i.sets*(40+e.rest); } }); return {sets:n, min:Math.round(sec/60)}; }
+function wkTplInfo(t){ var w = wk(), n = 0, sec = w.prog.warm*60; t.items.forEach(function(i){ var e = w.ex[i.id]; if(e){ n += i.sets; sec += i.sets*(40+e.rest); } }); return {sets:n, min:t.est && t.est.n===n ? t.est.min : Math.round(sec/60)}; }
 
 /* ---- small view helpers ---- */
 function wkNum(x){ return Math.round(x).toLocaleString("en-US"); }
@@ -8071,6 +8085,10 @@ function wkHomeHTML(act){
   if(!act) h += '<div class="card wk-card"><div class="section-title">להתחיל אימון אחר</div>'+Object.keys(w.tpl).sort().map(function(k){ return '<div class="wk-row" style="margin-top:8px">'+wkBtn('start',k,(k.length<3 ? '<b>'+esc(k)+'</b> ' : '')+esc(w.tpl[k].name))+'</div>'; }).join('')+'</div>';
   return h+'<div class="wk-row">'+wkBtn('edit','','✏️ עריכת התוכנית')+wkBtn('old','','האימונים הקודמים שלי','ghost')+'</div>';
 }
+function wkPlanKg(x, last){
+  if(!x || !(x.kg>=0)) return ''; if(last && !x.hand) return '';
+  return '<div class="wk-meta" style="margin-top:4px"><span>'+(last ? 'המשקל הוא לכל יד' : 'משקל התחלה: <b><bdi>'+wkKg(x.kg)+' ק״ג</bdi></b>'+(x.hand?' לכל יד':'')+(x.est?' (משוער, לכוון בסט הראשון)':''))+'</span></div>';
+}
 function wkSessionHTML(s){
   var w = wk(), c = wkCount(s), warm = w.prog.warm;
   if(!wkCur || wkCur.id!==s.id || !s.ex[wkCur.e]){ var n = wkNext(s,-1,-1); wkCur = n ? {id:s.id, e:n.e, s:n.s} : {id:s.id, e:-1, s:-1}; }
@@ -8081,15 +8099,16 @@ function wkSessionHTML(s){
     var d = wkDoneSets(e), cur = wkCur.e===ei, full = d.length===e.n, last = wkLast(e.id, s.start), I = wkInfo(e), url = wkUrl((w.ex[e.id]||{}).url);
     h += '<div class="card wk-card'+(cur?' cur':'')+(full?' done':'')+'" id="wk-ex-'+ei+'"><button class="wk-head" data-wk="pick" data-a="'+ei+'" aria-expanded="'+cur+'"><span class="wk-n">'+(full?'✓':ei+1)+'</span><span style="flex:1; min-width:0"><span class="wk-name" style="display:block">'+esc(I.name)+'</span><span class="wk-en" style="display:block">'+esc(I.en)+'</span></span><span class="pill '+(full?'good':'flat')+'"><bdi dir="ltr">'+d.length+'/'+e.n+'</bdi></span></button>'+
       '<div class="wk-meta"><span>יעד: <b><bdi dir="ltr">'+e.n+' × '+I.lo+'–'+I.hi+'</bdi></b></span><span>מנוחה: <b>'+I.rest+' שנ׳</b></span></div>'+
-      '<div class="wk-meta" style="margin-top:4px"><span>'+(last ? 'פעם קודמת ('+wkDate(last.s.date)+'): '+last.sets.map(wkPair).join(' · ') : 'פעם ראשונה בתרגיל הזה')+'</span></div>';
+      '<div class="wk-meta" style="margin-top:4px"><span>'+(last ? 'פעם קודמת ('+wkDate(last.s.date)+'): '+last.sets.map(wkPair).join(' · ') : 'פעם ראשונה בתרגיל הזה')+'</span></div>'+wkPlanKg(w.ex[e.id], last)+(w.prog.rir && cur ? '<div class="wk-meta" style="margin-top:4px"><span>עוצרים כשנשארות עוד '+w.prog.rir+' חזרות בכוח</span></div>' : '');
     if(cur){
       if(last && !d.length && last.sets.length>=e.n && last.sets.every(function(x){ return x.r>=I.hi; })) h += '<div class="pill good" style="margin-top:8px">בפעם הקודמת הגעת ל־'+I.hi+' בכל הסטים. אפשר לנסות יותר משקל</div>';
       h += '<div class="wk-sets">';
       for(var i=0;i<e.n;i++){ var x = wkSet(e,i); h += '<button class="wk-set'+(x.t?' ok':'')+(wkCur.s===i?' on':'')+'" data-wk="set" data-a="'+ei+':'+i+'">סט '+(i+1)+(x.t?' ✓<br>'+wkPair(x):'')+'</button>'; }
       h += '</div>';
+      if(w.prog.maxS) h += '<div class="wk-row">'+wkBtn('setrm',ei,'− סט','sm', (e.n>w.prog.minS && !wkSet(e,e.n-1).t ? '' : 'disabled'))+wkBtn('setadd',ei,'＋ סט','sm', (e.n<w.prog.maxS ? '' : 'disabled'))+'</div>';
       if(wkCur.s>=0){
-        var v = wkSuggest(s, ei, wkCur.s), isDone = !!wkSet(e,wkCur.s).t;
-        h += '<div class="wk-ent"><label for="wk-w">משקל (ק״ג)<div class="wk-step"><button data-wk="step" data-a="w:2.5" aria-label="עוד 2.5 קילו">+</button><input type="text" id="wk-w" inputmode="decimal" autocomplete="off" value="'+(v.w===""?'':wkKg(v.w))+'"><button data-wk="step" data-a="w:-2.5" aria-label="פחות 2.5 קילו">−</button></div></label>'+
+        var v = wkSuggest(s, ei, wkCur.s), isDone = !!wkSet(e,wkCur.s).t, stp = (w.ex[e.id]||{}).hand ? 1 : 2.5;
+        h += '<div class="wk-ent"><label for="wk-w">משקל (ק״ג)<div class="wk-step"><button data-wk="step" data-a="w:'+stp+'" aria-label="עוד '+stp+' קילו">+</button><input type="text" id="wk-w" inputmode="decimal" autocomplete="off" value="'+(v.w===""?'':wkKg(v.w))+'"><button data-wk="step" data-a="w:-'+stp+'" aria-label="פחות '+stp+' קילו">−</button></div></label>'+
           '<label for="wk-r">חזרות<div class="wk-step"><button data-wk="step" data-a="r:1" aria-label="עוד חזרה">+</button><input type="text" id="wk-r" inputmode="numeric" autocomplete="off" placeholder="'+I.lo+'–'+I.hi+'" value="'+v.r+'"><button data-wk="step" data-a="r:-1" aria-label="פחות חזרה">−</button></div></label></div>'+
           (isDone ? '<div class="wk-row">'+wkBtn('undo','','בטל סימון')+wkBtn('fwd','','שמור והמשך','primary')+'</div>' : wkBtn('done','','✓ סיימתי סט '+(wkCur.s+1),'primary wk-go'));
       }
@@ -8110,7 +8129,7 @@ function wkEditHTML(){
   t.items.forEach(function(it, i){
     var e = D.ex[it.id]; if(!e) return; var p = 'ex.'+e.id+'.';
     h += '<div class="card wk-card"><div style="display:flex; align-items:center; gap:6px"><span class="wk-n">'+(i+1)+'</span><b style="flex:1; min-width:0">'+esc(e.name)+'</b>'+wkBtn('up',i,'↑','sm','aria-label="הזז למעלה"'+(i?'':' disabled'))+wkBtn('down',i,'↓','sm','aria-label="הזז למטה"'+(i<t.items.length-1?'':' disabled'))+wkBtn('rm',i,'🗑','sm','aria-label="הסר מהאימון"')+'</div>'+
-      '<div class="g"><label>סטים'+inp('it.'+i, it.sets, 'inputmode="numeric"')+'</label><label>מינ׳ חזרות'+inp(p+'lo', e.lo, 'inputmode="numeric"')+'</label><label>מקס׳ חזרות'+inp(p+'hi', e.hi, 'inputmode="numeric"')+'</label><label>מנוחה (שנ׳)'+inp(p+'rest', e.rest, 'inputmode="numeric"')+'</label></div>'+
+      '<div class="g"><label>סטים'+inp('it.'+i, it.sets, 'inputmode="numeric"')+'</label><label>מינ׳ חזרות'+inp(p+'lo', e.lo, 'inputmode="numeric"')+'</label><label>מקס׳ חזרות'+inp(p+'hi', e.hi, 'inputmode="numeric"')+'</label><label>מנוחה (שנ׳)'+inp(p+'rest', e.rest, 'inputmode="numeric"')+'</label><label>משקל התחלה (ק״ג)'+inp(p+'kg', e.kg, 'inputmode="decimal"')+'</label></div>'+
       '<details'+(e.fresh?' open':'')+'><summary style="min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--accent-text)">שם, שריר וסרטון</summary><label>שם בעברית'+inp(p+'name', e.name)+'</label><label>שם באנגלית'+inp(p+'en', e.en, 'dir="ltr"')+'</label><label>שריר<select data-ed="'+p+'m">'+Object.keys(WK_MUS).map(function(m){ return '<option value="'+m+'"'+(m===e.m?' selected':'')+'>'+WK_MUS[m]+'</option>'; }).join('')+'</select></label><label>קישור לסרטון'+inp(p+'url', e.url, 'dir="ltr" inputmode="url"')+'</label></details></div>';
   });
   var free = Object.keys(D.ex).filter(function(k){ return !t.items.some(function(i){ return i.id===k; }); });
@@ -8129,7 +8148,7 @@ function wkCheck(draft){
   var D = JSON.parse(JSON.stringify({ex:draft.ex, tpl:draft.tpl})), err = "", num = function(v){ return /^\s*\d+\s*$/.test(String(v)) ? +v : NaN; };
   var used = {}; Object.keys(D.tpl).forEach(function(k){ var t = D.tpl[k]; t.name = String(t.name).trim(); if(!t.name) err = err || 'חסר שם לאימון '+k; if(!t.items.length) err = err || 'אין תרגילים באימון '+k;
     t.items.forEach(function(i){ used[i.id] = 1; i.sets = num(i.sets); if(!(i.sets>=1 && i.sets<=10)) err = err || 'מספר סטים צריך להיות בין 1 ל־10 (אימון '+k+')'; }); });
-  Object.keys(D.ex).forEach(function(k){ var e = D.ex[k]; e.name = String(e.name).trim(); e.en = String(e.en||"").trim(); e.url = String(e.url||"").trim(); e.lo = num(e.lo); e.hi = num(e.hi); e.rest = num(e.rest);
+  Object.keys(D.ex).forEach(function(k){ var e = D.ex[k]; e.name = String(e.name).trim(); e.en = String(e.en||"").trim(); e.url = String(e.url||"").trim(); e.lo = num(e.lo); e.hi = num(e.hi); e.rest = num(e.rest); var kv = String(e.kg===undefined ? '' : e.kg).trim().replace(',', '.'); if(kv==='') delete e.kg; else if(/^\d+(\.\d+)?$/.test(kv) && +kv<=1000) e.kg = +kv; else err = err || 'משקל לא תקין: '+(e.name||'תרגיל');
     if(e.fresh && !used[k]){ delete D.ex[k]; return; } delete e.fresh;
     var n = e.name || 'תרגיל בלי שם';
     if(!e.name) err = err || 'חסר שם לתרגיל'; else if(!(e.lo>=1 && e.hi>=e.lo && e.hi<=100)) err = err || 'טווח החזרות לא תקין: '+n; else if(!(e.rest>=0 && e.rest<=600)) err = err || 'מנוחה צריכה להיות עד 600 שניות: '+n; else if(e.url && !wkUrl(e.url)) err = err || 'קישור צריך להתחיל ב־https:// ('+n+')'; });
@@ -8144,6 +8163,7 @@ function wkCommit(w, D){
     var old = box[k], n = old ? JSON.parse(JSON.stringify(merge3(bare(base), bare(old), bare(v), false))) : bare(v);
     n.rev = Math.max(old ? old.rev||0 : 0, v.rev||0)+1; box[k] = n;
   };
+  Object.keys(D.ex).forEach(function(k){ if(D.base.ex[k] && D.ex[k].kg!==D.base.ex[k].kg) delete D.ex[k].est; }); /* a weight he set himself is no longer an estimate */
   ["ex","tpl"].forEach(function(b){ Object.keys(D[b]).forEach(function(k){ put(w[b], k, D.base[b][k], D[b][k]); }); });
   put(w, "prog", D.base.prog, D.prog);
 }
@@ -8288,6 +8308,11 @@ function wkAct(a, arg){
   if(a==="warm"){ wkTouch(s); wkSetRest(w.prog.warm*60, 'חימום'); scheduleSave(); fitRerender(); wkShow(); return; }
   if(a==="pick"){ p = +arg; if(wkCur.e===p) return; var n = wkNext(s,p,-1); wkGo(n && n.e===p ? n : {e:p, s:-1}, s); fitRerender(); return; }
   if(a==="set"){ p = arg.split(':'); wkGo({e:+p[0], s:+p[1]}, s); fitRerender(); return; }
+  if(a==="setadd" || a==="setrm"){
+    p = s.ex[+arg]; if(a==="setadd"){ if(p.n>=w.prog.maxS) return; p.n++; if(wkCur.s<0) wkGo({e:+arg, s:p.n-1}, s); }
+    else { if(p.n<=w.prog.minS || wkSet(p,p.n-1).t) return; p.n--; delete p.sets["s"+p.n]; if(wkCur.s>=p.n){ var q0 = wkNext(s,+arg,-1); wkGo(q0 && q0.e===+arg ? q0 : {e:+arg, s:-1}, s); } }
+    scheduleSave(); fitRerender(); return;
+  }
   if(a==="step"){
     p = arg.split(':'); var el = document.getElementById('wk-'+p[0]), v = parseFloat(el.value.replace(',', '.')), e0 = wkInfo(s.ex[wkCur.e]);
     v = isNaN(v) ? (p[0]==="r" ? e0.lo : Math.max(0,+p[1])) : Math.max(p[0]==="r"?1:0, v+(+p[1])); el.value = wkKg(v); wkKeep(); return;
@@ -12657,6 +12682,7 @@ initPersistence(function(){
   }
   if(WHO==="ariel" && !S.revGroups && S.onboarded){ S.revGroups = 1; delete S.dueDay; scheduleSave(); } /* 30.12.2026: the groups are made of what is still left today */
   if(WHO==="ariel" && !S.revSet && S.onboarded && S.pace){ S.revSet = 1; Object.keys(S.progress.vocabSR).forEach(function(w){ var r = S.progress.vocabSR[w]; r.nextReview = beforeExam(w, r.nextReview); }); scheduleSave(); }
+  if(WHO==="ariel" && S.onboarded && wkApplyPlan(wk(), WK_PLAN2)) scheduleSave();
   if(WHO==="ariel" && !S.examFix && S.onboarded){ /* asked for on 29.12.2026: exam moves to 14.2, whichever earlier date was stored; once, so a date picked later in settings stays */
     S.examFix = 1;
     if(S.examDate && S.examDate<"2027-02-14"){ S.examDate = "2027-02-14"; S.startDate = todayStr(); regeneratePlan(); }
