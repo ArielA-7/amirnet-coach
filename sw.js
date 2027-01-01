@@ -85,6 +85,9 @@ function isImageRequest(url){
 function isFontHost(url){
   return url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
 }
+/* courses/speech.js looks for data-hw-offline and shows its own message with a retry button */
+var TOOL_OFFLINE = '<!doctype html><html lang="he" dir="rtl" data-hw-offline><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>גלאי תקיעות</title></head>' +
+  '<body style="font:16px/1.6 system-ui,sans-serif; padding:24px; text-align:center"><p>אין חיבור לאינטרנט, והגלאי עוד לא נשמר במכשיר. פותחים אותו פעם אחת עם רשת, ומאז הוא נפתח גם בלי.</p></body></html>';
 
 self.addEventListener("fetch", function(e){
   var req = e.request;
@@ -120,6 +123,26 @@ self.addEventListener("fetch", function(e){
         });
       })
     );
+    return;
+  }
+
+  // stutter detector (its page and the face library it loads on demand): network-first with the same rules as the shell below,
+  // saved with the courses under the path alone, so ?embed=1 and the plain address share one copy
+  if(url.origin === self.location.origin && url.pathname.indexOf("/stutter/") !== -1){
+    var key = url.origin + url.pathname;
+    var kept = function(){ return caches.open(COURSE_CACHE).then(function(c){ return c.match(key); }); };
+    var fresh = fetch(req, {cache:"no-cache"}).then(function(res){
+      if(res && res.ok){
+        var dup = res.clone();
+        caches.open(COURSE_CACHE).then(function(c){ return c.put(key, dup); }).catch(function(){});
+      }
+      return res;
+    });
+    /* no saved copy and no network: the app shell must not open inside the frame, so the page gets a short notice instead */
+    var best = fresh.then(function(res){ return res.ok ? res : kept().then(function(hit){ return hit || res; }); },
+                          function(err){ return kept().then(function(hit){ if(hit) return hit; if(req.mode === "navigate") return new Response(TOOL_OFFLINE, {status:503, headers:{"content-type":"text/html; charset=utf-8"}}); throw err; }); });
+    var late = new Promise(function(resolve){ setTimeout(function(){ kept().then(function(hit){ if(hit) resolve(hit); }, function(){}); }, 5000); });
+    e.respondWith(Promise.race([best, late]));
     return;
   }
 
