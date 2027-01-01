@@ -4871,8 +4871,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.71";
-var BUILD_ID = "20270101135805";
+var APP_VERSION = "1.72";
+var BUILD_ID = "20270101142115";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7699,6 +7699,14 @@ setTimeout(function(){
     var all = ["courses/lab.js", "courses/market_sim.js", "courses/speech.js"]; if(USERS[WHO] && USERS[WHO].modes) all = ["courses/market_sim.js"]; Object.keys(COURSES).forEach(function(cid){ if(userCan(cid) || (cid==="hebnum" && userCan("psycho"))) all = all.concat(COURSES[cid].files); });
     Promise.all(all.map(function(f){ return fetch(f).then(function(r){ return r.ok; }).catch(function(){ return false; }); }))
       .then(function(oks){ if(oks.every(Boolean)) localStorage.setItem(LS_KEY+"_coursefetch", BUILD_ID); });
+  }catch(e){}
+}, 12000);
+/* the same for the stutter detector of the speech tab, with a mark of its own. The page address is the one courses/speech.js opens */
+setTimeout(function(){
+  try{
+    if(BUILD_ID==="dev" || navigator.onLine===false || !userCan("speech") || localStorage.getItem(LS_KEY+"_detfetch")===BUILD_ID) return;
+    Promise.all(["stutter/index.html?embed=1", "stutter/lib/face-api.js", "stutter/lib/face-model.js"].map(function(f){ return fetch(f).then(function(r){ return r.ok; }).catch(function(){ return false; }); }))
+      .then(function(oks){ if(oks.every(Boolean)) localStorage.setItem(LS_KEY+"_detfetch", BUILD_ID); });
   }catch(e){}
 }, 12000);
 
