@@ -873,6 +873,16 @@ body.qp #hw-nav,body.clip-on #hw-nav,body.pre-on #hw-nav{display:none}
 .wk-tile{background:var(--paper-sunk); border-radius:10px; padding:10px 12px}
 .wk-tile .v{font-size:19px; font-weight:700}
 .wk-tile .l{font-size:12.5px; color:var(--ink-700)}
+.ws-t{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.ws-d{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); margin:14px -14px 0}
+.ws-d button{min-width:0; min-height:44px; padding:4px 0; border:none; border-radius:10px; background:none; color:var(--ink-700); font:inherit; font-size:11px; line-height:1.5; text-align:center; cursor:pointer}
+.ws-d button:disabled{opacity:.5; cursor:default} .ws-d button:hover:enabled{background:var(--paper-sunk)} .ws-d button:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+.ws-d b{display:block; font-size:13px; color:var(--ink-900)} .ws-d .now b{color:var(--accent-text); text-decoration:underline; text-underline-offset:3px} .ws-d span{display:block; min-height:17px; white-space:nowrap} .ws-d .e{font-size:14px; line-height:22px; min-height:22px}
+.ws-b{display:flex; align-items:flex-end; justify-content:center; position:relative; height:76px; margin:4px 0; border-bottom:1px solid var(--line-strong)}
+.ws-b i{display:block; box-sizing:border-box; width:22px; border-radius:4px 4px 0 0; background:var(--accent)} .ws-b i.ok{background:var(--good)}
+.ws-b i.part,.ws-b i.now{border:1.5px dashed var(--ink-400); border-bottom:none; background:var(--paper-sunk)}
+.ws-b u{position:absolute; inset-inline:0; border-top:1.5px dashed var(--ink-700)}
+.ws-s{display:flex; flex-wrap:wrap; gap:2px 10px; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding:9px 0; font-size:14.5px} .ws-s .fr-mac{flex:1 1 100%; margin:0}
 .wk-hist{display:flex; width:100%; align-items:center; gap:10px; min-height:58px; background:none; border:none; border-top:1px solid var(--line); font:inherit; color:inherit; text-align:start; cursor:pointer; padding:8px 0}
 .wk-hist:first-of-type{border-top:none}
 .wk-cmp{border-top:1px solid var(--line); padding:12px 0}
@@ -4875,8 +4885,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.74";
-var BUILD_ID = "20270101143624";
+var APP_VERSION = "1.75";
+var BUILD_ID = "20270101151808";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7874,12 +7884,16 @@ function creatineHTML(){
     b('v','כן')+b('x','לא')+'</div></div>';
 }
 /* items with "on" (from the former plate scan) belong to that date only; the rest are the fixed daily menu, within from/until if set */
-function dayItems(m){ return m.items.filter(function(i){ return i.on ? i.on===fitDate : (!i.until || fitDate<=i.until) && (!i.from || fitDate>=i.from); }); }
+function dayItems(m, day){ var d = day || fitDate; return m.items.filter(function(i){ return i.on ? i.on===d : (!i.until || d<=i.until) && (!i.from || d>=i.from); }); }
+/* what was marked as eaten on a date; the day screen and the weekly summary both use it, so their numbers are the same */
+function dayGot(f, d){
+  var log = f.foodLog[d] || {}, eaten = [], o = {marked:0, total:0};
+  f.meals.forEach(function(m){ dayItems(m, d).forEach(function(i){ o.total++; if(log[i.id]) o.marked++; if(log[i.id]==="v") eaten.push(i); }); });
+  o.got = sumItems(eaten); return o;
+}
 function foodHTML(){
   var f = fit(), log = f.foodLog[fitDate] || {};
-  var eaten = [], marked = 0, totalItems = 0;
-  f.meals.forEach(function(m){ dayItems(m).forEach(function(i){ totalItems++; if(log[i.id]) marked++; if(log[i.id]==="v") eaten.push(i); }); });
-  var got = sumItems(eaten), tg = f.targets;
+  var G = dayGot(f, fitDate), marked = G.marked, totalItems = G.total, got = G.got, tg = f.targets;
   var overNow = MACROS.filter(function(m){ return got[m.k] > tg[m.k]+0.05; });
   var html = (fitEdit ? '' : bodyWeightHTML()+creatineHTML())+'<div class="card" style="margin-bottom:14px">'+
     '<div style="display:flex; justify-content:space-between; gap:8px"><div class="kicker">סה״כ היום · סומנו '+marked+'/'+totalItems+'</div><span class="fit-sync">'+syncText()+'</span></div>'+
@@ -8461,7 +8475,7 @@ function workoutHTML(){
    ex, tpl and prog carry rev, and merge3 keeps the higher one whole. */
 var WK_SEED = {"id":"upper-arms-shoulders-1","ex":{"ez_bar_curl":{"id":"ez_bar_curl","name":"מוט W","en":"EZ Bar Curl","m":"biceps","lo":8,"hi":12,"rest":90,"url":"https://www.tiktok.com/@a.mfit/video/7270839377658465569","rev":0},"incline_curl":{"id":"incline_curl","name":"משקולות בכיסא בשיפוע","en":"Incline Dumbbell Curl","m":"biceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@quanbfit/video/7544903574887664909","rev":0},"hammer_curl":{"id":"hammer_curl","name":"פטישים","en":"Hammer Curl","m":"biceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@kiandeehanfitness/video/7685577714849369365","rev":0},"lat_pulldown":{"id":"lat_pulldown","name":"פולי עליון במוט באחיזה רחבה","en":"Wide Grip Lat Pulldown","m":"back","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@deltabolic/video/7668819778538081553","rev":0},"machine_row":{"id":"machine_row","name":"חתירה במכונה","en":"Machine Row","m":"back","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@tylerpath/video/7471444364288380206","rev":0},"reverse_pec_deck":{"id":"reverse_pec_deck","name":"פרפר הפוך במכונה","en":"Reverse Pec Deck","m":"rear_delts","lo":12,"hi":15,"rest":90,"url":"https://www.tiktok.com/@petermiljak/video/7222056950404549893","rev":0},"triceps_pushdown":{"id":"triceps_pushdown","name":"פשיטת מרפקים בפולי עם מוט ישר","en":"Straight Bar Triceps Pushdown","m":"triceps","lo":8,"hi":12,"rest":90,"url":"https://www.tiktok.com/@tylerpath/video/7482066322642259243","rev":0},"overhead_extension":{"id":"overhead_extension","name":"פשיטה מעל הראש עם משקולת","en":"Overhead Dumbbell Extension","m":"triceps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@deltabolic/video/7479964650256239877","rev":0},"pec_deck":{"id":"pec_deck","name":"פרפר במכונה","en":"Pec Deck","m":"chest","lo":12,"hi":15,"rest":90,"url":"https://www.tiktok.com/@harleyalexander.fit/video/7662422858571812118","rev":0},"incline_chest_press":{"id":"incline_chest_press","name":"לחיצת חזה במכונה בשיפוע חיובי","en":"Incline Machine Chest Press","m":"chest","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@goldsgymoc/video/7622396003978661134","rev":0},"shoulder_press":{"id":"shoulder_press","name":"לחיצת כתפיים עם משקולות בישיבה","en":"Seated Dumbbell Shoulder Press","m":"shoulders","lo":8,"hi":12,"rest":120,"url":"https://www.tiktok.com/@petermiljak/video/7221684084676857094","rev":0},"lateral_raise":{"id":"lateral_raise","name":"הרחקת כתפיים לצדדים","en":"Dumbbell Lateral Raise","m":"side_delts","lo":12,"hi":15,"rest":75,"url":"https://www.tiktok.com/@deltabolic/video/7570556618874604818","rev":0},"upright_row":{"id":"upright_row","name":"הרמת מוט לסנטר","en":"Barbell Upright Row","m":"shoulders_traps","lo":10,"hi":12,"rest":90,"url":"https://www.tiktok.com/@petermiljak/video/7177172516996140293","rev":0}},"tpl":{"A":{"id":"A","name":"יד קדמית, גב וכתף אחורית","items":[{"id":"ez_bar_curl","sets":3},{"id":"incline_curl","sets":3},{"id":"hammer_curl","sets":2},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":3},{"id":"reverse_pec_deck","sets":2}],"rev":0},"B":{"id":"B","name":"יד אחורית, חזה וכתפיים","items":[{"id":"triceps_pushdown","sets":4},{"id":"overhead_extension","sets":4},{"id":"pec_deck","sets":2},{"id":"incline_chest_press","sets":2},{"id":"shoulder_press","sets":2},{"id":"lateral_raise","sets":3}],"rev":0},"C":{"id":"C","name":"יד קדמית, גב, כתפיים וטרפזים","items":[{"id":"ez_bar_curl","sets":3},{"id":"incline_curl","sets":3},{"id":"hammer_curl","sets":2},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":1},{"id":"reverse_pec_deck","sets":2},{"id":"upright_row","sets":2}],"rev":0}},"prog":{"name":"Upper Body - Arms & Shoulders","schedule":{"d0":"A","d1":"B","d2":"","d3":"C","d4":"B","d5":"","d6":""},"target":60,"warm":5,"rev":0}};
 /* the program from 31.12.2026 (Push Pull): replaces the days and workouts once; exercises that were already there keep their id, so their history and videos stay */
-var WK_PLAN2 = {"id":"push-pull-2","ex":{"ez_bar_curl":{"id":"ez_bar_curl","name":"כפיפת מרפקים במוט W","en":"EZ Bar Curl","m":"biceps","lo":8,"hi":12,"rest":90,"kg":25},"lat_pulldown":{"id":"lat_pulldown","name":"פולי עליון במוט ישר באחיזה רחבה","en":"Wide Grip Lat Pulldown","m":"back","lo":8,"hi":12,"rest":120,"kg":30,"est":1},"machine_row":{"id":"machine_row","name":"חתירה במכונה","en":"Seated Machine Row","m":"back","lo":8,"hi":12,"rest":120,"kg":25,"est":1},"hammer_curl":{"id":"hammer_curl","name":"פטישים במשקולות","en":"Dumbbell Hammer Curl","m":"biceps","lo":10,"hi":15,"rest":90,"kg":8,"hand":1},"overhead_cable_extension":{"id":"overhead_cable_extension","name":"פשיטת מרפקים בכבל עם חבל מעל הראש","en":"Overhead Cable Triceps Extension","m":"triceps","lo":10,"hi":15,"rest":90,"kg":7.5,"est":1},"incline_chest_press":{"id":"incline_chest_press","name":"לחיצת חזה בשיפוע חיובי במכונה","en":"Incline Machine Chest Press","m":"chest","lo":8,"hi":12,"rest":120,"kg":15,"est":1},"shoulder_press":{"id":"shoulder_press","name":"לחיצת כתפיים במשקולות","en":"Seated Dumbbell Shoulder Press","m":"shoulders","lo":8,"hi":12,"rest":120,"kg":6,"est":1,"hand":1},"pec_deck":{"id":"pec_deck","name":"פרפר במכונה","en":"Pec Deck Fly","m":"chest","lo":10,"hi":15,"rest":90,"kg":15,"est":1},"lateral_raise":{"id":"lateral_raise","name":"הרחקת כתפיים לצדדים במשקולות","en":"Dumbbell Lateral Raise","m":"side_delts","lo":12,"hi":20,"rest":75,"kg":3,"est":1,"hand":1},"reverse_pec_deck":{"id":"reverse_pec_deck","name":"פרפר הפוך במכונה","en":"Reverse Pec Deck Fly","m":"rear_delts","lo":12,"hi":20,"rest":75,"kg":10,"est":1},"triceps_pushdown":{"id":"triceps_pushdown","name":"פשיטת מרפקים בכבל עם מוט ישר","en":"Straight Bar Triceps Pushdown","m":"triceps","lo":10,"hi":15,"rest":90,"kg":21}},"tpl":{"A":{"id":"A","name":"יד קדמית וגב","items":[{"id":"ez_bar_curl","sets":3},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":3},{"id":"hammer_curl","sets":2}],"est":{"n":11,"min":40}},"B":{"id":"B","name":"יד אחורית, חזה וכתפיים","items":[{"id":"overhead_cable_extension","sets":2},{"id":"incline_chest_press","sets":3},{"id":"shoulder_press","sets":2},{"id":"pec_deck","sets":2},{"id":"lateral_raise","sets":2},{"id":"reverse_pec_deck","sets":2},{"id":"triceps_pushdown","sets":3}],"est":{"n":16,"min":55}}},"prog":{"name":"Push Pull - Upper Body","schedule":{"d0":"B","d1":"","d2":"A","d3":"B","d4":"","d5":"","d6":"A"},"target":60,"warm":5,"minS":2,"maxS":3,"rir":2}};
+var WK_PLAN2 = {"id":"push-pull-2","ex":{"ez_bar_curl":{"id":"ez_bar_curl","name":"כפיפת מרפקים במוט W","en":"EZ Bar Curl","m":"biceps","lo":8,"hi":12,"rest":90,"kg":25},"lat_pulldown":{"id":"lat_pulldown","name":"פולי עליון במוט ישר באחיזה רחבה","en":"Wide Grip Lat Pulldown","m":"back","lo":8,"hi":12,"rest":120,"kg":30,"est":1},"machine_row":{"id":"machine_row","name":"חתירה במכונה","en":"Seated Machine Row","m":"back","lo":8,"hi":12,"rest":120,"kg":25,"est":1},"hammer_curl":{"id":"hammer_curl","name":"פטישים במשקולות","en":"Dumbbell Hammer Curl","m":"biceps","lo":10,"hi":15,"rest":90,"kg":8,"hand":1},"overhead_cable_extension":{"id":"overhead_cable_extension","name":"פשיטת מרפקים בכבל עם חבל מעל הראש","en":"Overhead Cable Triceps Extension","m":"triceps","lo":10,"hi":15,"rest":90,"kg":7.5,"est":1},"incline_chest_press":{"id":"incline_chest_press","name":"לחיצת חזה בשיפוע חיובי במכונה","en":"Incline Machine Chest Press","m":"chest","lo":8,"hi":12,"rest":120,"kg":15,"est":1},"shoulder_press":{"id":"shoulder_press","name":"לחיצת כתפיים במשקולות","en":"Seated Dumbbell Shoulder Press","m":"shoulders","lo":8,"hi":12,"rest":120,"kg":6,"est":1,"hand":1},"pec_deck":{"id":"pec_deck","name":"פרפר במכונה","en":"Pec Deck Fly","m":"chest","lo":10,"hi":15,"rest":90,"kg":15,"est":1},"lateral_raise":{"id":"lateral_raise","name":"הרחקת כתפיים לצדדים במשקולות","en":"Dumbbell Lateral Raise","m":"side_delts","lo":12,"hi":20,"rest":75,"kg":3,"est":1,"hand":1},"reverse_pec_deck":{"id":"reverse_pec_deck","name":"פרפר הפוך במכונה","en":"Reverse Pec Deck Fly","m":"rear_delts","lo":12,"hi":20,"rest":75,"kg":10,"est":1},"triceps_pushdown":{"id":"triceps_pushdown","name":"פשיטת מרפקים בכבל עם מוט ישר","en":"Straight Bar Triceps Pushdown","m":"triceps","lo":10,"hi":15,"rest":90,"kg":21}},"tpl":{"A":{"id":"A","name":"יד קדמית וגב","items":[{"id":"ez_bar_curl","sets":3},{"id":"lat_pulldown","sets":3},{"id":"machine_row","sets":3},{"id":"hammer_curl","sets":2}],"est":{"n":11,"min":40}},"B":{"id":"B","name":"יד אחורית, חזה וכתפיים","items":[{"id":"overhead_extension","sets":2},{"id":"incline_chest_press","sets":3},{"id":"shoulder_press","sets":2},{"id":"pec_deck","sets":2},{"id":"lateral_raise","sets":2},{"id":"reverse_pec_deck","sets":2},{"id":"triceps_pushdown","sets":3}],"est":{"n":16,"min":55},"dumb":1}},"prog":{"name":"Push Pull - Upper Body","schedule":{"d0":"B","d1":"","d2":"A","d3":"B","d4":"","d5":"","d6":"A"},"target":60,"warm":5,"minS":2,"maxS":3,"rir":2}};
 function wkApplyPlan(w, P){
   if(w.seeded[P.id]){ /* a workout of the old program that a stale device brought back */
     var gone = Object.keys(w.tpl).filter(function(k){ return !P.tpl[k]; }); gone.forEach(function(k){ delete w.tpl[k]; });
@@ -8499,10 +8513,26 @@ function wkManual(w){
   p.schedule = {d0:"",d1:"",d2:"",d3:"",d4:"",d5:"",d6:""}; p.manual = 1; p.rev = (p.rev||0)+1;
   return true;
 }
+/* workout B was first written with the cable version of the overhead extension, but it is done (and recorded) with a dumbbell.
+   The item is replaced once. "dumb" travels inside the template, so a copy that a stale device brings back is fixed again, while
+   a cable exercise added later on purpose stays. Half a rev: above the copy it came from, below a real edit of another device */
+function wkDumb(w){
+  var c = "overhead_cable_extension", n = "overhead_extension", F = "overhead-dumbbell", t = w.tpl.B, has = function(k){ return function(i){ return i.id===k; }; };
+  if(!w.seeded[WK_PLAN2.id] || !t || t.dumb || w.seeded[F]===1) return;
+  if(!t.items.some(has(c)) || t.items.some(has(n))){ w.seeded[F] = 1; return; } /* the user already changed it himself */
+  if(!w.ex[n]) w.ex[n] = JSON.parse(JSON.stringify(WK_SEED.ex[n]));
+  w.tpl.B = Object.assign({}, t, {items:t.items.map(function(i){ return i.id===c ? Object.assign({}, i, {id:n}) : i; }), dumb:1, rev:(t.rev||0)+0.5});
+  w.seeded[F] = 2;
+  Object.keys(w.day).forEach(function(d){ /* sets chosen for one date, from today on */
+    var x = w.day[d].x, o = w.tpl[wkDayT(d)]; if(d<todayStr() || !x || !x[c] || (o && o.items.some(has(c)))) return;
+    if(!x[n]) x[n] = x[c]; delete x[c];
+  });
+  scheduleSave(); /* it may run after a sync, when nothing else would send it */
+}
 function wk(){
   var f = fit(), w = f.wk = f.wk || {};
   ["seeded","ex","tpl","snap","sess","circ","day"].forEach(function(k){ if(!w[k]) w[k] = {}; });
-  wkSeed(w, WK_SEED); wkManual(w);
+  wkSeed(w, WK_SEED); wkManual(w); wkDumb(w);
   return w;
 }
 function wkAll(){ var s = wk().sess; return Object.keys(s).map(function(k){ return s[k]; }).filter(function(x){ return x && x.id && Array.isArray(x.ex); }).sort(function(a,b){ return a.start-b.start; }); }
@@ -8976,6 +9006,74 @@ function wkLive(html){
   for(var i=0;i<a.length;i++) if(a[i].innerHTML!==b[i].innerHTML) a[i].innerHTML = b[i].innerHTML;
 }
 
+/* ---- weekly summary: reads only. wkSumWk = weeks back from the current one (0, -1, ...) ---- */
+var wkSumWk = 0, WS_PART = 0.75;
+function wkSumMin(){
+  var f = fit(), a = [todayStr()].concat(Object.keys(f.bw), Object.keys(f.creatine), Object.keys(f.foodLog).filter(function(d){ return dayGot(f, d).marked; }), wkFinished().map(function(s){ return s.date; }));
+  return wkWeekStart(a.sort()[0]);
+}
+function wkSumWs(){ var m = wkSumMin(), a = addDays(wkWeekStart(todayStr()), 7*wkSumWk); return a<m ? m : a; }
+/* the tab opens on the current week, unless the user comes back from a day of the week that was shown */
+function wkSumTab(){ if(fitTab!=="food" || wkWeekStart(fitDate)!==wkSumWs()) wkSumWk = 0; }
+/* next = not here yet, "" = nothing marked, now = today, part = too few answers to judge; only the rest count in averages */
+function wkSumDay(f, d){
+  var g = dayGot(f, d), t = todayStr(), k = g.got.kcal, T = f.targets, e = 0.05;
+  g.d = d; g.st = d>t ? 'next' : d===t ? 'now' : !g.marked ? '' : g.marked<WS_PART*g.total ? 'part' : k<T.kcal*0.9-e ? 'low' : k>T.kcal*1.05+e ? 'high' : g.got.protein<T.protein*0.9-e ? 'prot' : 'ok';
+  g.full = /^(low|high|prot|ok)$/.test(g.st);
+  return g;
+}
+/* exercises whose best set this week beats every set from before it; the first time of an exercise is not an improvement */
+function wkSumUp(ws, sess){
+  var val = function(x){ return x.w ? wkE1(x.w, x.r) : 0; }, ids = {}, out = [];
+  var best = function(a){ var s = []; a.forEach(function(p){ s = s.concat(p.sets); }); return s.reduce(function(x,y){ return val(y)>val(x) || (val(y)===val(x) && y.r>x.r) ? y : x; }); };
+  sess.forEach(function(s){ s.ex.forEach(function(e){ ids[e.id] = 1; }); });
+  Object.keys(ids).forEach(function(id){
+    var a = wkSeries(id).filter(function(p){ return p.s.end; }), was = a.filter(function(p){ return p.d<ws; }), now = a.filter(function(p){ return p.d>=ws && p.d<=addDays(ws,6); }); if(!was.length || !now.length) return;
+    var x = best(now), y = best(was), vx = val(x), vy = val(y), up = vx || vy ? (vy ? vx/vy-1 : 1) : x.r/y.r-1; /* without weight the reps decide */
+    if(up>1e-9) out.push({id:id, x:x, y:y, up:up});
+  });
+  return out.sort(function(a,b){ return b.up-a.up; }).slice(0,3);
+}
+function wkSumTrend(a, b, na, nb){
+  if(na<3 || nb<3) return {t:'כדי לדעת אם הקצב טוב צריך לפחות 3 שקילות בכל שבוע. בשבוע הזה: '+na+', בשבוע שלפניו: '+nb+'.'};
+  var p = 100*(b.a-a.a)/b.a, e = 1e-9;
+  return {ok:1, t:p>1+e ? 'המשקל ירד מהר. כדאי לשים לב לחלבון ולכוח באימונים.' : p>=0.3-e ? 'החיטוב מתקדם בקצב טוב.' : p>-0.3-e ? 'המשקל כמעט לא השתנה.' : 'המשקל עלה. שבוע אחד עוד לא מלמד על מגמה.'};
+}
+function wkSumHTML(){
+  var f = fit(), today = todayStr(), cur = wkWeekStart(today), ws = wkSumWs(), we = addDays(ws,6), now = ws===cur, back = wkDaysBetween(ws, cur)/7, T = f.targets;
+  var days = wkWeekDays(ws).map(function(d){ return wkSumDay(f, d); }), sess = wkWeekSess(ws), many = function(n, one, w){ return n===1 ? one : n+' '+w; };
+  var nb = function(from){ return Object.keys(f.bw).filter(function(d){ return d>=from && d<=addDays(from,6); }).length; }, n = nb(ws), pn = nb(addDays(ws,-7));
+  var h = '<div class="card wk-card" id="wk-sum"><div style="display:flex; align-items:center; justify-content:space-between; gap:8px">'+wkBtn('sumwk',-1,'→','','style="min-height:44px" aria-label="השבוע הקודם"'+(ws>wkSumMin()?'':' disabled'))+
+    '<div style="text-align:center" aria-live="polite"><b style="font-size:17px">סיכום שבועי</b><div class="fr-mac">'+(now ? 'השבוע עד עכשיו' : back===1 ? 'השבוע שעבר' : 'לפני '+back+' שבועות')+' · '+wkDate(ws)+'–'+wkDate(we)+'</div></div>'+wkBtn('sumwk',1,'←','','style="min-height:44px" aria-label="השבוע הבא"'+(now?' disabled':''))+'</div>';
+  if(!n && !sess.length && !days.some(function(g){ return g.marked || f.creatine[g.d]; })) return h+'<div class="hint" style="text-align:center; padding:16px 0 6px">'+(now ? 'עוד לא סומן כלום השבוע. הסיכום יתמלא עם השקילות, האוכל והאימונים.' : 'לא סומן כלום בשבוע הזה.')+'</div></div>';
+  /* data-lv holds only what a weigh-in typed below can change, and no buttons: wkLive would pull them from under the finger */
+  var a = bwAvg(f, ws, we), b = bwAvg(f, addDays(ws,-7), addDays(ws,-1)), tr = wkSumTrend(a, b, n, pn);
+  h += '<div data-lv>'+(tr.ok ? '<div class="section-title" style="margin:12px 0 0; font-size:16px; font-weight:700; letter-spacing:0; color:var(--ink-900); text-align:center">'+tr.t+'</div>' : '<div class="hint" style="margin-top:10px">'+tr.t+'</div>')+'</div>';
+  var tile = function(l, v, s, lv){ return '<div class="wk-tile"'+(lv?' data-lv':'')+'><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="l">'+s+'</div></div>'; };
+  var full = days.filter(function(g){ return g.full; }), avg = function(k){ return full.reduce(function(s,g){ return s+g.got[k]; },0)/full.length; }, cnt = function(s){ return days.filter(function(g){ return g.st===s; }).length; };
+  var per = full.length ? ' · לפי '+many(full.length,'יום אחד','ימים') : ' · אין יום מלא', rest = [cnt('part') ? many(cnt('part'),'יום חלקי אחד','ימים חלקיים') : '', cnt('') ? many(cnt(''),'יום אחד','ימים')+(cnt('')===1 ? ' לא סומן' : ' לא סומנו') : ''].filter(Boolean).join(' · ');
+  var goal = wkGoal(ws), sets = sess.reduce(function(s,x){ return s+wkCount(x).d; },0);
+  var cr = days.filter(function(g){ return g.d<today || (g.d===today && f.creatine[g.d]); }).map(function(g){ return f.creatine[g.d]; }), yes = cr.filter(function(x){ return x==="v"; }).length, no = cr.filter(function(x){ return x==="x"; }).length, un = cr.length-yes-no; /* today joins once it is answered */
+  h += '<div class="wk-tiles ws-t">'+
+    tile('משקל ממוצע', a ? r1(a.a).toFixed(1)+' ק״ג' : '—', a ? many(n,'','שקילות')+'<br>'+(b ? bwDiff(a.a-b.a)+'&nbsp;מהשבוע&nbsp;שלפני' : 'אין ממוצע לשבוע שלפני') : 'אין מספיק שקילות'+(n ? ' (יש אחת)' : ''), 1)+
+    tile('אימונים', goal ? sess.length+' מתוך '+goal : sess.length, (goal ? '' : 'לא שובצו אימונים · ')+many(sets,'סט אחד','סטים'))+
+    tile('קלוריות ביום', full.length ? wkNum(avg('kcal')) : '—', 'יעד '+wkNum(T.kcal)+per)+
+    tile('חלבון ביום', full.length ? wkNum(avg('protein'))+' ג׳' : '—', 'יעד '+wkNum(T.protein)+per)+
+    tile('ימים ביעד', full.length ? cnt('ok')+' מתוך '+full.length : '—', rest || (full.length ? 'כל הימים סומנו' : 'היום עוד לא נספר'))+
+    tile('קריאטין', yes+no ? yes+' מתוך '+cr.length : '—', yes+no ? [no ? 'לא&nbsp;נלקח:&nbsp;'+no : '', un ? 'לא&nbsp;סומן:&nbsp;'+un : ''].filter(Boolean).join(' · ') || 'כל הימים סומנו' : 'לא סומן')+'</div>';
+  var max = Math.max.apply(null, days.map(function(g){ return g.got.kcal; }).concat([T.kcal*1.15,1])), px = function(k){ return Math.round(75*k/max); };
+  var ST = {ok:['✓','ביעד'], low:['מתחת','מתחת ליעד הקלוריות'], high:['מעל','מעל יעד הקלוריות'], prot:['חלבון ↓','מעט מדי חלבון'], part:['חלקי','סומן חלקית'], now:['היום','היום, עוד לא נסגר'], next:['','']};
+  h += '<div class="ws-d">'+days.map(function(g, i){
+    var k = g.got.kcal, c = f.creatine[g.d], tr = sess.some(function(s){ return s.date===g.d; }), st = ST[g.st] || ['—','האוכל לא סומן'];
+    var lab = 'יום '+WK_DAYS[i]+' '+wkDate(g.d)+(g.st==='next' ? '' : ': '+(g.marked ? wkNum(k)+' קלוריות, '+wkNum(g.got.protein)+' גרם חלבון, ' : '')+st[1]+(tr ? '. היה אימון' : '')+'. קריאטין: '+(c==="v" ? 'כן' : c==="x" ? 'לא' : 'לא סומן')+'. לפתיחת היום');
+    return '<button data-wk="sumday" data-a="'+g.d+'" aria-label="'+lab+'"'+(g.st==='next' ? ' disabled' : '')+(g.st==='now' ? ' class="now"' : '')+'><b>'+'אבגדהוש'.charAt(i)+'׳</b><div class="ws-b"><u style="bottom:'+px(T.kcal)+'px"></u>'+(k ? '<i class="'+g.st+'" style="height:'+px(k)+'px"></i>' : '')+'</div><span>'+(g.marked ? wkNum(k) : '')+'</span><span>'+st[0]+'</span><span class="e">'+(tr ? '💪' : '')+'</span><span class="e">'+(c==="v" ? '🥄' : c==="x" ? '✗' : '')+'</span></button>';
+  }).join('')+'</div><div class="wk-key"><span>┄ יעד הקלוריות</span><span>💪 אימון</span><span>🥄 קריאטין</span><span>✗ קריאטין לא נלקח</span></div>'+
+    '<div class="hint">ביעד: <bdi dir="ltr">90%–105%</bdi> מהקלוריות ולפחות 90% מהחלבון.'+(cnt('part') ? ' חלקי: סומנו פחות מ־75% מהמאכלים, ולכן היום לא נכנס לממוצע.' : '')+' לחיצה על יום פותחת אותו.</div>';
+  var up = wkSumUp(ws, sess), names = wkNames(), set = function(x){ return x.w ? wkPair(x) : 'משקל גוף×<bdi class="mono">'+x.r+'</bdi>'; };
+  if(up.length) h += '<div style="margin-top:14px"><b style="display:block; margin-bottom:8px">התחזקת</b>'+up.map(function(u){ var dw = u.x.w-u.y.w, dr = u.x.r-u.y.r; return '<div class="ws-s"><span>'+esc(names[u.id])+'</span><b>'+'<bdi dir="ltr" class="mono">+'+(dw>0 ? wkKg(dw)+'</bdi> ק״ג' : dr+'</bdi>'+(dr===1 ? ' חזרה' : ' חזרות'))+'</b><span class="fr-mac">הסט הכי חזק: '+set(u.x)+' · לפני כן '+set(u.y)+'</span></div>'; }).join('')+'</div>';
+  return h+'</div>';
+}
+
 /* ---- progress tab ---- */
 function wkProgressHTML(){
   if(wkOpen){ var o = wk().sess[wkOpen]; if(o && o.end) return wkDetailHTML(o); wkOpen = null; }
@@ -8984,8 +9082,8 @@ function wkProgressHTML(){
   var full = function(k){ var a = addDays(ws,-7*k), g = wkGoal(a); return g>0 && wkWeekSess(a).length>=g; }; /* each week against what was assigned in it */
   for(i=full(0) ? 0 : 1; i<200 && full(i); i++) streak++;
   var max = Math.max.apply(null, wks.map(function(x){ return x.n; }).concat([goal,1])), px = function(n){ return Math.round(84*n/max); };
-  var h = '<div class="card wk-card"><div style="display:flex; justify-content:space-between; align-items:baseline"><b>'+(goal ? 'השבוע: '+wks[7].n+' מתוך '+goal+' אימונים ששיבצת' : 'השבוע: '+(wks[7].n===1 ? 'אימון אחד' : wks[7].n+' אימונים'))+'</b>'+(streak ? '<span class="pill good">'+(streak===1?'שבוע מלא':streak+' שבועות מלאים ברצף')+'</span>' : '')+'</div>'+
-    '<div class="wk-cols" role="img" aria-label="'+esc('אימונים בשבוע ב־8 השבועות האחרונים: '+wks.map(function(x){ return x.n; }).join(', '))+'">'+(goal?'<div class="wk-goal" style="bottom:'+px(goal)+'px"></div>':'')+wks.map(function(x){ return '<div class="c" title="שבוע '+wkDate(x.d)+': '+x.n+'"><span>'+(x.n||'')+'</span><i style="height:'+px(x.n)+'px"></i></div>'; }).join('')+'</div><div class="wk-xs">'+wks.map(function(x){ return '<span>'+wkDate(x.d)+'</span>'; }).join('')+'</div><div class="hint">אימונים בשבוע. '+(goal ? 'הקו המקווקו: כמה שיבצת השבוע, '+goal : 'עוד לא שיבצת אימונים לשבוע הזה')+'</div></div>';
+  var h = wkSumHTML()+'<div class="card wk-card"><div style="display:flex; justify-content:space-between; align-items:baseline"><b>אימונים ב־8 השבועות האחרונים</b>'+(streak ? '<span class="pill good">'+(streak===1?'שבוע מלא':streak+' שבועות מלאים ברצף')+'</span>' : '')+'</div>'+
+    '<div class="wk-cols" role="img" aria-label="'+esc('אימונים בשבוע ב־8 השבועות האחרונים: '+wks.map(function(x){ return x.n; }).join(', '))+'">'+(goal?'<div class="wk-goal" style="bottom:'+px(goal)+'px"></div>':'')+wks.map(function(x){ return '<div class="c" title="שבוע '+wkDate(x.d)+': '+x.n+'"><span>'+(x.n||'')+'</span><i style="height:'+px(x.n)+'px"></i></div>'; }).join('')+'</div><div class="wk-xs">'+wks.map(function(x){ return '<span>'+wkDate(x.d)+'</span>'; }).join('')+'</div><div class="hint">'+(goal ? 'הקו המקווקו: כמה שיבצת השבוע, '+goal : 'עוד לא שיבצת אימונים לשבוע הזה')+'</div></div>';
   h += '<div class="wk-chips">'+[["ex","תרגיל"],["mus","שרירים"],["hist","היסטוריה"],["body","גוף"]].map(function(x){ return '<button class="'+(wkProg===x[0]?'on':'')+'" data-wk="prog" data-a="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>';
   return h+(wkProg==="mus" ? wkMusHTML() : wkProg==="hist" ? wkHistHTML() : wkProg==="body" ? wkBodyHTML() : wkExHTML());
 }
@@ -9097,6 +9195,8 @@ function wkAct(a, arg){
   if(a==="sel"){ wkSel = wkSel===arg ? "" : arg; fitRerender(); wkCalFocus('.wk-c[data-a="'+arg+'"]'); wkCalShow(); return; }
   if(a==="selx"){ var sx = wkSel; wkSel = ""; fitRerender(); wkCalFocus('.wk-c[data-a="'+sx+'"]'); return; }
   if(a==="calmo"){ wkHomeMo = arg==="0" ? 0 : Math.max(-24, Math.min(12, wkHomeMo+(+arg))); wkSel = ""; fitRerender(); wkCalFocus('#wk-cal [data-wk="calmo"][data-a="'+arg+'"]'); return; }
+  if(a==="sumwk"){ var sw = addDays(wkSumWs(), 7*(+arg)), sc = wkWeekStart(todayStr()); if(sw<=sc && sw>=wkSumMin()) wkSumWk = -Math.round(wkDaysBetween(sw, sc)/7); fitRerender(); wkCalFocus('#wk-sum [data-wk="sumwk"][data-a="'+arg+'"]'); return; }
+  if(a==="sumday"){ if(arg<=todayStr()){ fitDate = arg; fitTab = "food"; fitRerender(); window.scrollTo(0,0); } return; }
   if(a==="chg"){ wkChg = wkChg===arg ? "" : arg; fitRerender(); return; }
   if(a==="day"){ wkDay = arg; if(s) wkView = "home"; fitRerender(); window.scrollTo(0,0); return; }
   if(a==="dayback"){ wkDay = null; fitRerender(); window.scrollTo(0,0); return; }
@@ -9238,7 +9338,7 @@ document.addEventListener("click", function(e){
 function fitRerender(){ if(fitPress){ fitPending = true; return; } fitPending = false; var y = window.scrollY, k = fitField(false); render(); fitFieldBack(k); window.scrollTo(0, y); }
 function wireFitness(app){
   /* the state can be replaced by a sync, so every handler asks for it again */
-  app.querySelectorAll('[data-fittab]').forEach(function(b){ b.onclick=function(){ fitLeaveEdit(); fitTab = b.getAttribute('data-fittab'); wkOpen = null; fitRerender(); }; });
+  app.querySelectorAll('[data-fittab]').forEach(function(b){ b.onclick=function(){ fitLeaveEdit(); wkSumTab(); fitTab = b.getAttribute('data-fittab'); wkOpen = null; fitRerender(); }; });
   var p = app.querySelector('#fd-prev'), n = app.querySelector('#fd-next'), t = app.querySelector('#fd-today');
   if(p) p.onclick=function(){ fitDate = addDays(fitDate,-1); fitRerender(); };
   if(n) n.onclick=function(){ if(fitDate<todayStr()){ fitDate = addDays(fitDate,1); fitRerender(); } };
