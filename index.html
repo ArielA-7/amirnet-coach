@@ -4885,8 +4885,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.75";
-var BUILD_ID = "20270101151808";
+var APP_VERSION = "1.76";
+var BUILD_ID = "20270101161242";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10700,6 +10700,22 @@ function speak(word){
   }catch(e){}
 }
 
+/* word cards: every word is read out as it comes up, and the button at the top of the pane turns that off (S.cardSay, kept with the account).
+   A redraw of the same card (a tap for the meaning, a sync) says nothing; nor does a card that came back by itself when the page was opened */
+var cardSaid = "";
+function cardSayOn(){ return !!S.soundOn && S.cardSay!==false; }
+function wireCardSay(container, key, w){
+  var b = document.createElement('button'), draw = function(){ var on = cardSayOn(); b.textContent = on ? '🔊 קול' : '🔇 מושתק'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'השמעה אוטומטית של המילים: '+(on ? 'פועלת' : 'כבויה')); };
+  b.className = 'btn sm'; b.id = 'card-say'; b.style.cssText = 'flex:none; min-height:44px; white-space:nowrap'; draw();
+  container.querySelector('.qpane-top').appendChild(b);
+  b.onclick = function(){
+    if(cardSayOn()){ S.cardSay = false; try{ window.speechSynthesis.cancel(); }catch(e){} }
+    else { S.cardSay = true; if(!S.soundOn){ S.soundOn = true; toast('גם צלילי המשוב הופעלו'); } speak(w); }
+    scheduleSave(); draw();
+  };
+  if(key!==cardSaid){ cardSaid = key; if(touchedPage && cardSayOn()) speak(w); }
+}
+
 /* ============================== CLICK-TO-DEFINE ============================== */
 
 var VOCAB_SET = (function(){
@@ -10983,6 +10999,7 @@ function renderSwipe(container){
     (x.undo ? '<div style="text-align:center"><button class="btn ghost sm" id="sw-undo">↶ ביטול הגרירה האחרונה</button></div>' : ''),
     x.show ? '<button class="btn primary" id="sw-next" style="flex:1">הבנתי, הלאה</button>' : '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ זוכר →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא זוכר ✗</button>');
   openPane(container, again); wireVocPhotoFallback(container);
+  wireCardSay(container, ['s', v.w, x.yes, Object.keys(x.bad).reduce(function(a,k){ return a+x.bad[k]; }, 0), !!x.show].join('|'), v.w);
   var card = container.querySelector("#flashcard"), go = function(k){ swipeThrow(k); if(vocabState.mode==="swipeDone") renderTab(); else again(); };
   card.onclick=function(e){ if(e.target.id==="speak-card" || x.show) return; vocabState.flipped = !vocabState.flipped; again(); };
   container.querySelector("#speak-card").onclick=function(e){ e.stopPropagation(); speak(v.w); };
@@ -12573,6 +12590,7 @@ function renderBrowse(container){
     (!vocabState.show && vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
     '', vocabState.show ? '<button class="btn primary" id="v-next" style="flex:1">הבנתי, הלאה</button>' : '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ אני יודע →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא הכרתי ✗</button>');
   wireVocPhotoFallback(container);
+  wireCardSay(container, ['b', deck.id, card.w, vocabState.hist.length, !!vocabState.show].join('|'), card.w);
   container.querySelector("#flashcard").onclick=function(e){
     if(e.target.id==="speak-card" || vocabState.show) return;
     vocabState.flipped=!vocabState.flipped; vocabTab(container);
