@@ -4886,8 +4886,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.83";
-var BUILD_ID = "20270101173604";
+var APP_VERSION = "1.84";
+var BUILD_ID = "20270101174108";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10994,8 +10994,8 @@ function swipeThrow(knew){
   var x = vocabState.sw, w = x.q[0], P = S.progress; if(!w) return;
   if(x.show){ x.show = false; x.q.shift(); x.q.splice(Math.min(SWIPE_BACK, x.q.length), 0, w); vocabState.flipped = false; x.last = null; return; }
   var keep = {}; ["recall","vocabSR","reinf","struggled","weakDismissed","redo"].forEach(function(k){ keep[k] = P[k] && P[k][w]!==undefined ? JSON.parse(JSON.stringify(P[k][w])) : null; });
-  var t = todayStr(), lv = recLvl(w), ov = x.ver && (recVerOf(x.ver.d).v[x.ver.id]||{m:{}}).m[w];
-  x.undo = {w:w, q:x.q.slice(), yes:x.yes, bad:Object.assign({}, x.bad), keep:keep, t:t, first:recVerOf(t).first[w], m:ov}; recKeep = !!x.ver;
+  var t = todayStr(), md = missDay(), lv = recLvl(w), ov = x.ver && (recVerOf(x.ver.d).v[x.ver.id]||{m:{}}).m[w];
+  x.undo = {w:w, q:x.q.slice(), yes:x.yes, bad:Object.assign({}, x.bad), keep:keep, t:md, first:recVerOf(md).first[w], m:ov}; recKeep = !!x.ver;
   if(knew){
     soundCorrect(); x.q.shift(); x.yes++;
     if(!x.bad[w]){ if(x.kind==="recall" || (x.day && (P.vocabSR[w]||{}).nextReview>t && (x.day<t || (((P.dayRev||{})[x.day]||{}).done||{})[w]))) recHit(w); else reviewWord(w, true); } /* right only after being shown the answer: closes the card, does not count as remembered */
@@ -11526,10 +11526,12 @@ function finishPart1(deckId){
    m = how many times it was not remembered, n = how far it is from sitting: a miss adds, a right answer takes one off (0-5) */
 var REC_T = [["🔴","הכי פחות זכורות"],["🟠","זכורות חלש"],["🟡","כמעט יושבות"],["🟢","הכי זכורות"]];
 function recOf(w){ var r = (S.progress.recall||{})[w]; return r || ((S.progress.struggled||{})[w] ? {m:1, n:1} : null); }
+/* the day a missed word is listed under: the day whose page the practice was opened from, otherwise today */
+function missDay(){ return S.pace && scheduleRun && !scheduleRun.suspended && secondaryView==="schedule" && scheduleOpenDay && !isRecallRun() ? scheduleOpenDay : todayStr(); }
 function recMiss(w, k){
   if(!w || !vocByWord(w)) return;
   var R = S.progress.recall || (S.progress.recall = {}), o = R[w] || {m:0, n:0}; k = Math.max(1, k||0);
-  R[w] = {m:o.m+k, n:Math.min(5, o.n+k), d:(recKeep && o.d) || todayStr()}; recFirst(w);
+  R[w] = {m:o.m+k, n:Math.min(5, o.n+k), d:(recKeep && o.d) || missDay()}; recFirst(w);
 }
 /* going back to a card that was just thrown left: that throw does not count */
 function recUnmiss(w){
@@ -11560,8 +11562,8 @@ var recKeep = false, recVerOpen = "", recSubOpen = ""; /* recKeep: during such a
 function recLvl(w){ var o = recOf(w); return !o ? 3 : o.n>=3 ? 0 : 3-o.n; }
 function recVerOf(d){ recVerInit(); var V = S.progress.recVer, D = V[d] || (V[d] = {}); if(!D.first) D.first = {}; if(!D.v) D.v = {}; return D; }
 function recFirst(w){
-  var t = todayStr(), D; if(recKeep) return; D = recVerOf(t); if(Object.keys(D.v).some(function(i){ return D.v[i].m[w]; })) return;
-  if(!(S.progress.recall||{})[w]) delete D.first[w]; else if(recDate(w)===t) D.first[w] = recLvl(w);
+  var t = missDay(), D; if(recKeep) return; D = recVerOf(t); if(Object.keys(D.v).some(function(i){ return D.v[i].m[w]; })) return;
+  if(!(S.progress.recall||{})[w]) delete D.first[w]; else if(recDate(w)===t && (t>=todayStr() || D.first[w]===undefined)) D.first[w] = recLvl(w); /* version 1 of a past day is closed */
 }
 function recBase(d){ var F = recVerOf(d).first; recLevels(d).forEach(function(l, i){ l.forEach(function(w){ if(F[w]===undefined) F[w] = i; }); }); }
 function recVerInit(){ if(S.progress.recVer) return; S.progress.recVer = {}; recDays().forEach(recBase); }
@@ -11632,7 +11634,7 @@ function recLevels(day){
 function recCount(){ return recLevels().reduce(function(a, l){ return a+l.length; }, 0); }
 var recDay = "", recSel = -1; /* recDay: "" = today, or the last day that has words; "all" = every day */
 function recDays(){ var d = {}; [].concat.apply([], recLevels()).forEach(function(w){ var x = recDate(w); if(x) d[x] = 1; }); var V = S.progress.recVer||{}; Object.keys(V).forEach(function(x){ if(Object.keys(V[x].v||{}).length) d[x] = 1; }); return Object.keys(d).sort(); }
-function recDayNow(){ var ds = recDays(), t = todayStr(); return recDay==="all" || ds.indexOf(recDay)>=0 ? recDay : ds.indexOf(t)>=0 || !ds.length ? t : ds[ds.length-1]; }
+function recDayNow(){ var ds = recDays(), t = todayStr(); return recDay==="all" || ds.indexOf(recDay)>=0 ? recDay : ds.indexOf(t)>=0 || !ds.length ? t : ds.filter(function(d){ return d<t; }).pop() || ds[0]; }
 function recTimes(ws, short){ var m = ws.map(function(w){ return recOf(w).m; }), a = Math.min.apply(null, m), b = Math.max.apply(null, m), x = a===b ? a : '<bdi dir="ltr" style="white-space:nowrap">'+a+'–'+b+'</bdi>'; return short ? (b===1 ? 'טעות אחת' : x+' טעויות') : a===b ? recText(a) : 'לא זכרת '+x+' פעמים'; }
 /* the day's total, the four colours, and the words of the colour that was pressed */
 function recPickHTML(day){
@@ -11653,7 +11655,7 @@ function recSectionHTML(){
   return '<div class="card">'+(all ? '<h2 style="margin:0; font-size:19px; text-align:center">כל הימים</h2>' :
       '<div class="cal-top" style="margin:0">'+nav(ds[i-1], '›', 'היום הקודם')+'<h2>'+dayTitle(day)+'</h2>'+nav(i>=0 ? ds[i+1] : '', '‹', 'היום הבא')+'</div>')+recPickHTML(day)+
     '<button class="btn ghost sm" data-rdate="'+(all ? '-' : 'all')+'" style="width:100%; justify-content:center; min-height:44px; margin-top:8px">'+(all ? 'חזרה לפי יום' : 'כל המילים מכל הימים ('+recCount()+')')+'</button></div>'+
-    '<div class="hint" style="margin:10px 0 0; line-height:1.55">כל מילה מופיעה ביום האחרון שבו לא זכרת אותה. מספר הטעויות הוא מאז שהתחלת. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה בצבע.</div>';
+    '<div class="hint" style="margin:10px 0 0; line-height:1.55">כל מילה מופיעה ביום האחרון שבו לא זכרת אותה, לפי היום שממנו תרגלת. מספר הטעויות הוא מאז שהתחלת. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה בצבע.</div>';
 }
 /* practised with the same groups as a day's words: a question on each word, then games on what was missed */
 var recFrom = ""; /* the day page a recall practice was started from */
