@@ -366,12 +366,13 @@
   .swipe-row .no{border-color:var(--warn); color:var(--warn-ink, var(--warn));}
   /* the question alone on the screen */
   body.qp{overflow:hidden;}
-  body.qp :is(#hb-btn,#gpt-btn){display:none;}
+  body.qp :is(#hb-btn,#gpt-btn), body:has(#steps) :is(#hb-btn,#gpt-btn){display:none;}
   body.qp .toast{z-index:160;}
   .qpane{position:fixed; inset:0; z-index:150; background:var(--paper); display:flex; flex-direction:column; direction:rtl;}
   .qpane-top{display:flex; align-items:center; gap:12px; padding:calc(10px + env(safe-area-inset-top)) 16px 8px;}
   .qpane-top .sp{flex:1; height:8px; border-radius:6px; background:var(--paper-sunk); overflow:hidden;}
   .qpane-top .sp i{display:block; height:100%; background:var(--accent);}
+  .st-in :is(bdi,span)[dir=ltr]{display:inline-block; max-width:100%} .st-q b,.st-h b,.st-fb b{font-weight:700} .st-card.more::after{content:"⌄"; position:absolute; bottom:0; inset-inline:0; height:34px; line-height:38px; text-align:center; font-size:22px; pointer-events:none; background:linear-gradient(transparent,var(--paper-raised) 70%)} .st-f{display:flex; flex-wrap:wrap; gap:6px; padding:10px 14px 8px; border-bottom:1px solid var(--line)} .st-f[hidden]{display:none} .st-f span{font-size:13.5px; background:var(--paper-sunk); border-radius:10px; padding:5px 10px} .st-stage{flex:1; min-height:0; position:relative; padding:12px 14px 16px; display:flex; justify-content:center; overflow:hidden} .st-stage::before,.st-stage::after{content:""; position:absolute; inset:12px 24px 9px; border:1px solid var(--line); border-radius:20px; background:var(--paper-raised); opacity:.55; max-width:600px; margin:0 auto} .st-stage::after{inset:12px 34px 3px; opacity:.3; z-index:-1} .st-stage.one::before,.st-stage.one::after{display:none} .st-card{position:relative; z-index:1; width:100%; max-width:620px; display:flex; flex-direction:column; min-height:0; background:var(--paper-raised); border:1px solid var(--line-strong); border-radius:20px; overflow:hidden; transition:transform .25s ease-out} @keyframes stin{from{transform:translateX(-40px) rotate(-1.5deg); opacity:.2} to{transform:none; opacity:1}} @keyframes stinb{from{transform:translateX(40px); opacity:.2} to{transform:none; opacity:1}} .st-card.in{animation:stin .28s ease-out} .st-card.inb{animation:stinb .28s ease-out} .st-b{flex:1; overflow-y:auto; padding:8px 16px 20px; position:relative} .st-num{display:flex; align-items:center; gap:10px; margin-top:12px} .st-num input{width:120px; min-height:50px; font-size:22px; text-align:center; border-radius:12px; border:1px solid var(--line-strong); background:var(--paper); color:inherit} .st-num .btn{margin-inline-start:auto; min-height:50px} .st-f span.c{outline:1px solid var(--accent)} .st-q small{font-weight:400; opacity:.75} .st-deck{display:flex; align-items:center; gap:12px; width:100%; text-align:right; margin-top:12px; padding:14px; min-height:76px; border-radius:16px; border:1px solid var(--line); background:var(--paper-sunk); color:inherit; font:inherit; cursor:pointer; box-shadow:0 4px 0 -1px var(--paper-raised),0 5px 0 -1px var(--line)} .st-deck.now{border-color:var(--accent)} .st-deck .n{flex:none; width:38px; height:38px; line-height:38px; border-radius:50%; text-align:center; font-weight:700; background:var(--paper-raised)} .st-deck.now .n{background:var(--accent); color:#1b1b1b} .st-deck .b{flex:1} .st-deck .b b,.st-deck .b small{display:block} .st-deck small{opacity:.8; margin-top:2px; font-size:13.5px} .st-deck .g{font-size:22px} .st-in{max-width:560px; margin:0 auto; font-size:17px; line-height:1.75} .st-t{font-size:22px; line-height:1.4; margin:10px 0 12px} .st-h p{margin:8px 0} .st-pic svg{display:block; width:100%; max-width:480px; height:auto; margin:6px auto 12px} .st-ask{margin:8px 0 12px} .st-row{border:1px solid var(--line); border-radius:14px; padding:12px; margin-top:10px; opacity:.72} .st-row.now{opacity:1; border-color:var(--accent)} .st-row .w{display:flex; gap:10px; align-items:flex-start} .st-row .w i{font-style:normal; font-weight:700; flex:none; width:26px; height:26px; line-height:26px; text-align:center; border-radius:50%; background:var(--paper-sunk); font-size:14px} .st-row .e{font-size:21px; text-align:center; margin-top:8px; font-variant-numeric:tabular-nums} .st-o{margin-top:12px} .st-q{font-size:18px; font-weight:600; margin:8px 0} .st-fb{border-radius:12px; padding:12px 14px; margin-top:12px; background:var(--paper-sunk); border-inline-start:4px solid var(--good)} .st-fb.r{border-color:var(--warn)} .st-alt{border:1px dashed var(--line-strong); border-radius:12px; padding:12px 14px; margin-top:14px} .st-n{display:flex; gap:8px; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line)} .st-n .btn{min-height:52px; justify-content:center; min-width:56px} .st-n .primary{flex:1; font-size:17px} @keyframes stnew{from{opacity:0} to{opacity:1}} .st-new{animation:stnew .7s ease-out} @media (prefers-reduced-motion:reduce){.st-new,.st-card.in,.st-card.inb{animation:none}}
   .qpane-x{width:44px; height:44px; border-radius:50%; border:1px solid var(--line-strong); background:transparent; color:var(--ink-900); font-size:18px; cursor:pointer;}
   .qpane-mid{flex:1; min-height:0; overflow-y:auto; padding:6px 16px 14px; width:100%; max-width:620px; margin:0 auto; box-sizing:border-box;}
   .qpane-mid.ask{display:flex; flex-direction:column; justify-content:center;}
@@ -4887,8 +4888,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.87";
-var BUILD_ID = "20270101184522";
+var APP_VERSION = "1.88";
+var BUILD_ID = "20270101180531";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7459,9 +7460,9 @@ function wireHebQuiz(app, q, onDone){
    worker keeps them for offline use. Progress is in S.courses (synced); the open lesson
    is remembered per device. */
 var COURSES = {
-  market:{title:"שוק ההון", icon:"📈", files:["courses/market_1.json","courses/market_1b.json","courses/market_2.json","courses/market_2b.json","courses/market_4.json","courses/market_3.json"], note:"החומר כאן לימודי בלבד ואינו ייעוץ השקעות או המלצה לפעולה."},
+  market:{title:"שוק ההון", icon:"📈", files:["courses/market_1.json","courses/market_1b.json","courses/market_2.json","courses/market_2b.json","courses/market_4.json","courses/market_3.json"], late:["courses/market_steps_1.json","courses/market_steps_2.json","courses/market_steps_3.json","courses/market_steps_4.json"], note:"החומר כאן לימודי בלבד ואינו ייעוץ השקעות או המלצה לפעולה."},
   devops:{title:"DevOps מא׳ עד ת׳", icon:"⚙️", files:["courses/devops_1.json","courses/devops_1b.json","courses/devops_2.json","courses/devops_2b.json"]},
-  psycho:{title:"מאפס עד 750", icon:"🎓", files:["s","q1","q2","q3","q4","v1","v2","v3","p"].map(function(x){ return "courses/psycho_"+x+".json"; })},
+  psycho:{title:"מאפס עד 750", icon:"🎓", files:["s","q1","q2","q3","q4","v1","v2","v3","plus"].map(function(x){ return "courses/psycho_"+x+".json"; })},
   hebnum:{title:"שם המספר", icon:"🔢", files:["courses/hebnum.json"]},
   speech:{title:"לדבר עם פחות מאבק", icon:"🗣️", files:["courses/speech_1.json"], note:"הקורס תומך בתרגול ולא מחליף קלינאי תקשורת. ההתקדמות נשמרת רק במכשיר הזה."},
   calm:{title:"להתרגש ולהמשיך לדבר", icon:"🥹", files:["courses/calm_1.json"], note:"הקורס לימודי ולא מחליף טיפול. ההתקדמות נשמרת רק במכשיר הזה."}
@@ -7478,6 +7479,88 @@ function courseState(cid){
   if(!c.ex) c.ex = {};
   return c;
 }
+/* A lesson as chapters of cards (asked for on 1.1.2027: long texts with the sums inside them lose the learner).
+   courseSteps[id] = {pics:{name:svg with data-s}, parts:[{t, goal, steps:[card]}]}. Cards:
+   say {t,h,alt} · calc {t,ask,rows:[{w,e,r,q}],mean,alt} · q {t, ...question} · end {t,h}. q with pre:1 is a guess before the explanation: not counted. Any card: pic, s (stage of the picture), f:[[name,value,1 if calculated]].
+   question {idea, q, opts, a, no:[why each wrong option is wrong], hint, why, twin:{q, opts|num, …}} or with num+unit instead of opts (a typed answer; no:{"70":"…"}).
+   One miss: what was wrong and a hint. Two: the worked answer, then a twin with other numbers. st.sp[id+"~"+part] = {i, r:{card:1 right at once/0}, fx:{card:1 repaired by its twin}, end} */
+var courseSteps = {}, courseLate = {}, stepUi = {};
+function stepKey(id, n){ return id+"~"+n; }
+function stepQs(part){ var o = []; part.steps.forEach(function(x, i){ if(x.k==="q" && !x.pre) o.push({k:String(i), i:i, q:x}); (x.rows||[]).forEach(function(r, j){ if(r.q) o.push({k:i+"."+j, i:i, q:r.q}); }); }); return o; }
+function stepInfo(st, id, n){ var p = (st.sp||{})[stepKey(id, n)] || {}, part = courseSteps[id].parts[n], Q = stepQs(part), r = p.r||{}, fx = p.fx||{}, N = part.steps.length;
+  return {n:N, q:Q.length, i:Math.min(p.i||0, N-1), ok:Q.filter(function(y){ return r[y.k]===1; }).length, weak:Q.filter(function(y){ return r[y.k]===0 && !fx[y.k]; }), end:!!p.end, pct:p.end ? 100 : Math.round(100*(p.i||0)/N)}; }
+function stepCardHTML(st, l){
+  var L = courseSteps[l.id], I = L.parts.map(function(_, n){ return stepInfo(st, l.id, n); }), nx = I.findIndex(function(x){ return !x.end; }), cards = L.parts.reduce(function(a, p){ return a+p.steps.length; }, 0), weak = I.reduce(function(a, x){ return a+x.weak.length; }, 0);
+  return '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 6px">'+esc(l.title)+'</h2><div class="hint">'+(L.parts.length===1 ? 'פרק אחד' : L.parts.length+' פרקים')+' · '+cards+' כרטיסיות</div>'+
+    L.parts.map(function(p, n){ var x = I[n]; return '<button class="st-deck'+(n===nx ? ' now' : '')+'" data-deck="'+n+'"><span class="n">'+(x.end ? '✓' : n+1)+'</span><span class="b"><b>'+esc(p.t)+'</b><small>'+esc(p.goal||'')+'</small><small>'+(x.end ? '<bdi>'+x.ok+'/'+x.q+'</bdi> בניסיון הראשון' : x.i ? 'כרטיסייה <bdi>'+(x.i+1)+'/'+x.n+'</bdi>' : x.n+' כרטיסיות · '+x.q+' שאלות')+'</small></span><span class="g">'+(x.end ? '↻' : '‹')+'</span></button>'; }).join('')+
+    (weak ? '<button class="btn" id="st-weak" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">💪 '+(weak===1 ? 'שאלה אחת לחיזוק' : weak+' שאלות לחיזוק')+'</button>' : '')+'</div>';
+}
+/* each card names its own numbers, so a question about another company never shows the old ones */
+function stepFacts(steps, i){ return steps[i].f||[]; }
+function stepWeak(st, id){ var o = []; if(!courseSteps[id]) return o; courseSteps[id].parts.forEach(function(_, n){ stepInfo(st, id, n).weak.forEach(function(y){ o.push({id:id, n:n, k:y.k, i:y.i}); }); }); return o; }
+/* options come in a fixed mixed order, so the place of the answer teaches nothing */
+function stepOrder(q, seed){ var a = (q.opts||[]).map(function(_, i){ return i; }); if(q.fix) return a; var h = 7; (seed+q.q).split('').forEach(function(c){ h = (h*31+c.charCodeAt(0))>>>0; }); for(var i=a.length-1;i>0;i--){ h = (h*1103515245+12345)>>>0; var j = (h>>>8)%(i+1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+/* goal: {n:part} a chapter · {list:[weak questions]} their twins only */
+function mountSteps(root, cid, id, goal, close){
+  var st = courseState(cid), sp = st.sp = st.sp || {}, fixing = goal.list, W = fixing ? fixing[goal.at||0] : null, LL = courseSteps[fixing ? W.id : id], part = LL.parts[fixing ? W.n : goal.n], key = stepKey(fixing ? W.id : id, fixing ? W.n : goal.n), P = sp[key] = sp[key] || {i:0, r:{}}; if(!P.r) P.r = {}; if(!P.fx) P.fx = {};
+  var steps = part.steps, N = fixing ? fixing.length : steps.length, i = fixing ? W.i : Math.min(P.i||0, N-1), pos = fixing ? goal.at||0 : i, x = steps[i], uk = key+"|"+(fixing ? "f"+pos+W.k : i), u = stepUi.k===uk ? stepUi : (stepUi = {k:uk, row:0, bad:[], ok:false, alt:false, twin:false, was:null, ok:!fixing && x.k==="q" && (P.r[i]===1 || P.fx[i]===1), sure:!fixing && P.r[i]===1}), rows = x.rows||[], row = rows[u.row];
+  var base = fixing ? (x.k==="q" ? x : rows[+W.k.split(".")[1]].q) : x.k==="q" ? x : row && row.q, Q = base && (u.twin || fixing) ? base.twin || base : base, qk = fixing ? W.k : x.k==="q" ? String(i) : i+"."+u.row;
+  var old = root.querySelector('#steps'), fresh = !old || old.getAttribute('data-i')!==uk+u.twin, d = old; if(!d){ d = document.createElement('div'); d.id = 'steps'; d.className = 'qpane'; root.appendChild(d); } d.setAttribute('data-i', uk+u.twin);
+  var gave = !u.ok && u.bad.length>=2, over = u.ok || gave, num = Q && Q.num!==undefined;
+  var ask = function(q){
+    var h = '<div class="st-q">'+(u.twin || fixing ? '<small>אותו רעיון, מספרים אחרים</small><br>' : '')+cleanHTML(q.q||'')+'</div>';
+    if(num) h += '<div class="st-num"><input id="st-v" inputmode="decimal" autocomplete="off" aria-label="התשובה שלך" dir="ltr" value="'+esc(over ? String(q.num) : u.val||'')+'" '+(over ? 'disabled' : '')+'><span>'+cleanHTML(q.unit||'')+'</span>'+(over ? '' : '<button class="btn primary" data-sv="1">בדיקה</button>')+'</div>';
+    else h += '<div class="st-o">'+stepOrder(q, id).map(function(k){ var c = over && k===q.a ? ' correct' : u.bad.indexOf(k)>=0 ? ' wrong' : ''; return '<button class="opt he'+c+'" data-so="'+k+'" '+(over || u.bad.indexOf(k)>=0 ? 'disabled' : '')+'>'+cleanHTML(q.opts[k])+'</button>'; }).join('')+'</div>';
+    var b = u.bad[u.bad.length-1], why = b===undefined ? '' : (q.no||{})[b] || (num ? 'זה לא יוצא.' : '');
+    if(u.ok) h += '<div class="st-fb g"><b>✓ נכון.</b> '+cleanHTML(q.why||'')+'</div>'+(!u.bad.length && !u.twin && !fixing && base.twin && !u.sure && !x.pre ? '<button class="btn ghost sm" data-sg="1" style="margin-top:8px">🎲 האמת? ניחשתי</button>' : '');
+    else if(gave) h += '<div class="st-fb r">'+cleanHTML(why)+'</div><div class="st-fb g"><b>הפתרון:</b> '+cleanHTML(q.why||'')+'</div>';
+    else if(b!==undefined) h += '<div class="st-fb r"><b>עוד לא.</b> '+cleanHTML(why)+(q.hint ? '<br>💡 '+cleanHTML(q.hint) : '')+'</div>';
+    return h;
+  };
+  var toTwin = over && base && base.twin && !u.twin && !fixing && (gave || u.guess), wait = !!Q && !over, more = !fixing && x.k==="calc" && u.row<rows.length-1, last = pos===N-1, f = fixing || u.twin ? [] : stepFacts(steps, i), h = '', si;
+  if(fixing) h += '<div class="kicker">💪 '+esc(goal.title||'חיזוק')+'</div><h2 class="st-t">'+cleanHTML(base.idea||x.t||'')+'</h2>'+ask(Q);
+  else if(u.twin) h += '<h2 class="st-t">'+cleanHTML(base.idea||x.t||'')+'</h2>'+ask(Q);
+  else {
+    if(x.t) h += '<h2 class="st-t">'+cleanHTML(x.t)+'</h2>';
+    if(x.pic && LL.pics && LL.pics[x.pic]) h += '<div class="st-pic" data-at="'+(x.s||1)+'">'+cleanHTML(LL.pics[x.pic])+'</div>';
+    if(x.h) h += '<div class="st-h">'+cleanHTML(x.h)+'</div>';
+    if(x.k==="calc") h += '<div class="st-ask"><b>מה מחפשים?</b> '+cleanHTML(x.ask)+'</div>'+rows.slice(0, u.row+1).map(function(r, k){ var hide = k===u.row && r.q && !over; return '<div class="st-row'+(k===u.row?' now':'')+'"><div class="w"><i>'+(k+1)+'</i><span>'+cleanHTML(r.w)+'</span></div>'+(hide ? '' : '<div class="e" dir="ltr">'+cleanHTML(r.e)+' = <b><bdi>'+cleanHTML(r.r)+'</bdi></b></div>')+(k===u.row && r.q ? ask(r.q) : '')+'</div>'; }).join('')+(!more && !wait && x.mean ? '<div class="st-fb g"><b>מה זה אומר:</b> '+cleanHTML(x.mean)+'</div>' : '');
+    if(x.k==="q") h += (x.pre ? '<div class="hint">🎲 ניחוש לפני ההסבר. לא נספר.</div>' : '')+ask(x);
+    if(x.k==="end"){ si = stepInfo(st, id, goal.n); h += '<div class="st-fb '+(si.ok/Math.max(1,si.q)>=.7 ? 'g' : 'r')+'" style="text-align:center"><div style="font-size:34px; font-weight:700"><bdi>'+si.ok+'/'+si.q+'</bdi></div>נכון בניסיון הראשון</div>'+(si.weak.length ? '<div class="st-ask" style="margin-top:14px"><b>עוד לא יושב:</b><ul>'+si.weak.map(function(y){ return '<li>'+cleanHTML(y.q.idea||steps[y.i].t)+'</li>'; }).join('')+'</ul></div><button class="btn" data-sw="1" style="width:100%; justify-content:center; min-height:48px">💪 לחזק עכשיו, עם מספרים חדשים</button>' : ''); }
+    if(x.alt) h += u.alt ? '<div class="st-alt"><b>בקטן:</b> '+cleanHTML(x.alt)+'</div>' : '<button class="btn ghost sm" data-salt="1" style="margin-top:12px">🤔 לא הבנתי, תסביר אחרת</button>';
+  }
+  var lab = wait ? (num ? 'כותבים תשובה' : 'בוחרים תשובה') : toTwin ? 'עוד אחת כזאת' : more ? 'לשורה הבאה' : last ? (fixing ? '✓ סיימתי' : '✓ סיימתי את הפרק') : 'הלאה';
+  d.innerHTML = '<div class="qpane-top"><button class="qpane-x" data-sx="1" aria-label="סגירה">✕</button><div class="sp"><i style="width:'+Math.round(100*(pos+1)/N)+'%"></i></div><small class="mono" dir="ltr">'+(pos+1)+'/'+N+'</small></div>'+
+    '<div class="st-stage'+(last ? ' one' : '')+'"><div class="st-card"><div class="st-f" '+(f.length ? '' : 'hidden')+' aria-label="המספרים שלנו">'+f.map(function(y){ return '<span'+(y[2] ? ' class="c"' : '')+'>'+cleanHTML(y[0])+' <b><bdi>'+cleanHTML(y[1])+'</bdi></b></span>'; }).join('')+'</div><div class="st-b"><div class="st-in">'+h+'</div></div></div></div>'+
+    '<div class="st-n"><button class="btn" data-sb="1" '+(!fixing && i ? '' : 'disabled')+' aria-label="הכרטיסייה הקודמת">→</button><button class="btn primary" data-sn="1" '+(wait?'disabled':'')+'>'+lab+'</button></div>';
+  d.querySelectorAll('.st-pic').forEach(function(b){ var n = +b.getAttribute('data-at'), sv = b.querySelector('svg'), vb = sv && (sv.getAttribute('viewBox')||'').split(' '); /* data-h="1:110;4:200": the height each stage needs */
+    if(sv && sv.getAttribute('data-h')) sv.getAttribute('data-h').split(';').forEach(function(y){ y = y.split(':'); if(n>=+y[0]){ vb[3] = y[1]; sv.setAttribute('viewBox', vb.join(' ')); } }); b.querySelectorAll('[data-s]').forEach(function(g){ var on = g.getAttribute('data-s').split(",").some(function(y){ var p = y.split("-"); return p.length<2 ? +p[0]===n : n>=+p[0] && (p[1]==="" || n<=+p[1]); }); g.style.display = on ? '' : 'none'; if(on && fresh && g.getAttribute('data-s').split(/[-,]/)[0]===String(n)) g.setAttribute('class', (g.getAttribute('class')||'')+' st-new'); }); });
+  var again = function(){ mountSteps(root, cid, id, goal, close); }, B = d.querySelector('.st-b'), C = d.querySelector('.st-card'), one = function(a, fn){ var b = d.querySelector(a); if(b) b.onclick = fn; };
+  var go = function(k){ P.i = k; scheduleSave(); again(); };
+  if(fresh){ B.scrollTop = 0; C.classList.add(stepUi.back ? 'inb' : 'in'); stepUi.back = false; } else { var nowRow = d.querySelector('.st-row.now'), fb = d.querySelector('.st-fb:last-of-type'); /* only as far as needed to read the answer */
+    var see = u.alt ? d.querySelector('.st-alt') : fb, r1 = see && see.getBoundingClientRect(), r2 = B.getBoundingClientRect(); B.scrollTop = stepUi.top||0; if(see){ r1 = see.getBoundingClientRect(); if(r1.bottom>r2.bottom-10) B.scrollTop += r1.bottom-r2.bottom+14; } if(nowRow && u.row && !over && !u.bad.length) B.scrollTop = Math.max(0, nowRow.offsetTop-B.offsetTop-90); }
+  var cue = function(){ stepUi.top = B.scrollTop; C.classList.toggle('more', B.scrollHeight-B.clientHeight-B.scrollTop>14); }; B.onscroll = cue; cue();
+  var score = function(right, tag){ if(right){ u.ok = true; if(fixing) P.fx[qk] = 1; else if(u.twin) P.fx[qk] = 1; else if(P.r[qk]===undefined) P.r[qk] = 1; soundCorrect(); } else { u.bad.push(tag); if(!u.twin && !fixing){ P.r[qk] = 0; delete P.fx[qk]; } soundWrong(); } scheduleSave(); again(); };
+  d.querySelectorAll('[data-so]').forEach(function(b){ b.onclick=function(){ var k = +b.getAttribute('data-so'); score(k===Q.a, k); }; });
+  var typed = function(){ var v = d.querySelector('#st-v'), n = ansNum(v.value); if(n===null){ toast("צריך לכתוב מספר"); v.focus(); return; } u.val = v.value; score(Math.abs(n-Q.num)<=(Q.tol||1e-9), String(n)); };
+  one('[data-sv]', typed); var vi = d.querySelector('#st-v'); if(vi) vi.onkeydown = function(e){ if(e.key==="Enter"){ e.preventDefault(); if(!over) typed(); } };
+  one('[data-sg]', function(){ u.guess = true; u.sure = true; P.r[qk] = 0; scheduleSave(); again(); });
+  one('[data-salt]', function(){ u.alt = true; again(); });
+  one('[data-sw]', function(){ stepUi = {}; mountSteps(root, cid, id, {list:stepWeak(st, id).filter(function(y){ return y.n===goal.n; }), title:'חיזוק: '+part.t, back:goal}, close); });
+  var prev = function(){ if(!fixing && i){ stepUi = {back:true}; P.i = i-1; scheduleSave(); var b = stepUi; again(); } }, next = function(){
+    if(wait) return;
+    if(toTwin){ u.twin = true; u.ok = false; u.bad = []; u.val = ''; u.guess = false; return again(); }
+    if(more){ u.row++; u.ok = false; u.bad = []; u.val = ''; u.twin = false; u.guess = false; u.sure = false; return again(); }
+    if(fixing){ if(!last){ goal.at = pos+1; return again(); } d.remove(); stepUi = {}; if(goal.back){ return mountSteps(root, cid, id, goal.back, close); } return close(); }
+    if(!last) return go(i+1);
+    P.end = 1; scheduleSave(); d.remove(); close(true);
+  };
+  one('[data-sb]', prev); one('[data-sn]', next); one('[data-sx]', function(){ d.remove(); close(); });
+  /* cards move with the finger: to the right goes on, to the left goes back */
+  var sx = null, sy = 0, dx = 0; C.addEventListener('touchstart', function(e){ if(e.target.closest('input')) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; }, {passive:true});
+  C.addEventListener('touchmove', function(e){ if(sx===null) return; dx = e.touches[0].clientX-sx; if(Math.abs(e.touches[0].clientY-sy)>Math.abs(dx)){ dx = 0; return; } C.style.transition = 'none'; C.style.transform = 'translateX('+dx*(dx>0 && wait ? .15 : .8)+'px) rotate('+dx*.015+'deg)'; }, {passive:true});
+  C.addEventListener('touchend', function(){ if(sx===null) return; sx = null; C.style.transition = ''; C.style.transform = ''; if(dx>70) next(); else if(dx<-70) prev(); });
+}
 function courseVisible(cid){ return appMode()===cid || (cid==="hebnum" && appMode()==="psycho" && hebUi.tab==="num"); }
 function loadCourse(cid){
   if(courseData[cid]) return;
@@ -7488,9 +7571,20 @@ function loadCourse(cid){
     var modules = [], lessons = [], byId = {};
     parts.forEach(function(p){ if(p && p.modules) modules = modules.concat(p.modules); });
     modules.forEach(function(m, mi){ (m.lessons||[]).forEach(function(l, li){ l._mod = m; l._num = (mi+1)+'.'+(li+1); if(!byId[l.id]){ byId[l.id] = l; lessons.push(l); } }); });
+    parts.forEach(function(p){ if(p && p.plus) lessons.forEach(function(l){ var x = p.plus[l.id]; if(x && !l.plus) addPlus(l, x); }); });
     courseData[cid] = lessons.length ? {modules:modules, lessons:lessons, byId:byId} : "error";
+    /* the cards of the lessons are big: the list shows at once and they arrive after it */
+    if(lessons.length && COURSES[cid].late){ courseLate[cid] = 1; Promise.all(COURSES[cid].late.map(function(f){ return fetch(f).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(p){ Object.assign(courseSteps, p.steps); }).catch(function(){}); })).then(function(){ courseLate[cid] = 0; var u = courseUi[cid]; if(courseVisible(cid) && u && u.lesson) render(); }); }
     if(courseVisible(cid)) render();
   });
+}
+/* the second layer of a psychometric lesson (courses/psycho_plus.json): an animation and a from-zero explanation before the text, a hard question, tips, the costly mistake and a card after it */
+function addPlus(l, x){
+  var at = function(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  l.plus = x; l.ex = (l.ex||[]).concat(x.ex||[]);
+  l.body = '<h3>🌱 מאפס</h3>'+x.zero+'<div class="hwvid" data-t="'+at(x.vid.t)+'" data-c="'+at(JSON.stringify(x.vid.c))+'">'+x.vid.svg+'</div><h3>📘 השיעור</h3>'+l.body+
+    '<h3>🏆 שאלה ברמת 750, צעד אחר צעד</h3><div class="ex">'+x.deep+'</div><h3>⚡ טיפים מנצחים</h3>'+x.win.map(function(w){ return '<div class="tip"><b>'+w.t+'</b><br>'+w.h+'</div>'; }).join('')+
+    '<h3>הטעות שעולה הכי הרבה</h3><div class="warn">'+x.trap+'</div><div class="sum"><b>לשינון</b><ul>'+x.card.map(function(c){ return '<li>'+c+'</li>'; }).join('')+'</ul></div>';
 }
 function cleanHTML(h){
   return String(h===undefined||h===null ? '' : h).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,'').replace(/javascript:/gi,'');
@@ -7530,6 +7624,8 @@ function lessonHTML(cid, d, st, l){
   var idx = d.lessons.indexOf(l), prev = d.lessons[idx-1], next = d.lessons[idx+1], ex = l.ex||[], es = st.ex[l.id] || {};
   var html = '<button class="btn ghost sm" data-lesson-back="1" style="margin-bottom:12px">→ '+(cid==="psycho" ? 'חזרה' : 'לרשימת השיעורים')+'</button>'+
     '<div class="card"><div class="kicker">'+esc(l._mod.title)+' · שיעור <bdi>'+l._num+'</bdi></div><h2 style="margin:4px 0 10px">'+esc(l.title)+'</h2><div class="lesson">'+cleanHTML(l.body)+'</div></div>';
+  if(!courseSteps[l.id] && courseLate[cid]) html = html.slice(0, html.indexOf('<div class="card">'))+'<div class="card"><h2 style="margin:0 0 6px">'+esc(l.title)+'</h2><p class="hint">טוען את הכרטיסיות…</p></div>';
+  if(courseSteps[l.id]) html = html.slice(0, html.indexOf('<div class="card">'))+stepCardHTML(st, l)+'<details class="card" style="margin-top:12px"><summary style="cursor:pointer; min-height:32px"><b>📖 הטקסט המלא</b> <span class="hint">לקריאה ולעומק</span></summary><div class="lesson">'+cleanHTML(l.body)+'</div></details>';
   if(l.sim) html += '<div id="ws-body" style="margin-top:14px"></div>';
   if(ex.length){
     var answered = ex.filter(function(e,i){ return es[i]; }).length;
@@ -7608,13 +7704,24 @@ function wireCourse(root, cid){
   var rt = root.querySelector('[data-course-retry]'); if(rt) rt.onclick=function(){ delete courseData[cid]; courseRerender(); };
   var d = courseData[cid]; if(!d || !d.lessons) return;
   var st = courseState(cid), ui = courseUi[cid] = courseUi[cid] || {};
-  root.querySelectorAll('[data-lesson]').forEach(function(b){ b.onclick=function(){ ui.lesson = b.getAttribute('data-lesson'); saveCourseUi(); courseRerender(true); }; });
+  root.querySelectorAll('[data-lesson]').forEach(function(b){ b.onclick=function(){ ui.lesson = b.getAttribute('data-lesson'); ui.sopen = null; saveCourseUi(); courseRerender(true); }; });
   var back = root.querySelector('[data-lesson-back]'); if(back) back.onclick=function(){ ui.lesson = null; saveCourseUi(); courseRerender(true); };
   root.querySelectorAll('[data-cmod]').forEach(function(dt){ dt.ontoggle=function(){
     if(!ui.open){ ui.open = {}; root.querySelectorAll('[data-cmod]').forEach(function(x){ ui.open[x.getAttribute('data-cmod')] = x.open; }); }
     ui.open[dt.getAttribute('data-cmod')] = dt.open; saveCourseUi();
   }; });
   var l = ui.lesson && d.byId[ui.lesson]; if(!l) return;
+  if(courseSteps[l.id]){
+    var back2 = function(fin){ var s0 = stepUi; stepUi = {}; ui.sopen = null; if(fin && !st.done[l.id] && courseSteps[l.id].parts.every(function(_, n){ return (st.sp[stepKey(l.id, n)]||{}).end; })){ st.done[l.id] = todayStr(); toast("השיעור הושלם 🎉"); } saveCourseUi(); scheduleSave(); courseRerender(true); };
+    root.querySelectorAll('[data-deck]').forEach(function(b){ b.onclick=function(){
+      var n = +b.getAttribute('data-deck'), P = (st.sp||{})[stepKey(l.id, n)], fresh = !P || !P.i; if(P && P.end && P.i>=courseSteps[l.id].parts[n].steps.length-1){ P.i = 0; P.r = {}; P.fx = {}; }
+      stepUi = {}; ui.sopen = n; saveCourseUi();
+      var j = d.lessons.indexOf(l), pv = n ? [] : d.lessons.slice(Math.max(0, j-3), j).reduce(function(a, y){ return a.concat(stepWeak(st, y.id)); }, []).slice(-2); /* what did not sit in the lessons before this one comes back first */
+      if(fresh && pv.length) mountSteps(root, cid, l.id, {list:pv, title:'חימום מהשיעור הקודם', back:{n:n}}, back2); else mountSteps(root, cid, l.id, {n:n}, back2);
+    }; });
+    var wk = root.querySelector('#st-weak'); if(wk) wk.onclick=function(){ stepUi = {}; mountSteps(root, cid, l.id, {list:stepWeak(st, l.id), title:'חיזוק'}, back2); };
+    if(typeof ui.sopen==="number" && courseSteps[l.id].parts[ui.sopen]) mountSteps(root, cid, l.id, {n:ui.sopen}, back2);
+  }
   if(l.sim) mountWorkshop(root.querySelector('#ws-body'), l);
   var ex = l.ex||[], es = st.ex[l.id] = st.ex[l.id] || {};
   root.querySelectorAll('[data-cex]').forEach(function(b){ b.onclick=function(){ es[+b.getAttribute('data-cex')] = {sel:+b.getAttribute('data-o')}; var e = ex[+b.getAttribute('data-cex')]; if(+b.getAttribute('data-o')===e.a) soundCorrect(); else soundWrong(); scheduleSave(); courseRerender(); }; });

@@ -91,7 +91,7 @@ function home(){
     (od.length ? '<div class="card" style="margin-top:12px"><b>'+(od.length===1?"משימה אחת נשארה":od.length+" משימות נשארו")+' מימים קודמים</b><div class="hint" style="margin-top:4px">אפשר להשלים, או לפזר מחדש את מה שנשאר עד המבחן.</div>'+btn("לפזר מחדש מהיום", 'data-go="replan"', "")+'</div>' : "")+
     (plan.tight ? '<div class="card" style="margin-top:12px; line-height:1.6"><b>השעות קצרות מדי</b><br>כדי להספיק את כל השיעורים עד המבחן צריך בערך '+plan.tight+' דקות ביום.</div>' : "")+
     '<div class="card cal" style="margin-top:12px"><div class="cal-top"><button class="cal-nav" data-mv="-1" aria-label="החודש הקודם" '+(m<=m0?"disabled":"")+'>›</button><h2>'+MON[k-1]+' '+y+'</h2><button class="cal-nav" data-mv="1" aria-label="החודש הבא" '+(m>=m1?"disabled":"")+'>‹</button></div><div class="cal-g cal-h">'+["א","ב","ג","ד","ה","ו","ש"].map(function(z){ return "<span>"+z+"</span>"; }).join("")+'</div><div class="cal-g">'+cells+'</div><div class="cal-key"><span><i class="full"></i>הושלם</span><span><i class="part"></i>בתהליך</span><span><i class="late"></i>לא הושלם</span></div></div>'+
-    btn("📚 כל השיעורים", 'data-go="list"', "")+btn("⏰ לשנות תאריכים או שעות", 'data-go="setup"', "ghost sm");
+    btn("📚 כל השיעורים", 'data-go="list"', "")+btn("⚡ כל הטיפים", 'data-go="tips"', "")+btn("⏰ לשנות תאריכים או שעות", 'data-go="setup"', "ghost sm");
 }
 function setup(){
   var t = C.today(), p = C.st.plan||{}, e = p.exam || (DEF_EXAM>add(t,7) ? DEF_EXAM : add(t,120)), st = p.start && p.start>t ? p.start : t;
@@ -156,6 +156,11 @@ function resView(){
     (r.kind!=="review"?r.bad.map(function(i){ var q = getQ(r.refs[i]), a = r.ans[i]; return '<details class="card" style="margin-top:10px"><summary style="cursor:pointer"><b>שאלה '+(i+1)+'</b> · '+(a===undefined?"לא נענתה":"טעות")+' · '+C.esc(q.type||"")+'</summary>'+(q.block?'<details class="lesson"><summary>הקטע או הנתונים</summary>'+C.clean(q.block)+'</details>':'')+'<div class="lesson ex-q" style="margin-top:10px">'+C.clean(q.q)+'</div>'+q.opts.map(function(o, k){ return '<div class="opt he'+(k===q.a?" correct":k===a?" wrong":"")+'">'+C.clean(o)+'</div>'; }).join("")+'<div class="explain lesson">'+C.clean(q.why)+'</div></details>'; }).join(""):"")+
     btn("סיימתי", 'data-go="home"', "primary")+(wrongList().length?btn("🔁 לתקן את הטעויות", 'data-go="review"', ""):"");
 }
+/* every tip and card of the course on one page */
+function tipsView(){
+  return '<button class="btn sm" data-go="home" style="margin-bottom:12px">📅 ללו״ז</button><div class="card"><h2 style="margin:0 0 6px">⚡ כל הטיפים</h2><p style="line-height:1.7; margin:0">הטיפים והכרטיסים מכל השיעורים, לחזרה מהירה לפני תרגול או לפני המבחן.</p></div>'+
+    C.course.modules.map(function(m){ var L = m.lessons.filter(function(l){ return l.plus; }); return L.length ? '<div class="section-title" style="margin:18px 0 8px">'+C.esc(m.title)+'</div>'+L.map(function(l){ return '<details class="card lesson" style="margin-bottom:8px"><summary style="cursor:pointer; min-height:32px"><b>'+C.esc(l.title)+'</b></summary><ul>'+l.plus.card.map(function(c){ return '<li>'+C.clean(c)+'</li>'; }).join("")+'</ul>'+l.plus.win.map(function(w){ return '<div class="tip"><b>'+C.clean(w.t)+'</b><br>'+C.clean(w.h)+'</div>'; }).join("")+'<button class="btn sm" data-ol="'+C.esc(l.id)+'">לשיעור ←</button></details>'; }).join("") : ""; }).join("");
+}
 function timedView(){
   var L = {1:"בסיס",2:"ביניים",3:"רמת 750"};
   return '<div class="card"><h2 style="margin:0 0 6px">פרקים על השעון</h2><p style="line-height:1.7; margin:0">20 דקות, בלי מחשבון, כמו בבחינה. השעון ממשיך גם אם יוצאים מהאפליקציה.</p><div style="display:flex; gap:8px">'+btn("⚡ 10 ב-10 כמותי", 'data-drill="q"', "", "flex:1")+btn("⚡ 10 ב-10 מילולי", 'data-drill="v"', "", "flex:1")+'</div></div>'+
@@ -166,7 +171,7 @@ function review(mk){ var w = wrongList(); if(!w.length){ C.toast("אין טעו�
 function draw(top){
   clearInterval(tick); if(!root || !root.isConnected) return;
   if(run && run.end && Date.now()>=run.end) return finish();
-  root.innerHTML = '<div class="ps">'+(run ? runView() : view.res ? resView() : view.setup ? setup() : C.tab==="timed" ? timedView() : home())+'</div>';
+  root.innerHTML = '<div class="ps">'+(run ? runView() : view.res ? resView() : view.setup ? setup() : view.tips ? tipsView() : C.tab==="timed" ? timedView() : home())+'</div>';
   C.wide(root); wire(); if(top) window.scrollTo(0,0);
   if(run && run.end){ var ck = function(){ if(!root.isConnected){ clearInterval(tick); return; } var s = (run.end-Date.now())/1000, el = root.querySelector("#ps-clock"); if(s<=0){ C.toast("נגמר הזמן"); finish(); return; } if(el){ el.textContent = mmss(s); el.className = "pill "+(s<60?"warn":"accent"); } }; ck(); tick = setInterval(ck, 500); }
 }
@@ -175,6 +180,7 @@ function wire(){
   var on = function(s, f){ root.querySelectorAll(s).forEach(function(b){ b.onclick=function(){ f(b); }; }); };
   on("[data-d]", function(b){ var d = b.getAttribute("data-d"); if(d){ view.day = d; view.m = d.slice(0,7); draw(true); } });
   on("[data-mv]", function(b){ var p = view.m.split("-"), d = new Date(+p[0], +p[1]-1+ +b.getAttribute("data-mv"), 1); view.m = dstr(d).slice(0,7); draw(); });
+  on("[data-ol]", function(b){ C.openLesson(b.getAttribute("data-ol")); });
   on("[data-m]", function(b){ startMock(b.getAttribute("data-m")); });
   on("[data-drill]", function(b){ drill(b.getAttribute("data-drill")); });
   on("[data-it]", function(b){ var x = dayOf(view.day).it[+b.getAttribute("data-it")]; if(x.k==="l") return C.openLesson(x.id); if(x.k==="m") return startMock(x.id); if(x.k==="r") return review(x.id); if(x.k==="d") return drill(x.tr, x.id); if(x.k==="h") return C.openWords();
@@ -186,7 +192,8 @@ function wire(){
     else if(g==="flag"){ if(run.flag[run.i]) delete run.flag[run.i]; else run.flag[run.i] = 1; saveRun(); keep(); }
     else if(g==="finish"){ var e = run.refs.length-Object.keys(run.ans).length; if(run.kind==="review" || !e || confirm((e===1?"שאלה אחת עוד ריקה":e+" שאלות עוד ריקות")+". לסיים?")) finish(); }
     else if(g==="quit"){ if(confirm("לצאת? הפרק הזה לא יישמר.")){ run = null; saveRun(); draw(true); } }
-    else if(g==="home"){ view.day = view.res && view.day ? view.day : null; view.res = null; view.setup = false; draw(true); }
+    else if(g==="tips"){ view.tips = true; draw(true); }
+    else if(g==="home"){ view.tips = false; view.day = view.res && view.day ? view.day : null; view.res = null; view.setup = false; draw(true); }
     else if(g==="list") C.showList();
     else if(g==="review") review();
     else if(g==="setup"){ view.setup = true; draw(true); }
