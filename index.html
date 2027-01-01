@@ -339,6 +339,7 @@
   .wnode.done{background:var(--good);}
   .wnode.done i{background:var(--good-soft, var(--paper-raised));}
   .wnode.done b{color:var(--good-ink, var(--good));}
+  #group-grid [aria-current]{box-shadow:0 0 0 2px var(--accent)}
   .wnode.cur{box-shadow:0 0 0 3px var(--paper), 0 0 0 5px var(--accent); z-index:1;}
   .wnode:focus-visible{outline:3px solid var(--accent-text); outline-offset:3px;}
   .wcenter{position:absolute; inset:15.5%; border-radius:50%; border:1.5px solid var(--line-strong); background:var(--paper-raised);
@@ -4886,8 +4887,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.86";
-var BUILD_ID = "20270101180531";
+var APP_VERSION = "1.87";
+var BUILD_ID = "20270101184522";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -12527,7 +12528,16 @@ function roundTitle(id){
   var ids = ringDecks(id);
   return "מילים חדשות · סבב "+ringNumber(ids, id)+" מתוך "+ids.length+" · מילים "+(id*DECK_SIZE+1)+"–"+Math.min(id*DECK_SIZE+DECK_SIZE, VOCAB.length);
 }
+/* asked for on 1.1.2027: never a circle of numbers, only the group boxes of the day page */
+function groupGridHTML(deckId, center, ids, attr){
+  var dn = ids.filter(function(id){ return deckStatus(id)==="learned"; }).length;
+  return center.replace('class="wcenter"', 'style="text-align:center; margin:4px 0 12px"')+'<div class="hint" style="text-align:center; margin-bottom:8px">הושלמו <bdi>'+dn+'/'+ids.length+'</bdi> קבוצות</div><div id="group-grid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px">'+ids.map(function(id, k){
+    var ok = deckStatus(id)==="learned", n = DECKS[id].words.length, seen = DECKS[id].words.filter(function(v){ return selfCheckMark(v.w)!==undefined; }).length;
+    return planCell((attr||"data-ring")+'="'+id+'"'+(id===deckId ? ' aria-current="step"' : ''), k+1, ok ? 'הושלמה' : seen ? 'באמצע' : plWords(n), ok ? 'done' : seen ? 'mid' : '');
+  }).join('')+'</div>';
+}
 function wordRingHTML(deckId, center, all, attr){
+  if(S.pace) return groupGridHTML(deckId, center, all || ringDecks(deckId), attr);
   var ids = all || ringDecks(deckId), n = ids.length, size = Math.max(22, Math.min(all?34:40, Math.floor((all?225:250)*Math.PI/Math.max(n,1)*0.82)));
   var nodes = ids.map(function(id, k){
     var a = 2*Math.PI*k/n, st = deckStatus(id), done = st==="learned", seen = Math.min(deckRec(id).viewed.length, DECKS[id].words.length);
@@ -12624,7 +12634,8 @@ document.addEventListener('click', function(e){
 }, true);
 function wireWordRing(container){
   container.querySelectorAll('[data-ring]').forEach(function(b){ b.onclick=function(){
-    var id = +b.getAttribute('data-ring'); if(id===vocabState.deckId) return;
+    var id = +b.getAttribute('data-ring'); if(S.pace && deckStatus(id)!=="learned") quizPane = true; /* a group box opens its cards at once */
+    if(id===vocabState.deckId){ if(S.pace && vocabState.mode==="browse") vocabTab(container); return; }
     var i = (!scheduleRun && studyFlow) ? studyFlow.steps.findIndex(function(s){ return s.type==="newdeck" && s.deckId===id; }) : -1;
     if(i>=0){ jumpToStudyStep(i); return; }
     if(scheduleRun) scheduleRun.id = id;
@@ -12720,9 +12731,9 @@ function browseGate(container, deck){
     partsHTML(deck, p)+
     (p===2 && !pSeen ? '<div style="text-align:center; margin-top:8px; line-height:1.55">✓ <b>חלק א׳ הושלם.</b> אפשר לקחת הפסקה קצרה, ולחזור לחלק ב׳.</div>' : '')+
     (warm ? '<div class="hint" style="text-align:center; margin-top:8px">💪 קודם '+(warm===1 ? 'מילה אחת שטעית בה חוזרת' : warm+' מילים שטעית בהן חוזרות')+' לחיזוק קצר.</div>' : '')+
-    '<button class="btn primary" id="qp-go" style="width:100%; margin-top:10px; min-height:54px; justify-content:center; font-size:17px">'+(p ? (pSeen ? 'להמשיך את '+PART_NAME[p] : (p===1 ? 'להתחיל: ' : 'ל')+PART_NAME[p]+' · '+plWords(partWords(deck, p).length)) : (seen?'להמשיך את הסבב':'להתחיל את הסבב'))+'</button>'+
+    '<button class="btn primary" id="qp-go" style="width:100%; margin-top:10px; min-height:54px; justify-content:center; font-size:17px">'+(p ? (pSeen ? 'להמשיך את '+PART_NAME[p] : (p===1 ? 'להתחיל: ' : 'ל')+PART_NAME[p]+' · '+plWords(partWords(deck, p).length)) : (seen?(S.pace?'להמשיך את הקבוצה':'להמשיך את הסבב'):(S.pace?'להתחיל את הקבוצה':'להתחיל את הסבב')))+'</button>'+
     (open ? '<div class="hint" style="text-align:center; margin-top:10px">הסבב הבא ייפתח כשתסיים את המשחקים על המילים שלא ידעת.</div>' : '')+
-    '<button class="btn ghost sm" id="back-decks" style="'+(open ? 'display:none; ' : '')+'width:100%; margin-top:10px; justify-content:center">'+(scheduleRun?'חזרה ללוז':'דלג על הסבב הזה')+'</button></div>';
+    '<button class="btn ghost sm" id="back-decks" style="'+(open ? 'display:none; ' : '')+'width:100%; margin-top:10px; justify-content:center">'+(scheduleRun?'חזרה ללוז':(S.pace?'לדלג על הקבוצה הזאת':'דלג על הסבב הזה'))+'</button></div>';
   wireWordRing(container);
   container.querySelector('#qp-go').onclick=function(){ quizPane = true; vocabTab(container); };
   container.querySelector('#back-decks').onclick=function(){ if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); };
