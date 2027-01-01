@@ -4886,8 +4886,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.81";
-var BUILD_ID = "20270101170249";
+var APP_VERSION = "1.82";
+var BUILD_ID = "20270101170944";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -9466,16 +9466,20 @@ function hbFmt(s){
   });
   return out+(ul?"</ul>":"");
 }
+function gptClick(e){
+  if(e.ctrlKey || e.metaKey || e.shiftKey || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || window.innerWidth<700) return;
+  var h = Math.min(760, screen.availHeight-40), w = window.open(e.currentTarget.href, "_blank", "popup,width=460,height="+h+",left="+((screen.availLeft||0)+20)+",top="+((screen.availTop||0)+20));
+  if(w){ e.preventDefault(); try{ w.opener = null; }catch(x){} }
+}
+/* a new conversation with the words of one colour already written; a very long list goes without the meanings so that the link still works */
+function gptWordsText(ws, bare){ return 'היי צאט יקר! תעזור לי לזכור את המילים האלו בעברית:\n'+ws.map(function(w){ return bare ? w : w+' - '+vocByWord(w).he; }).join('\n'); }
+function gptWordsFor(ws){ var t = gptWordsText(ws); return encodeURIComponent(t).length>12000 ? gptWordsText(ws, true) : t; }
 function hbDraw(){
   var btn = document.getElementById("hb-btn"), p = document.getElementById("hb");
   /* ChatGPT does not allow being shown inside another page: a small window beside the app on a computer, a plain link (the ChatGPT app or the browser) on a phone */
   if(!document.getElementById("gpt-btn")){
     var gp = document.createElement("a"); gp.id = "gpt-btn"; gp.href = "https://chatgpt.com/"; gp.target = "_blank"; gp.rel = "noopener noreferrer"; gp.textContent = "GPT"; gp.title = "שיחה חדשה ב־ChatGPT"; gp.setAttribute("aria-label","שיחה חדשה ב־ChatGPT, בחלון נפרד");
-    gp.onclick = function(e){
-      if(e.ctrlKey || e.metaKey || e.shiftKey || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || window.innerWidth<700) return;
-      var h = Math.min(760, screen.availHeight-40), w = window.open(gp.href, "_blank", "popup,width=460,height="+h+",left="+((screen.availLeft||0)+20)+",top="+((screen.availTop||0)+20));
-      if(w){ e.preventDefault(); try{ w.opener = null; }catch(x){} }
-    };
+    gp.onclick = gptClick;
     document.body.appendChild(gp);
   }
   if(!btn){ btn = document.createElement("button"); btn.id = "hb-btn"; btn.textContent = "💬"; btn.setAttribute("aria-label","שאל את העוזר"); btn.onclick = function(){ hb_.open = true; hbDraw(); }; document.body.appendChild(btn); }
@@ -11611,7 +11615,8 @@ function recPickHTML(day){
   var seen = {}; if(day===t){ ws.forEach(function(w){ seen[w] = 1; }); Object.keys(S.progress.vocabSR).forEach(function(w){ if(S.progress.vocabSR[w].lastSeen===t) seen[w] = 1; }); }
   var n = Object.keys(seen).length, go = function(k, txt){ return '<button class="btn primary" data-rec="'+k+'" data-rday="'+(all ? '' : day)+'" style="width:100%; justify-content:center; min-height:50px; margin-top:12px">'+txt+'</button>'; };
   return '<div style="margin-top:12px; font-size:15px"><b style="font-size:24px">'+ws.length+'</b> '+(ws.length===1 ? 'מילה שלא זכרת' : 'מילים שלא זכרת')+(all ? ' בסך הכול' : day===t ? ' היום'+(n>ws.length ? ', מתוך '+n+' שעברת' : '') : ' ב־'+(+day.slice(8))+'.'+(+day.slice(5,7)))+'</div>'+
-    '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px">'+L.map(function(l,i){ return '<button class="btn" data-rsel="'+i+'" '+(l.length?'':'disabled')+' aria-pressed="'+(i===sel)+'" aria-label="'+REC_T[i][1]+', '+plWords(l.length)+(l.length ? ', '+recTimes(l, true).replace(/<[^>]*>/g,'') : '')+'" style="flex-direction:column; justify-content:flex-start; align-items:center; gap:2px; min-width:0; min-height:58px; padding:8px 2px'+(i===sel ? '; border-color:var(--accent); background:var(--accent-soft)' : '')+'"><span style="font-size:18px">'+REC_T[i][0]+'</span><b>'+l.length+'</b>'+(l.length ? '<span class="rt" style="font-size:11.5px; font-weight:400; line-height:1.3; text-align:center; white-space:normal; color:var(--ink-700)">'+recTimes(l, true)+'</span>' : '')+'</button>'; }).join('')+'</div>'+
+    '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px">'+L.map(function(l,i){ return '<button class="btn" data-rsel="'+i+'" '+(l.length?'':'disabled')+' aria-pressed="'+(i===sel)+'" aria-label="'+REC_T[i][1]+', '+plWords(l.length)+(l.length ? ', '+recTimes(l, true).replace(/<[^>]*>/g,'') : '')+'" style="flex-direction:column; justify-content:flex-start; align-items:center; gap:2px; min-width:0; min-height:58px; padding:8px 2px'+(i===sel ? '; border-color:var(--accent); background:var(--accent-soft)' : '')+'"><span style="font-size:18px">'+REC_T[i][0]+'</span><b>'+l.length+'</b>'+(l.length ? '<span class="rt" style="font-size:11.5px; font-weight:400; line-height:1.3; text-align:center; white-space:normal; color:var(--ink-700)">'+recTimes(l, true)+'</span>' : '')+'</button>'; }).join('')+
+      L.map(function(l,i){ return l.length ? '<a class="btn sm" data-rgpt="'+i+'" data-rday="'+(all ? '' : day)+'" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/?q='+encodeURIComponent(gptWordsFor(l)).replace(/\'/g,'%27')+'" aria-label="שיחה ב־ChatGPT על '+plWords(l.length)+', '+REC_T[i][1]+'" style="min-width:0; min-height:44px; padding:4px 2px; justify-content:center; gap:4px; text-decoration:none; font-size:13px"><span style="font-size:11px">'+REC_T[i][0]+'</span><b>GPT</b></a>' : '<span></span>'; }).join('')+'</div>'+
     (sel<0 ? '<div class="hint" style="margin-top:8px">לחיצה על צבע מראה את המילים שלו, ואפשר לתרגל רק אותו.</div>'+go('all', part ? 'להשלים את גרסה '+rd.r+' ('+plWords(todo.length)+')' : list.length===1 ? 'לתרגל את המילה' : 'לתרגל את כל ה־'+list.length) :
       '<div style="margin-top:12px"><b>'+REC_T[sel][0]+' '+REC_T[sel][1]+'</b><div style="margin-top:2px">'+plWords(list.length)+' · '+recTimes(list)+'</div>'+(part && todo.length<list.length ? '<div class="hint" style="margin-top:2px">'+(todo.length ? plWords(list.length-todo.length)+' מכאן כבר תורגלו בגרסה '+rd.r : 'כל המילים כאן כבר תורגלו בגרסה '+rd.r)+'</div>' : '')+'</div>'+go(sel, todo.length ? 'לתרגל '+plWords(todo.length) : 'לתרגל שוב '+plWords(list.length))+
       list.map(function(w){ return '<div class="day-row" style="margin-top:10px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="hint" style="white-space:nowrap">'+recText(recOf(w).m)+'</span></div>'; }).join(''))+(all ? '' : recVersHTML(day));
@@ -13371,6 +13376,11 @@ function wireTab(){
   });
   c.querySelectorAll("[data-rgo]").forEach(function(el){ el.onclick=function(){ openReviewGroup(+el.getAttribute("data-rgo")); }; });
   c.querySelectorAll("[data-rec]").forEach(function(el){ el.onclick=function(e){ e.preventDefault(); startRecall(el.getAttribute("data-rec"), el.getAttribute("data-rday")); renderTab(); }; });
+  c.querySelectorAll("[data-rgpt]").forEach(function(el){ el.onclick=function(e){ /* also copied, in case ChatGPT opens without the text */
+    var t = gptWordsFor(recLevels(el.getAttribute("data-rday"))[+el.getAttribute("data-rgpt")]||[]);
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ toast("המילים גם הועתקו. אם השיחה נפתחת ריקה, הדבק אותן"); }, function(){});
+    gptClick(e);
+  }; });
   c.querySelectorAll("[data-rsel]").forEach(function(el){ el.onclick=function(){ var k = +el.getAttribute("data-rsel"), y = window.scrollY; recSel = el.getAttribute("aria-pressed")==="true" ? -1 : k; renderTab(); window.scrollTo(0,y); var b = document.querySelector('[data-rsel="'+k+'"]'); if(b) b.focus({preventScroll:true}); }; });
   c.querySelectorAll("[data-rver],[data-rsub]").forEach(function(el){ el.onclick=function(){ var s = el.hasAttribute("data-rsub"), a = s ? "data-rsub" : "data-rver", k = el.getAttribute(a), y = window.scrollY; if(s) recSubOpen = recSubOpen===k ? "" : k; else { recVerOpen = recVerOpen===k ? "" : k; recSubOpen = ""; } renderTab(); window.scrollTo(0,y); var b = document.querySelector('['+a+'="'+k+'"]'); if(b) b.focus({preventScroll:true}); }; });
   c.querySelectorAll("[data-rdate]").forEach(function(el){ el.onclick=function(){ var d = el.getAttribute("data-rdate"); recDay = d==="-" ? "" : d; recSel = -1; renderTab(); }; });
