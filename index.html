@@ -4875,8 +4875,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.73";
-var BUILD_ID = "20270101142836";
+var APP_VERSION = "1.74";
+var BUILD_ID = "20270101143624";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7636,7 +7636,26 @@ function withVoice(el, fn){
   sc.onerror = function(){ voiceState = "error"; sc.remove(); if(localMode) courseRerender(); };
   document.head.appendChild(sc);
 }
+/* The speech mode is the stutter detector alone: a page of its own (stutter/index.html) in a frame that fills the screen
+   between the header and the navigation. It needs nothing from courses/speech.js. */
+function renderDetector(app){
+  app.insertAdjacentHTML('beforeend', '<div id="det-wrap"><div class="hint" style="padding:16px; text-align:center">טוען…</div><iframe src="stutter/index.html?embed=1" title="גלאי תקיעות" allow="microphone; camera; autoplay; fullscreen" style="display:block; width:100%; border:0"></iframe></div>');
+  var w = document.getElementById('det-wrap'), f = w.querySelector('iframe'), msg = w.firstChild;
+  function fit(){
+    if(!f.isConnected){ window.removeEventListener('resize', fit); return; }
+    var nav = document.getElementById('hw-nav'), r = nav ? nav.getBoundingClientRect() : null, low = r && r.height && r.top > innerHeight/2 ? innerHeight - r.top : 0;
+    f.style.height = Math.max(320, innerHeight - (f.getBoundingClientRect().top + window.scrollY) - low) + 'px';
+  }
+  f.onload = function(){
+    var d = null; try{ d = f.contentDocument; }catch(e){}
+    if(d && d.body && !d.documentElement.hasAttribute('data-hw-offline')){ msg.hidden = true; fit(); return; }
+    f.remove(); msg.innerHTML = '<div class="card"><p>לא הצלחתי לטעון את הגלאי. בפעם הראשונה צריך חיבור לאינטרנט.</p><button class="btn primary">נסה שוב</button></div>';
+    msg.querySelector('button').onclick = function(){ courseRerender(true); };
+  };
+  fit(); window.addEventListener('resize', fit);
+}
 function renderVoiceMode(app, cid){
+  if(cid==="speech"){ renderDetector(app); return; }
   var ui = courseUi[cid] = courseUi[cid] || {}, tab = ui.tab || "course";
   var go = function(t){ ui.tab = "tools"; ui.tool = t; saveCourseUi(); courseRerender(true); };
   app.insertAdjacentHTML('beforeend', '<nav class="tabs">'+[["course","📚 שיעורים"],["sos","🆘 עכשיו"],["tools","🎯 תרגול"],["vids","🎬 סרטונים"]].map(function(x){ return '<button data-vtab="'+x[0]+'" style="flex:1 1 auto; padding-left:6px; padding-right:6px" class="'+(x[0]===tab?'active':'')+'">'+x[1]+'</button>'; }).join('')+'</nav><div class="wrap" style="padding-top:16px"><div id="course-body"></div></div>');
