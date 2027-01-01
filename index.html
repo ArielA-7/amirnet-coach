@@ -4886,8 +4886,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.84";
-var BUILD_ID = "20270101174108";
+var APP_VERSION = "1.85";
+var BUILD_ID = "20270101175144";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10089,7 +10089,7 @@ function startScheduleRun(type, id){
     aq: S.progress.activeQuiz, ap: S.progress.activePendingDoneId, game: game, gwo: gameWordOverride}};
   quiz = null; pendingDoneId = null; game = null; gameWordOverride = null;
   if(type==="deck") vocabState = {mode:"browse", deckId:id, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
-  if(type==="deck" && pausedRuns[id]){ if(deckStatus(id)!=="learned"){ vocabState = pausedRuns[id]; quizPane = true; } delete pausedRuns[id]; }
+  if(type==="deck" && pausedRuns[id]){ if(deckStatus(id)!=="learned" && !(S.pace && DECKS[id].words.every(function(v){ return selfCheckMark(v.w)!==undefined; }))){ vocabState = pausedRuns[id]; quizPane = true; } delete pausedRuns[id]; }
 }
 function suspendScheduleRun(){
   if(!scheduleRun || scheduleRun.suspended) return;
@@ -12649,7 +12649,23 @@ function browsePane(container, deck, inner, bar){
   container.innerHTML = roundPaneHTML(partLabel(deck, p)+' · כרטיסים', 100*(yes+no)/pw.length, roundStat('ידעת', yes, no, pw.length-yes-no), inner, bar);
   openPane(container, function(){ vocabTab(container); });
 }
+/* asked for on 1.1.2027: going over the cards is enough to finish a group. The words thrown left are in the day's recall list; games are optional */
+function renderGroupSum(container, deck){
+  var ws = deck.words.map(function(v){ return v.w; }), no = ws.filter(function(w){ return selfCheckMark(w)===false; }), rec = deckRec(deck.id);
+  if(!rec.drilled){ var mk = rec.mk || (rec.mk = {w:{}, stop:[]}); mk.stop = no.slice(); finishDeck(deck.id, no, []); }
+  browsePane(container, deck, '<div style="text-align:center; margin:14px 0 6px"><div style="font-weight:700; color:var(--good-ink)">✓ הקבוצה הושלמה</div><div style="font-size:46px; font-weight:700"><bdi>'+(ws.length-no.length)+' / '+ws.length+'</bdi></div><div>מילים שידעת</div></div>'+
+    (no.length ? '<div style="margin:14px 0 4px"><b>לא זכרת ('+no.length+'):</b></div>'+no.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div></div>'; }).join('')+'<div class="hint" style="margin-top:8px; font-size:13.5px">הן כבר ב־🧠 לפי זכירה'+(scheduleRun && missDay()!==todayStr() ? ' של '+fmtDate(missDay()) : ' של היום')+'.</div>' : '<div class="hint" style="text-align:center; margin-top:10px">ידעת את כולן 🎉</div>')+
+    (no.length ? '<button class="btn" id="gs-play" style="width:100%; min-height:48px; justify-content:center; margin-top:14px">🎮 לשחק עליהן (רשות)</button>' : '')+
+    '<div style="display:flex; gap:8px; margin-top:8px">'+(no.length ? '<button class="btn ghost" id="br-again" style="flex:1; min-height:48px; justify-content:center">לחזור על '+plWords(no.length)+'</button>' : '')+'<button class="btn ghost" id="br-all" style="flex:1; min-height:48px; justify-content:center">שוב על כולן</button></div>',
+    '<button class="btn primary" id="gs-done" style="flex:1">'+(scheduleRun ? 'חזרה לתוכנית' : 'הלאה')+'</button>');
+  var go = function(list){ vocabState.sum = false; vocabState.flipped = false; vocabState.hist = []; vocabState.browseIdx = list[0]; vocabState.pile = list.slice(1); vocabTab(container); }, q = function(i, f){ var b = container.querySelector(i); if(b) b.onclick = f; };
+  q("#br-again", function(){ go(no.map(function(w){ return ws.indexOf(w); })); });
+  q("#br-all", function(){ go(ws.map(function(w, i){ return i; })); });
+  q("#gs-play", function(){ startCoach(deck.id, no, {after:true}); renderTab(); });
+  q("#gs-done", function(){ quizPane = false; if(scheduleRun){ endScheduleRun(); renderTab(); } else advanceStudyStep(); });
+}
 function renderBrowseSum(container, deck){
+  if(S.pace) return renderGroupSum(container, deck);
   var p = deckPart(deck), pw = partWords(deck, p), no = [], yes = 0, todo = roundTodo(deck.id, []);
   if(p===1) todo = todo.filter(function(w){ return pw.some(function(v){ return v.w===w; }); });
   deck.words.forEach(function(v,i){ if(pw.indexOf(v)<0) return; if(selfCheckMark(v.w)===false) no.push(i); else if(selfCheckMark(v.w)===true) yes++; });
@@ -12717,7 +12733,7 @@ function renderBrowse(container){
       (vocabState.flipped ? '' : '<div class="k">הקש לתרגום</div>')+
     '</div></div>'+
     (vocabState.flipped ? '<div style="text-align:center; margin-bottom:8px"><div class="ex en">'+exampleWithWordHTML(card)+'</div>'+exHeHTML(card)+hintHTML(card)+'</div>' : '')+
-    '<div class="hint" style="text-align:center; margin-top:8px">'+(vocabState.show ? 'זה הפירוש. קרא, ואז הלאה. אחרי הכרטיסים מתרגלים אותה.' : 'גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת')+'</div>'+
+    '<div class="hint" style="text-align:center; margin-top:8px">'+(vocabState.show ? 'זה הפירוש. קרא, ואז הלאה.'+(S.pace ? ' המילה תחכה לך ב־🧠 לפי זכירה.' : ' אחרי הכרטיסים מתרגלים אותה.') : 'גרור את העיגול: ימינה אם אתה יודע, שמאלה אם לא הכרת')+'</div>'+
     (!vocabState.show && vocabState.hist && vocabState.hist.length ? '<div style="text-align:center"><button class="btn ghost sm" id="v-prev">↶ הקודם</button></div>' : '')+
     '', vocabState.show ? '<button class="btn primary" id="v-next" style="flex:1">הבנתי, הלאה</button>' : '<button class="btn" id="v-yes" style="flex:1; border-color:var(--good); color:var(--good-ink)">✓ אני יודע →</button><button class="btn" id="v-no" style="flex:1; border-color:var(--warn); color:var(--warn-ink)">← לא הכרתי ✗</button>');
   wireVocPhotoFallback(container);
