@@ -4886,8 +4886,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.82";
-var BUILD_ID = "20270101170944";
+var APP_VERSION = "1.83";
+var BUILD_ID = "20270101173604";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -5467,7 +5467,7 @@ function nextUnlearnedDeckIds(n){
    same idea as computeTodayPlanInfo()'s session catch-up logic. */
 function decksLearnedTodayIds(){
   var t = todayStr(), ids = [];
-  for(var i=0;i<DECKS.length;i++){ var r = S.progress.deckState[i]; if(r && r.drilled && r.date===t) ids.push(i); }
+  for(var i=0;i<DECKS.length;i++){ var r = S.progress.deckState[i]; if(r && r.drilled && (r.pd||r.date)===t) ids.push(i); }
   return ids;
 }
 /* Today's new-deck target, fixed for the whole day: computed from what was left
@@ -5509,13 +5509,13 @@ function paceTask(dt){
 var PRACTICE_KINDS = {sentence:1, restatement:1, reading:1, mixed:1};
 function paceTaskDone(dt){
   var k = paceTask(dt), P = S.progress, R = P.simResults || {};
-  return k==="sim" ? Object.keys(R).some(function(id){ return R[id].some(function(r){ return r.date===dt; }); }) : k==="practice" ? (P.quizHistory||[]).some(function(q){ return q.date===dt && PRACTICE_KINDS[q.type]; }) : false;
+  return k==="sim" ? Object.keys(R).some(function(id){ return R[id].some(function(r){ return r.date===dt || r.fd===dt; }); }) : k==="practice" ? (P.quizHistory||[]).some(function(q){ return (q.date===dt || q.fd===dt) && PRACTICE_KINDS[q.type]; }) : false;
 }
 function paceByDate(){
   var by = {}, left = [], t = todayStr(), add = function(dt, id){ (by[dt] = by[dt] || []).push(id); };
-  DECKS.forEach(function(d){ var r = S.progress.deckState[d.id]; if(deckStatus(d.id)==="learned") add((r && r.date) || (S.plan.length ? S.plan[0].date : t), d.id); else left.push(d.id); });
+  DECKS.forEach(function(d){ var r = S.progress.deckState[d.id]; if(deckStatus(d.id)==="learned") add((r && (r.pd||r.date)) || (S.plan.length ? S.plan[0].date : t), d.id); else left.push(d.id); });
   for(var dt = t; dayDiff(dt, S.examDate)>WORDS_DONE_DAYS_BEFORE && left.length; dt = addDays(dt,1)){
-    var n = paceDecks(dt)-(dt===t ? decksLearnedTodayIds().length : 0); while(n-- > 0 && left.length) add(dt, left.shift());
+    var n = paceDecks(dt)-(dt===t ? decksLearnedTodayIds().length : (by[dt]||[]).length); while(n-- > 0 && left.length) add(dt, left.shift());
   }
   return {by:by, out:left.length};
 }
@@ -9588,7 +9588,7 @@ function wireShell(){
   var sg=document.getElementById("open-settings");
   if(sg) sg.onclick=function(){ if(!confirmLeaveSim()) return; secondaryView = secondaryView==="settings"?null:"settings"; renderTab(); };
   var ssm=document.getElementById("open-sims");
-  if(ssm) ssm.onclick=function(){ if(secondaryView==="sims"){ if(!confirmLeaveSim()) return; secondaryView=null; } else { secondaryView="sims"; simShowResult=null; } renderTab(); };
+  if(ssm) ssm.onclick=function(){ if(secondaryView==="sims"){ if(!confirmLeaveSim()) return; secondaryView=null; } else { secondaryView="sims"; taskDay = ""; simShowResult=null; } renderTab(); };
   var sc=document.getElementById("open-schedule");
   if(sc) sc.onclick=function(){
     if(!confirmLeaveSim()) return;
@@ -9892,6 +9892,30 @@ function wordsByDateInfo(){
   return {byDate:byDate, cumByDate:cumByDate};
 }
 var scheduleOpenDay = null;
+var taskDay = ""; /* another day whose exam practice was opened from its page */
+/* ---- the review of a day that is not today ----
+   A later day: the words that return on it, answered as a real review. A past day: the words learned on it; a right answer does not push a word that is not due further away.
+   S.progress.dayRev[day] = {on, ws, done}: the list stays fixed for the date it was practised on. */
+function dayRevWords(dt){
+  var t = todayStr(), R = S.progress.vocabSR, ws = [];
+  if(dt>t) return Object.keys(R).filter(function(w){ return R[w].nextReview===dt && vocByWord(w); }).sort(function(a,b){ var x = (R[a].lastResult==="wrong"?"0":"1")+a, y = (R[b].lastResult==="wrong"?"0":"1")+b; return x<y ? -1 : 1; }).slice(0, dt<S.pace.from ? undefined : revCap(dt));
+  schedDay(dt).decks.forEach(function(id){ if(deckStatus(id)==="learned") DECKS[id].words.forEach(function(v){ if(R[v.w]) ws.push(v.w); }); });
+  return ws;
+}
+function dayRevGroups(dt){
+  var D = (S.progress.dayRev||{})[dt], on = D && D.on===todayStr() && D.ws, ws = on ? D.ws : dayRevWords(dt), done = on && D.done || {}, k = !ws.length ? 0 : ws.length<=REVIEW_GROUP+5 ? 1 : Math.ceil(ws.length/REVIEW_GROUP), out = [];
+  for(var i=0;i<k;i++){ var g = ws.slice(Math.round(i*ws.length/k), Math.round((i+1)*ws.length/k)); out.push({ws:g, left:g.filter(function(w){ return !done[w]; })}); }
+  return out;
+}
+function startDayRev(dt, i){
+  var t = todayStr(), A = S.progress.dayRev || (S.progress.dayRev = {}), g;
+  Object.keys(A).forEach(function(d){ if(A[d].on!==t) delete A[d]; });
+  if(!A[dt]) A[dt] = {on:t, ws:dayRevWords(dt), done:{}};
+  g = dayRevGroups(dt)[i]; if(!g || !g.ws.length) return;
+  if(scheduleRun) endScheduleRun(); startScheduleRun("dayrev", dt);
+  vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
+  startSwipe(g.left.length ? g.left : g.ws, {kind:"day", grp:i, label:"🔁 חזרה · קבוצה "+(i+1)}); vocabState.sw.day = dt; quizPane = true; secondaryView = "schedule"; scheduleSave();
+}
 var MONTHS_HE = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
 /* The schedule is a month calendar; a tapped day opens alone: its circle of rounds and one summary. */
 var scheduleMonth = null;
@@ -9915,7 +9939,8 @@ function schedDates(){ /* every day that has rounds */
   var td = todayDecks(), ds = roundMap().days.map(function(d){ return d.date; });
   if(ds.indexOf(todayStr())<0) ds.push(todayStr());
   if(S.pace) for(var d=todayStr(); d<S.examDate; d=addDays(d,1)) if(ds.indexOf(d)<0) ds.push(d);
-  return ds.sort().filter(function(dt){ return schedDay(dt, td).decks.length || (S.pace && dt>=todayStr() && dt<S.examDate); });
+  var rd = {}; if(S.pace) recDays().forEach(function(d){ rd[d] = 1; if(ds.indexOf(d)<0) ds.push(d); });
+  return ds.sort().filter(function(dt){ return schedDay(dt, td).decks.length || rd[dt] || (S.pace && dt>=todayStr() && dt<S.examDate); });
 }
 function monthAdd(m, n){ var y = +m.slice(0,4), k = +m.slice(5,7)-1+n; y += Math.floor(k/12); k = (k%12+12)%12; return y+"-"+("0"+(k+1)).slice(-2); }
 function timelineHTML(){
@@ -9935,13 +9960,13 @@ function paceCardHTML(){
 function calendarHTML(){
   var t = todayStr(), all = roundMap().days, first = (all[0].date<t?all[0].date:t).slice(0,7), last = (S.examDate>t?S.examDate:t).slice(0,7);
   var m = scheduleMonth || t.slice(0,7); if(m<first) m = first; if(m>last) m = last; scheduleMonth = m;
-  var y = +m.slice(0,4), k = +m.slice(5,7), lead = new Date(y, k-1, 1).getDay(), len = new Date(y, k, 0).getDate(), td = todayDecks();
+  var y = +m.slice(0,4), k = +m.slice(5,7), lead = new Date(y, k-1, 1).getDay(), len = new Date(y, k, 0).getDate(), td = todayDecks(), rd = {}; if(S.pace) recDays().forEach(function(x){ rd[x] = 1; });
   var learned = DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned" ? d.words.length : 0); }, 0), pct = Math.floor(1000*learned/VOCAB.length)/10;
   var cells = ''; for(var i=0;i<lead;i++) cells += '<span></span>';
   for(var d=1; d<=len; d++){
     var dt = m+"-"+("0"+d).slice(-2), u = schedDay(dt, td), exam = dt===S.examDate;
     var tk = paceTask(dt), mark = tk ? '<i class="cal-t'+(paceTaskDone(dt)?' ok':'')+'" title="'+(tk==="sim"?'סימולציה':'תרגול שאלות')+'">'+(tk==="sim"?'⏱':'✍️')+'</i>' : '';
-    if(!u.decks.length){ var opn = S.pace && dt>=t && dt<S.examDate, tag = opn ? 'button' : 'div'; cells += '<'+tag+(opn ? ' data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+', יום חזרה"' : '')+' class="cal-d off'+(dt===t?' today':'')+(exam?' exam':'')+'">'+mark+'<span class="cal-r"><b>'+(exam?'🎯':d)+'</b></span><small>'+(exam?'המבחן':S.pace && dt>=t && dt<S.examDate?'חזרה':'')+'</small></'+tag+'>'; continue; }
+    if(!u.decks.length){ var opn = S.pace && (dt>=t || rd[dt]) && dt<S.examDate, tag = opn ? 'button' : 'div'; cells += '<'+tag+(opn ? ' data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+', יום חזרה"' : '')+' class="cal-d off'+(dt===t?' today':'')+(exam?' exam':'')+'">'+mark+'<span class="cal-r"><b>'+(exam?'🎯':d)+'</b></span><small>'+(exam?'המבחן':opn?'חזרה':'')+'</small></'+tag+'>'; continue; }
     var full = u.learned===u.words, st = full ? 'full' : dt<t ? 'late' : u.learned ? 'part' : '';
     cells += '<button class="cal-d '+st+(dt===t?' today':'')+'" data-cal-day="'+dt+'" aria-label="'+d+' ב'+MONTHS_HE[k-1]+(dt===t?', היום':'')+', '+u.rounds+' מתוך '+u.decks.length+' סבבים הושלמו'+(tk ? ', '+(tk==="sim"?'יום סימולציה':'יום תרגול שאלות') : '')+'">'+mark+
       '<span class="cal-r" style="--p:'+u.pct+'%"><b>'+(full?'✓':d)+'</b></span><small><bdi dir="ltr">'+u.rounds+'/'+u.decks.length+'</bdi></small></button>';
@@ -9987,34 +10012,29 @@ function planBox(icon, title, done, all, inner, note){
 }
 /* what a day holds: review groups (known only today), groups of new words, and the exam practice */
 function dayPlan(dt){
-  var t = todayStr(), u = schedDay(dt), gs = dt===t ? (reviewGroups()||[]) : [], k = paceTask(dt), p = {dt:dt, rev:gs, dec:u.decks, task:k, next:null, done:0, all:0};
-  gs.forEach(function(g, i){ p.all++; if(!g.left.length) p.done++; else if(!p.next) p.next = {attr:'data-rgo="'+i+'"', t:'חזרה · קבוצה '+(i+1)}; });
+  var t = todayStr(), u = schedDay(dt), gs = dt===t ? (reviewGroups()||[]) : dayRevGroups(dt), k = paceTask(dt), p = {dt:dt, rev:gs, dec:u.decks, task:k, next:null, done:0, all:0};
+  if(dt>=t) gs.forEach(function(g, i){ p.all++; if(!g.left.length) p.done++; else if(!p.next) p.next = {attr:(dt===t ? 'data-rgo' : 'data-drev')+'="'+i+'"', t:'חזרה · קבוצה '+(i+1)}; });
   u.decks.forEach(function(id, i){ p.all++; if(deckStatus(id)==="learned") p.done++; else if(!p.next) p.next = {attr:'data-sched-deck="'+id+'"', t:'מילים חדשות · קבוצה '+(i+1)}; });
   if(k){ p.all++; if(paceTaskDone(dt)) p.done++; else if(!p.next) p.next = {attr:'data-pace-go="'+k+'"', t:k==="sim" ? 'סימולציה' : 'תרגול שאלות'}; }
   return p;
 }
 function dayPlanHTML(dt){
   var t = todayStr(), now = dt===t, p = dayPlan(dt), grid = function(h){ return '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px">'+h+'</div>'; }, h = '', step = 0;
-  if(now){
-    h += '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; margin-bottom:6px"><b>'+(p.all && !p.next ? 'סיימת את התוכנית של היום 🎉' : 'הושלמו '+p.done+' מתוך '+p.all)+'</b><span class="mono">'+(p.all ? Math.floor(100*p.done/p.all) : 100)+'%</span></div>'+progressBarHTML(p.all ? Math.floor(100*p.done/p.all) : 100)+
-      (p.next ? '<button class="btn primary" id="plan-next" '+p.next.attr+' style="width:100%; justify-content:center; min-height:54px; margin-top:12px; font-size:17px">'+(p.done ? 'להמשיך: ' : 'להתחיל: ')+p.next.t+'</button>' : '')+'</div>'+laterBannerHTML();
-    var left = p.rev.reduce(function(a,g){ return a+g.left.length; }, 0), more = dueLater();
-    h += planBox(++step+'.', '🔁 חזרה', p.rev.filter(function(g){ return !g.left.length; }).length, p.rev.length, p.rev.length ? grid(p.rev.map(function(g,i){ var n = g.left.length; return planCell(n ? 'data-rgo="'+i+'"' : 'disabled', i+1, !n ? 'הושלמה' : n<g.ws.length ? 'נשארו '+n : plWords(n), !n ? 'done' : n<g.ws.length ? 'mid' : ''); }).join('')) : '',
-      !p.rev.length ? 'אין היום מילים לחזרה.' : left ? 'גוררים ימינה או שמאלה. נשארו '+plWords(left)+(more ? ', ועוד '+more+' יגיעו בימים הבאים' : '')+'.' : '');
-  } else {
-    var cap = dt<S.pace.from ? 0 : revCap(dt);
-    h += planBox(++step+'.', '🔁 חזרה', 0, 0, '', 'עד '+(cap||120)+' מילים, בקבוצות של כ־'+REVIEW_GROUP+'. המספר המדויק ייקבע באותו יום, לפי מה שתזכור.');
-  }
+    h += '<div class="card" style="margin-top:12px"><div style="display:flex; justify-content:space-between; margin-bottom:6px"><b>'+(p.all && !p.next ? (now ? 'סיימת את התוכנית של היום 🎉' : 'סיימת את היום הזה 🎉') : 'הושלמו '+p.done+' מתוך '+p.all)+'</b><span class="mono">'+(p.all ? Math.floor(100*p.done/p.all) : 100)+'%</span></div>'+progressBarHTML(p.all ? Math.floor(100*p.done/p.all) : 100)+
+      (p.next ? '<button class="btn primary" id="plan-next" '+p.next.attr+' style="width:100%; justify-content:center; min-height:54px; margin-top:12px; font-size:17px">'+(p.done ? 'להמשיך: ' : 'להתחיל: ')+p.next.t+'</button>' : '')+'</div>'+(now ? laterBannerHTML() : '');
+    var left = p.rev.reduce(function(a,g){ return a+g.left.length; }, 0), more = now ? dueLater() : 0, at = now ? 'data-rgo' : 'data-drev';
+    h += planBox(++step+'.', '🔁 חזרה', p.rev.filter(function(g){ return !g.left.length; }).length, p.rev.length, p.rev.length ? grid(p.rev.map(function(g,i){ var n = g.left.length; return planCell(n || !now ? at+'="'+i+'"' : 'disabled', i+1, !n ? 'הושלמה' : n<g.ws.length ? 'נשארו '+n : plWords(n), !n ? 'done' : n<g.ws.length ? 'mid' : ''); }).join('')) : '',
+      !p.rev.length ? (now ? 'אין היום מילים לחזרה.' : 'אין ביום הזה מילים לחזרה.') : left ? 'גוררים ימינה או שמאלה. נשארו '+plWords(left)+(more ? ', ועוד '+more+' יגיעו בימים הבאים' : '')+'.' : '');
   if(p.dec.length){
     var words = p.dec.reduce(function(a,id){ return a+DECKS[id].words.length; }, 0), dn = p.dec.filter(function(id){ return deckStatus(id)==="learned"; }).length, ti = now && studyFlow ? studyFlow.steps.findIndex(function(x){ return x.type==="daytest"; }) : -1;
     h += planBox(++step+'.', '📗 מילים חדשות', dn, p.dec.length, grid(p.dec.map(function(id,i){
       var n = DECKS[id].words.length, seen = DECKS[id].words.filter(function(v){ return (S.progress.selfCheck||{})[v.w]; }).length, ok = deckStatus(id)==="learned";
       return planCell('data-sched-deck="'+id+'"', i+1, ok ? 'הושלמה' : seen ? 'באמצע' : plWords(n), ok ? 'done' : seen ? 'mid' : '');
     }).join(''))+(ti>=0 && dn===p.dec.length ? '<button class="btn" data-step-jump="'+ti+'" style="width:100%; justify-content:space-between; min-height:46px; margin-top:10px"><span>🧠 מבחן על המילים של היום (רשות)</span><span>'+(stepDone(studyFlow.steps[ti])?'✓':'‹')+'</span></button>' : ''), words+' מילים, '+p.dec.length+' קבוצות.');
-  } else h += planBox(++step+'.', '📗 מילים חדשות', 0, 0, '', dt<S.pace.from ? 'היום בלי מילים חדשות. הן מתחילות ב'+fmtDate(S.pace.from)+'.' : 'ביום הזה אין מילים חדשות.');
+  } else h += planBox(++step+'.', '📗 מילים חדשות', 0, 0, '', dt<S.pace.from ? (now ? 'היום' : 'ביום הזה')+' בלי מילים חדשות. הן מתחילות ב'+fmtDate(S.pace.from)+'.' : 'ביום הזה אין מילים חדשות.');
   if(p.task){ var ok = paceTaskDone(dt), sim = p.task==="sim";
-    h += planBox(++step+'.', sim ? '⏱ סימולציה' : '✍️ תרגול שאלות', ok?1:0, 1, now ? '<button class="btn" data-pace-go="'+p.task+'" style="width:100%; justify-content:center; min-height:48px; margin-top:12px">'+(ok ? 'עוד אחת' : 'להתחיל')+'</button>' : '', sim ? 'סימולציה אחת, 39 דקות.' : 'שאלות כמו במבחן, כ־15 דקות.'); }
-  if(now && recCount()) h += planBox('➕', '🧠 לפי זכירה (רשות)', 0, 0, recPickHTML(dt)+'<button class="btn ghost sm" data-rec-open style="width:100%; justify-content:center; min-height:44px; margin-top:8px">לימים אחרים ולכל המילים</button>', 'מ־🔴 הכי פחות זכור עד 🟢 הכי זכור.');
+    h += planBox(++step+'.', sim ? '⏱ סימולציה' : '✍️ תרגול שאלות', ok?1:0, 1, '<button class="btn" data-pace-go="'+p.task+'" style="width:100%; justify-content:center; min-height:48px; margin-top:12px">'+(ok ? 'עוד אחת' : 'להתחיל')+'</button>', sim ? 'סימולציה אחת, 39 דקות.' : 'שאלות כמו במבחן, כ־15 דקות.'); }
+  if(recCount()) h += planBox('➕', '🧠 לפי זכירה (רשות)', 0, 0, recPickHTML(dt)+'<button class="btn ghost sm" data-rec-open style="width:100%; justify-content:center; min-height:44px; margin-top:8px">לימים אחרים ולכל המילים</button>', 'מ־🔴 הכי פחות זכור עד 🟢 הכי זכור.');
   return h;
 }
 function openReviewGroup(i){
@@ -10031,7 +10051,7 @@ function scheduleDayHTML(dt){
   return '<button class="btn sm" id="cal-back" style="margin-bottom:12px">📅 לכל החודש</button><div class="card"><div class="cal-top"><button class="cal-nav" data-cal-day="'+(ds[i-1]||'')+'" aria-label="היום הקודם" '+(i>0?'':'disabled')+'>›</button>'+
     '<div style="text-align:center"><h2>'+(dt===t?'היום':(wd==="שבת"?'':'יום ')+wd)+' · '+(+dt.slice(8))+' ב'+MONTHS_HE[+dt.slice(5,7)-1]+'</h2><div class="hint">'+(u.day?'יום '+u.day+' בתוכנית'+(S.pace && dt>=t ? '' : ' · '):'')+(S.pace && dt>=t ? '' : 'הושלם '+u.pct+'%')+'</div></div>'+
     '<button class="cal-nav" data-cal-day="'+(ds[i+1]||'')+'" aria-label="היום הבא" '+(i>=0&&i<ds.length-1?'':'disabled')+'>‹</button></div>'+
-    (S.pace && dt>=t && dt<S.examDate ? '</div>'+dayPlanHTML(dt)+(u.decks.length && dt===t ? '<div class="card" style="margin-top:12px"><b>המילים של היום</b><div class="dk-row" style="margin-top:10px">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+'</div>' : '')+(dt===t ? asideLinkHTML() : '')+'<div>' : u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">'+(S.pace && dt===t ? (dueWords().length || yesterdayProblemWords().length ? 'היום בלי מילים חדשות, רק חזרה.' : 'אין מילים חדשות היום, וגם אין מילים שמחכות לחזרה. אפשר לשחק 🎮 או לתרגל שאלות ב־🎯 סימולציות.') : 'אין סבבי מילים ביום הזה.')+'</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t && !(S.pace && dt<S.examDate) ? todayExtrasHTML() : '');
+    (S.pace && dt<S.examDate ? '</div>'+dayPlanHTML(dt)+(u.decks.length ? '<div class="card" style="margin-top:12px"><b>המילים של היום'+(dt===t ? '' : ' הזה')+'</b><div class="dk-row" style="margin-top:10px">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(dt!==t && test ? '<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>' : '')+'</div>' : '')+(dt===t ? asideLinkHTML() : '')+'<div>' : u.decks.length ? ringOverviewHTML(u.decks, "data-sched-deck")+'<div class="dk-row">'+box(n.dontknow,'מילים לחזק','dontknow')+box(n.know,'מילים שידעתי','know')+box(n.left,'עדיין לא עברתי','left')+box(u.words,'סה״כ מילים','all')+'</div>'+(open?'':'<div class="hint" style="text-align:center; margin-top:8px">לחיצה על מספר פותחת את המילים</div>')+dayListHTML(dt)+roundSplitDayHTML(dt, u.decks)+(test?'<div class="hint" style="text-align:center; margin-top:10px">מבחן סוף היום: <bdi dir="ltr">'+test.ok+'/'+test.n+'</bdi></div>':'') : '<div class="hint" style="text-align:center; padding:24px 0">'+(S.pace && dt===t ? (dueWords().length || yesterdayProblemWords().length ? 'היום בלי מילים חדשות, רק חזרה.' : 'אין מילים חדשות היום, וגם אין מילים שמחכות לחזרה. אפשר לשחק 🎮 או לתרגל שאלות ב־🎯 סימולציות.') : 'אין סבבי מילים ביום הזה.')+'</div>')+(u.learned ? grpButtonHTML(dt, dt===t) : '')+'</div>'+(dt===t && !(S.pace && dt<S.examDate) ? todayExtrasHTML() : '');
 }
 function todayExtrasHTML(){
   ensureStudyFlow();
@@ -10978,7 +10998,7 @@ function swipeThrow(knew){
   x.undo = {w:w, q:x.q.slice(), yes:x.yes, bad:Object.assign({}, x.bad), keep:keep, t:t, first:recVerOf(t).first[w], m:ov}; recKeep = !!x.ver;
   if(knew){
     soundCorrect(); x.q.shift(); x.yes++;
-    if(!x.bad[w]){ if(x.kind==="recall") recHit(w); else reviewWord(w, true); } /* right only after being shown the answer: closes the card, does not count as remembered */
+    if(!x.bad[w]){ if(x.kind==="recall" || (x.day && (P.vocabSR[w]||{}).nextReview>t && (x.day<t || (((P.dayRev||{})[x.day]||{}).done||{})[w]))) recHit(w); else reviewWord(w, true); } /* right only after being shown the answer: closes the card, does not count as remembered */
     x.last = {w:w, ok:true}; vocabState.flipped = false;
   } else {
     soundWrong(); if(!x.bad[w]) reviewWord(w, false);
@@ -10987,6 +11007,7 @@ function swipeThrow(knew){
     else { x.show = true; vocabState.flipped = true; } /* thrown before the meaning was seen: show it */
   }
   recKeep = false; if(x.ver) recVerNote(x.ver, w, lv);
+  if(x.day && knew){ var dr = (P.dayRev||{})[x.day]; if(dr){ if(!dr.done) dr.done = {}; x.undo.dr = !dr.done[w]; dr.done[w] = 1; } }
   if(!x.q.length){ logActivity(); vocabState.mode = "swipeDone"; quizPane = false; }
   scheduleSave();
 }
@@ -10995,6 +11016,7 @@ function swipeUndo(){
   Object.keys(u.keep).forEach(function(k){ var o = S.progress[k]; if(u.keep[k]!==null) (S.progress[k] = o||{})[u.w] = u.keep[k]; else if(o) delete o[u.w]; });
   var F = recVerOf(u.t).first, D = x.ver && recVerOf(x.ver.d).v, V = D && D[x.ver.id]; if(u.first===undefined) delete F[u.w]; else F[u.w] = u.first;
   if(V){ if(u.m) V.m[u.w] = u.m; else delete V.m[u.w]; if(!Object.keys(V.m).length) delete D[x.ver.id]; else if(V.end && recLeft(x.ver.d, recSeen(recVerOf(x.ver.d), V.r)).length) delete V.end; }
+  if(u.dr && (S.progress.dayRev||{})[x.day]) delete S.progress.dayRev[x.day].done[u.w];
   x.q = u.q; x.yes = u.yes; x.bad = u.bad; x.undo = null; x.show = false; x.last = null; vocabState.flipped = false; scheduleSave();
 }
 function recText(m){ return m===1 ? 'לא זכרת פעם אחת' : 'לא זכרת '+m+' פעמים'; }
@@ -11026,13 +11048,13 @@ function renderSwipe(container){
   var un = container.querySelector("#sw-undo"); if(un) un.onclick=function(){ swipeUndo(); again(); };
 }
 function renderSwipeDone(container){
-  var x = vocabState.sw, bad = Object.keys(x.bad).sort(function(a,b){ return x.bad[b]-x.bad[a]; }), rec = x.kind==="recall", gs = rec ? null : reviewGroups(), next = gs ? gs.findIndex(function(g){ return g.left.length; }) : -1, vr = x.ver && recVers(x.ver.d).filter(function(v){ return v.no===x.ver.r; })[0], ver = vr && vr.subs.filter(function(v){ return v.id===x.ver.id; })[0];
+  var x = vocabState.sw, bad = Object.keys(x.bad).sort(function(a,b){ return x.bad[b]-x.bad[a]; }), rec = x.kind==="recall", gs = rec ? null : x.day ? dayRevGroups(x.day) : reviewGroups(), next = gs ? gs.findIndex(function(g){ return g.left.length; }) : -1, vr = x.ver && recVers(x.ver.d).filter(function(v){ return v.no===x.ver.r; })[0], ver = vr && vr.subs.filter(function(v){ return v.id===x.ver.id; })[0];
   container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">'+x.label+'</div><div style="font-size:44px; font-weight:700"><bdi>'+(x.n-bad.length)+' / '+x.n+'</bdi></div><div>זכרת מהפעם הראשונה</div>'+
     (ver ? '<div style="text-align:right; margin-top:14px"><b>'+(vr.done ? 'גרסה '+vr.no+' הושלמה 🎉' : 'תת־גרסה '+ver.no+' נשמרה')+'</b>'+(vr.done ? '' : '<div style="margin-top:2px">נשאר לתרגל בגרסה '+vr.no+': '+recLeftText(x.ver.d)+'</div>')+'<div class="hint" style="margin-top:2px">'+recMoved(ver)+(ver.ws.length<ver.n ? ' · עד עכשיו '+ver.ws.length+' מתוך '+ver.n : '')+'</div>'+recMovesHTML(ver)+'</div>' : bad.length ? '<div style="text-align:right; margin-top:14px"><b>לא זכרת ('+bad.length+'):</b>'+bad.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="pill warn">✗ '+x.bad[w]+'</span></div>'; }).join('')+'</div><div class="hint" style="margin-top:8px">הן נשמרו ב־🧠 לפי זכירה.</div>' : '<div style="margin-top:8px">זכרת את כולן 🎉</div>')+
     (next>=0 ? '<button class="btn primary" id="sw-go" style="width:100%; justify-content:center; min-height:52px; margin-top:14px">לקבוצה '+(next+1)+'</button>' : rec && x.rest.length ? '<button class="btn primary" id="sw-go" style="width:100%; justify-content:center; min-height:52px; margin-top:14px">לקבוצה הבאה ('+Math.min(REVIEW_GROUP, x.rest.length)+')</button>' : '')+
-    '<button class="btn'+(next>=0 || (rec && x.rest.length) ? '' : ' primary')+'" id="sw-exit" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">'+(rec ? 'לקבוצות הזכירה' : 'לתוכנית של היום')+'</button></div>';
-  var g = container.querySelector("#sw-go"); if(g) g.onclick=function(){ if(rec) recallChunk(x.rest, x.ver); else startReviewGroup(next); renderTab(); };
-  container.querySelector("#sw-exit").onclick=function(){ if(rec) leaveRun(); else if(next>=0) toDayPlan(); else advanceStudyStep(); };
+    '<button class="btn'+(next>=0 || (rec && x.rest.length) ? '' : ' primary')+'" id="sw-exit" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">'+(rec ? 'לקבוצות הזכירה' : x.day ? 'חזרה לתוכנית של היום הזה' : 'לתוכנית של היום')+'</button></div>';
+  var g = container.querySelector("#sw-go"); if(g) g.onclick=function(){ if(rec) recallChunk(x.rest, x.ver); else if(x.day) startDayRev(x.day, next); else startReviewGroup(next); renderTab(); };
+  container.querySelector("#sw-exit").onclick=function(){ if(rec || x.day) leaveRun(); else if(next>=0) toDayPlan(); else advanceStudyStep(); };
 }
 function recallChunk(ws, ver){ startSwipe(ws.slice(0, REVIEW_GROUP), {kind:"recall", label:"🧠 לפי זכירה", rest:ws.slice(REVIEW_GROUP)}); if(ver) vocabState.sw.ver = ver; quizPane = true; }
 function toDayPlan(){ resetStepState(); flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = todayStr(); renderTab(); }
@@ -11104,6 +11126,11 @@ function deckStatus(id){
   if(rec.viewed.length>0) return "learning";
   return "new";
 }
+/* the day a finished group counts for: today, or the later day it was opened from (pd). Practised again, it stays in its day */
+function deckClosed(rec){
+  var t = todayStr(), again = S.pace && rec.drilled && rec.date; rec.drilled = true; if(again) return;
+  rec.date = t; if(S.pace && scheduleRun && scheduleRun.type==="deck" && scheduleOpenDay>t) rec.pd = scheduleOpenDay; else delete rec.pd;
+}
 function markWordViewed(deckId, word){
   var rec = deckRec(deckId);
   if(rec.viewed.indexOf(word)===-1){ rec.viewed.push(word); scheduleSave(); }
@@ -11111,8 +11138,7 @@ function markWordViewed(deckId, word){
 function completeDeckDrill(deckId){
   var rec = deckRec(deckId);
   roundResult(deckId, []);
-  rec.drilled = true; delete rec.miss; delete rec.ok;
-  rec.date = todayStr(); laterMark(deckId);
+  deckClosed(rec); delete rec.miss; delete rec.ok; laterMark(deckId);
   DECKS[deckId].words.forEach(function(v){
     S.progress.vocabSR[v.w] = {box:1, nextReview:addDays(todayStr(),1), lastResult:"correct", lastSeen:todayStr()};
   });
@@ -11611,7 +11637,7 @@ function recTimes(ws, short){ var m = ws.map(function(w){ return recOf(w).m; }),
 /* the day's total, the four colours, and the words of the colour that was pressed */
 function recPickHTML(day){
   var all = day==="all", L = recLevels(all ? "" : day), ws = [].concat.apply([], L), t = todayStr(), sel = (L[recSel]||[]).length ? recSel : -1, list = sel<0 ? ws : L[sel], rd = all ? null : recRound(day), todo = rd ? list.filter(function(w){ return !rd.seen[w]; }) : list, part = rd && Object.keys(rd.seen).length>0;
-  if(!ws.length) return '<div class="hint" style="margin-top:12px; font-size:14px">'+(day===t ? 'היום עוד לא היו מילים שלא זכרת.' : 'כל המילים מהיום הזה עברו ליום מאוחר יותר.')+'</div>'+(all ? '' : recVersHTML(day));
+  if(!ws.length) return '<div class="hint" style="margin-top:12px; font-size:14px">'+(day===t ? 'היום עוד לא היו מילים שלא זכרת.' : day>t ? 'מילים שלא תזכור ביום הזה יופיעו כאן.' : !(S.progress.recVer||{})[day] ? 'ביום הזה לא היו מילים שלא זכרת.' : 'כל המילים מהיום הזה עברו ליום מאוחר יותר.')+'</div>'+(all ? '' : recVersHTML(day));
   var seen = {}; if(day===t){ ws.forEach(function(w){ seen[w] = 1; }); Object.keys(S.progress.vocabSR).forEach(function(w){ if(S.progress.vocabSR[w].lastSeen===t) seen[w] = 1; }); }
   var n = Object.keys(seen).length, go = function(k, txt){ return '<button class="btn primary" data-rec="'+k+'" data-rday="'+(all ? '' : day)+'" style="width:100%; justify-content:center; min-height:50px; margin-top:12px">'+txt+'</button>'; };
   return '<div style="margin-top:12px; font-size:15px"><b style="font-size:24px">'+ws.length+'</b> '+(ws.length===1 ? 'מילה שלא זכרת' : 'מילים שלא זכרת')+(all ? ' בסך הכול' : day===t ? ' היום'+(n>ws.length ? ', מתוך '+n+' שעברת' : '') : ' ב־'+(+day.slice(8))+'.'+(+day.slice(5,7)))+'</div>'+
@@ -11630,7 +11656,9 @@ function recSectionHTML(){
     '<div class="hint" style="margin:10px 0 0; line-height:1.55">כל מילה מופיעה ביום האחרון שבו לא זכרת אותה. מספר הטעויות הוא מאז שהתחלת. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה בצבע.</div>';
 }
 /* practised with the same groups as a day's words: a question on each word, then games on what was missed */
+var recFrom = ""; /* the day page a recall practice was started from */
 function startRecall(k, day){
+  recFrom = secondaryView==="schedule" && scheduleOpenDay && scheduleOpenDay!==todayStr() ? scheduleOpenDay : "";
   var L = recLevels(day), ws = k==="all" ? [].concat.apply([], L) : (L[+k]||[]).slice(); if(!ws.length) return;
   var rd = S.pace && day ? recRound(day) : null, todo = rd ? ws.filter(function(w){ return !rd.seen[w]; }) : []; if(todo.length) ws = todo; /* one pass: a word that moved to this colour in this version is not asked again */
   if(scheduleRun) endScheduleRun();
@@ -11642,7 +11670,7 @@ function startRecall(k, day){
   grpLoad(); quizPane = true; secondaryView = "schedule";
 }
 function isRecallRun(){ return !!(scheduleRun && scheduleRun.type==="recall") || !!(scheduleRun && scheduleRun.type==="groups" && S.progress.grp && S.progress.grp.dt==="recall" && vocabState.gq && vocabState.gq.phase!=="pick"); }
-function leaveRun(){ var r = isRecallRun(); endScheduleRun(); if(r){ secondaryView = "mistakes"; mistakesSection = "recall"; } renderTab(); }
+function leaveRun(){ var r = isRecallRun(); endScheduleRun(); if(r && recFrom){ secondaryView = "schedule"; scheduleOpenDay = recFrom; } else if(r){ secondaryView = "mistakes"; mistakesSection = "recall"; } renderTab(); }
 function reinfAdd(w, k){
   if(!w || !vocByWord(w)) return;
   recMiss(w, k);
@@ -12348,8 +12376,7 @@ function nextDeckQuizQuestion(){
 function finalizeDeckAfterRetest(deckId){
   var rec = deckRec(deckId);
   roundResult(deckId, vocabState.weakList);
-  rec.drilled = true; delete rec.miss; delete rec.ok;
-  rec.date = todayStr(); laterMark(deckId);
+  deckClosed(rec); delete rec.miss; delete rec.ok; laterMark(deckId);
   var stillWeak = {};
   vocabState.weakList.forEach(function(w){ stillWeak[w]=true; });
   DECKS[deckId].words.forEach(function(v){
@@ -12512,7 +12539,7 @@ function finishDeck(deckId, wrong, flags){
     if(bad[v.w]){ markStruggled(v.w); if(S.progress.weakDismissed) delete S.progress.weakDismissed[v.w]; }
   });
   roundResult(deckId, wrong);
-  rec.drilled = true; rec.date = todayStr(); delete rec.miss; delete rec.ok; laterMark(deckId);
+  deckClosed(rec); delete rec.miss; delete rec.ok; laterMark(deckId);
   logActivity(); soundMastered(); scheduleSave();
 }
 function askFinishDeck(deckId, onLearn){
@@ -13050,6 +13077,7 @@ function finishSim(){
   if(sim.ad) score = adScore(adTheta(secs, simRun.answers));
   var res = {date:todayStr(), score:score, level:levelByScore(score).he, byType:byType, byTier:byTier, unanswered:unanswered,
     timeUsed:simRun.timeUsed.slice(), answers:simRun.answers.map(function(a){return a.slice();})};
+  if(taskDay) res.fd = taskDay;
   (simResults()[sim.id] = simResults()[sim.id] || []).push(res);
   if(!S.progress.mockHistory) S.progress.mockHistory = [];
   S.progress.mockHistory.push({date:todayStr(), score:score, level:res.level, sim:sim.id});
@@ -13375,6 +13403,7 @@ function wireTab(){
     b.addEventListener("click", function(e){ e.preventDefault(); });
   });
   c.querySelectorAll("[data-rgo]").forEach(function(el){ el.onclick=function(){ openReviewGroup(+el.getAttribute("data-rgo")); }; });
+  c.querySelectorAll("[data-drev]").forEach(function(el){ el.onclick=function(){ startDayRev(scheduleOpenDay, +el.getAttribute("data-drev")); renderTab(); }; });
   c.querySelectorAll("[data-rec]").forEach(function(el){ el.onclick=function(e){ e.preventDefault(); startRecall(el.getAttribute("data-rec"), el.getAttribute("data-rday")); renderTab(); }; });
   c.querySelectorAll("[data-rgpt]").forEach(function(el){ el.onclick=function(e){ /* also copied, in case ChatGPT opens without the text */
     var t = gptWordsFor(recLevels(el.getAttribute("data-rday"))[+el.getAttribute("data-rgpt")]||[]);
@@ -13495,7 +13524,7 @@ function wireTab(){
     quiz.i++; quiz.answered=false; quiz.selectedIdx=null;
     if(quiz.i>=quiz.items.length){
       quiz.done=true;
-      S.progress.quizHistory.push({date:todayStr(), type:quiz.qtype, correct:quiz.correct, total:quiz.items.length});
+      S.progress.quizHistory.push(Object.assign({date:todayStr(), type:quiz.qtype, correct:quiz.correct, total:quiz.items.length}, taskDay ? {fd:taskDay} : {}));
       if(pendingDoneId){ markDone(pendingDoneId,true); pendingDoneId=null; }
     }
     scheduleSave();
@@ -13553,7 +13582,7 @@ function wireTab(){
     toast(ok ? "הנתונים יובאו בהצלחה" : "קוד לא תקין");
   };
 
-  c.querySelectorAll("[data-pace-go]").forEach(function(b){ b.onclick=function(){ secondaryView = "sims"; simShowResult = null; quiz = null; renderTab(); window.scrollTo(0,0); }; });
+  c.querySelectorAll("[data-pace-go]").forEach(function(b){ b.onclick=function(){ taskDay = secondaryView==="schedule" && scheduleOpenDay && scheduleOpenDay!==todayStr() ? scheduleOpenDay : ""; secondaryView = "sims"; simShowResult = null; quiz = null; renderTab(); window.scrollTo(0,0); }; });
   wireRevSettings(c);
   var stSave=c.querySelector("#st-save");
   if(stSave) stSave.onclick=function(){
