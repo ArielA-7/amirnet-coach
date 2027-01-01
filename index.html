@@ -647,6 +647,7 @@
 .modebar .sec{flex:1; min-width:0; font-weight:700; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .modebar .hw-logo{margin-inline-end:0}
 .hw-ic{width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.hw-ver{font:600 11px ui-monospace,monospace; direction:ltr; color:var(--ink-700); background:var(--paper-sunk); border:1px solid var(--line); border-radius:99px; padding:2px 7px; line-height:1.3}
 .hw-logo{font-weight:800; font-size:18px; color:var(--accent); margin-inline-end:6px; font-family:ui-monospace,monospace}
 .mode-btn{flex:none; border:1px solid rgba(127,127,127,.35); background:transparent; color:inherit; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap}
 .mode-btn.on{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700}
@@ -726,6 +727,9 @@ body.qp #hw-nav,body.clip-on #hw-nav,body.pre-on #hw-nav{display:none}
 .food-add{margin-top:10px; padding:10px; border:1px dashed var(--line-strong); border-radius:10px}
 .food-sug{width:100%; background:none; font:inherit; text-align:start; display:flex; gap:8px; align-items:center; padding:8px; margin-top:6px; border:1px solid var(--line); border-radius:8px; cursor:pointer; color:var(--ink-900)}
 .food-sug:hover{border-color:var(--accent)}
+.food-ac{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin-top:6px} .food-ac::-webkit-scrollbar{display:none} .food-ac:empty{display:none}
+.food-ac button{flex:none; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid var(--line-strong); background:var(--paper); color:var(--ink-900); font:inherit; font-size:14px; white-space:nowrap; cursor:pointer}
+.food-ac button:first-child{border-color:var(--accent)} .food-ac button:hover{background:var(--accent-soft)} .food-ac kbd{font:inherit; font-size:11px; color:var(--ink-700); margin-inline-start:8px} @media (hover:none){ .food-ac kbd{display:none} }
 .food-sug.best{border-color:var(--accent); background:var(--accent-soft)}
 .food-sug .fs-main{flex:1; min-width:0} .food-sug .fs-main>span{display:block; overflow-wrap:anywhere}
 .fs-tag{font-size:11px; font-weight:700; color:var(--accent-text)}
@@ -4871,8 +4875,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.71";
-var BUILD_ID = "20270101135805";
+var APP_VERSION = "1.72";
+var BUILD_ID = "20270101140514";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -7076,7 +7080,7 @@ var NAV_ICON = {
 };
 function navIcon(k){ return '<svg class="hw-ic" viewBox="0 0 24 24" aria-hidden="true">'+NAV_ICON[k]+'</svg>'; }
 function modeBarHTML(){
-  return '<div class="modebar"><div class="modebar-inner"><span class="hw-logo">hw</span><span class="sec">'+NAV_LABEL[appMode()]+'</span>'+
+  return '<div class="modebar"><div class="modebar-inner"><span class="hw-logo">hw</span><span class="hw-ver" aria-label="גרסה '+APP_VERSION+'">'+APP_VERSION+'</span><span class="sec">'+NAV_LABEL[appMode()]+'</span>'+
     '<button class="user-chip" data-user aria-label="החלפת יוזר">'+navIcon("user")+USERS[WHO].name+'</button><button class="user-chip" data-theme-btn style="padding:0"></button></div></div>';
 }
 function goMode(k){
@@ -7904,7 +7908,7 @@ function loadFoodBig(){
   if(!foodBigP) foodBigP = fetch("data/foods.json").then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){
     return new Promise(function(done){ /* in slices, so typing stays smooth on a phone */
       var ix = {rows:[], voc:[], by:{}}, at = 0;
-      (function step(){ for(var end = Math.min(at+700, j.rows.length); at<end; at++) foodPut(ix, foodRow(j, j.rows[at])); if(at<j.rows.length) setTimeout(step, 0); else { foodBig = ix; done(ix); } })();
+      (function step(){ for(var t0 = Date.now(); at<j.rows.length && (at%50 || Date.now()-t0<20); at++) foodPut(ix, foodRow(j, j.rows[at])); if(at<j.rows.length) setTimeout(step, 0); else { foodBig = ix; done(ix); } })();
     });
   }).catch(function(){ foodBigP = null; });
   return foodBigP;
@@ -7916,16 +7920,28 @@ var FOOD_FINAL = {"ך":"כ","ם":"מ","ן":"נ","ף":"פ","ץ":"צ"};
 /* one word for the Hebrew and the English name, so "מעדן פרו" finds "מעדן PRO" and "יוגורט" finds "Yogurt" */
 var FOOD_SAME = {};
 ("פרו:pro|גו:go|דנונה:danone danona|יופלה:yoplait|שטראוס:strauss shtrauss|תנובה:tnuva|יטבתה:yotvata|גד:gad|מולר:muller|טרה:tara|אסמ:osem אוסמ|עלית:elite|מילקה:milka|נסטלה:nestle|אלפרו:alpro|ברילה:barilla|אוראו:oreo|פרינגלס:pringles|נוטלה:nutella|קינדר:kinder|פפסי:pepsi|קולה:cola|קוקה:coca|ספריט:sprite|פאנטה:fanta|סטארקיסט:starkist|"+
- "פודינג:pudding|מעדנ:מאדנ madan|יוגורט:yogurt yoghurt yogurts yahourt|חלבונ:protein proteinim פרוטאינ|שוקולד:chocolate שקולד|וניל:vanilla|קפה:coffee|חלב:milk|זירו:zero|חטיפ:bar snack|משקה:drink|תות:strawberry strawberries תותימ|בננה:banana bananas|קוטג:cottage|גבינה:cheese|חומוס:hummus houmous|טחינה:tahini|עוגיות:cookies cookie|גלידה:icecream|אבוקדו:אבקדו|ציפס:chips")
+ "פודינג:pudding|מעדנ:מאדנ madan|יוגורט:yogurt yoghurt yogurts yahourt|חלבונ:protein proteinim פרוטאינ|שוקולד:chocolate שקולד|וניל:vanilla|קפה:coffee|חלב:milk|זירו:zero|חטיפ:bar snack|משקה:drink|תות:strawberry strawberries תותימ|בננה:banana bananas|קוטג:cottage|גבינה:cheese|חומוס:hummus houmous|טחינה:tahini|עוגיות:cookies cookie|גלידה:icecream|אבוקדו:אבקדו|ציפס:chips|"+
+ /* brands sold here under a foreign name */
+ "קלוגס:kellogg kelloggs|הרשיס:hershey hersheys|היינצ:heinz|הלמנס:hellmann hellmanns|פררו:ferrero|לינדט:lindt|טובלרונ:toblerone|סניקרס:snickers|טוויקס:twix|באונטי:bounty|מארס:mars|ריסס:reese reeses|האריבו:haribo|מנטוס:mentos|ריטר:ritter|מגנומ:magnum|האגנ:haagen häagen|דוריטוס:doritos|ציטוס:cheetos|לייס:lays|טאקיס:takis|מונסטר:monster|גטורייד:gatorade|פאוורייד:powerade|שוופס:schweppes|נסקפה:nescafe nescafé|נסקוויק:nesquik|לוטוס:lotus biscoff|מקויטיס:mcvitie mcvities|פילדלפיה:philadelphia|פרזידנט:president président|בייביבל:babybel|קווסט:quest|פיטנס:fitness|צובני:chobani|פאגה:fage|אוטלי:oatly|קנור:knorr|מגי:maggi|בונדואל:bonduelle|קליף:clif|קינד:kind|נוטרנד:nutrend|ויטביקס:weetabix|קוואקר:quaker|טבסקו:tabasco|קיקומנ:kikkoman|סקיפי:skippy|סמקס:smacks|באדוייזר:budweiser|הייניקנ:heineken|קורונה:corona|"+
+ /* foods */
+ "פסטה:pasta|ספגטי:spaghetti|פנה:penne|לחמ:bread|חמאה:butter|בוטנימ:peanut peanuts|שקדימ:almond almonds|דבש:honey|ריבה:jam|קטשופ:ketchup|מיונז:mayonnaise mayo|טונה:tuna|סלמונ:salmon|דגני:cereal cereals|גרנולה:granola|קרקר:cracker crackers|עגבניות:tomato tomatoes|מרק:soup|נודלס:noodles|מיצ:juice|תפוח:apple|תפוז:orange|קוקוס:coconut|סויה:soy soya|טופו:tofu|קרמל:caramel|לימונ:lemon")
  .split('|').forEach(function(x){ var p = x.split(':'); p[1].split(' ').forEach(function(w){ FOOD_SAME[w] = p[0]; }); });
-function foodWords(s){
+var FOOD_BRAND = {}; /* the words of FOOD_SAME that are brands: the first group and the second */
+Object.keys(FOOD_SAME).some(function(w){ if(w==="pudding") return true; FOOD_BRAND[FOOD_SAME[w]] = 1; return false; });
+(function(){ var on = false; Object.keys(FOOD_SAME).forEach(function(w){ if(w==="kellogg") on = true; if(w==="pasta") on = false; if(on) FOOD_BRAND[FOOD_SAME[w]] = 1; }); })();
+/* plain: without the everyday food words, so the ministry's English names do not answer every Hebrew "לחם" */
+var FOOD_WIDE = {}; (function(){ var on = false; Object.keys(FOOD_SAME).forEach(function(w){ if(w==="pasta") on = true; if(on) FOOD_WIDE[w] = 1; }); })();
+var FOOD_SPELT = {}; /* the same words come back thousands of times */
+function foodWords(s, plain){
   return normHe(s).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d+(?:\.\d+)?)\s*(?:%|אחוזים|אחוז)/g,' $1% ').replace(/\b(pro|go)(?=\d)/g,'$1 ').replace(/[^\u05D0-\u05EAa-z\u00C0-\u024F0-9%.]+/g,' ').split(' ')
-    .map(function(w){ w = w.replace(/^\.+|\.+$/g,'').replace(/[ךםןףץ]/g, function(c){ return FOOD_FINAL[c]; }).replace(/יי/g,'י').replace(/וו/g,'ו'); return Object.prototype.hasOwnProperty.call(FOOD_SAME, w) ? FOOD_SAME[w] : w; }).filter(Boolean);
+    .map(function(w){ var key = (plain ? '+' : '-')+w, was = FOOD_SPELT[key]; if(was!==undefined) return was; w = w.replace(/^\.+|\.+$/g,'').replace(/[ךםןףץ]/g, function(c){ return FOOD_FINAL[c]; }).replace(/יי/g,'י').replace(/וו/g,'ו'); return FOOD_SPELT[key] = Object.prototype.hasOwnProperty.call(FOOD_SAME, w) && !(plain && FOOD_WIDE[w]) ? FOOD_SAME[w] : w; }).filter(Boolean);
 }
 /*END_FOOD_WORDS*/
 /* ביצה, ביצים, ביצת → ביצ; two letters are the least that is left (חלה, קשות) */
 var FOOD_NAMES = {}; "פרו גו מילקה דנונה יופלה נסטלה תנובה טרה יטבתה נוטלה פאנטה קוקה קולה ברילה".split(' ').forEach(function(w){ FOOD_NAMES[w] = 1; });
-function foodStem(w){
+var FOOD_STEMS = {};
+function foodStem(w){ var k = '$'+w, v = FOOD_STEMS[k]; return v!==undefined ? v : (FOOD_STEMS[k] = foodStemOf(w)); }
+function foodStemOf(w){
   if(FOOD_NAMES[w]) return w; /* מילקה is not מילקי */
   if(/^[a-z]/.test(w)) return w.length>4 && /oes$/.test(w) ? w.slice(0,-2) : w.length>3 && /[^s]s$/.test(w) ? w.slice(0,-1) : w;
   var m = w.match(/^(.{2,}?)(?:יות|ימ|ות)$/) || w.match(/^(.{3,}?)(?:יה|ית|ה|ת|י)$/) || w.match(/^(..)ה$/);
@@ -8010,16 +8026,16 @@ var FOOD_FILL = {}; "בטעמ טעמ ללא עמ בלי כולל סוגימ שו
 var FOOD_NEAR = {"מעדנ":{"פודינג":.8,"יוגורט":.6}, "פודינג":{"מעדנ":.8}, "פרו":{"חלבונ":.35,"גו":.5}, "גו":{"פרו":.45,"חלבונ":.4}, "חלבונ":{"פרו":.6}, "יוגורט":{"מעדנ":.3}, "שוקולד":{"שוקו":.6,"קקאו":.5}, "עוגה":{"עוגת":.9}};
 /* index = {rows, voc: [{w, st, at:[row ids]}], by}; row = {n, b, k, p, c, f, u, src, rank, w:[words], alt:[[words]], nb} */
 function foodPut(ix, r){
-  var seen = {}, id = ix.rows.push(r)-1;
-  [r.w].concat(r.alt).forEach(function(ws){ ws.forEach(function(w){ if(seen['$'+w]) return; seen['$'+w] = 1; var v = ix.by['$'+w]; if(!v){ v = ix.by['$'+w] = {w:w, st:foodStem(w), at:[]}; ix.voc.push(v); } v.at.push(id); }); });
+  var id = ix.rows.push(r)-1;
+  [r.w].concat(r.alt).forEach(function(ws){ ws.forEach(function(w){ var v = ix.by['$'+w]; if(!v){ v = ix.by['$'+w] = {w:w, st:foodStem(w), at:[]}; ix.voc.push(v); } if(v.at[v.at.length-1]!==id) v.at.push(id); }); });
   r.st = r.w.map(foodStem); r.altSt = r.alt.map(function(a){ return a.map(foodStem); });
 }
 function foodRow(j, a){
   var b = j.brands[a[1]] || '', u = [], x = a[7] || [], w = foodWords(a[0]);
   for(var i = 0; i<x.length; i += 2) u.push([j.units[x[i]], x[i+1]]);
-  if(!j.al){ j.al = {}; Object.keys(j.alias).forEach(function(h){ j.al[h] = [h].concat(j.alias[h]).map(foodWords); }); j.al1 = {}; Object.keys(j.alias).forEach(function(h){ var k = foodWords(h); j.al1['$'+k[k.length-1]] = h; }); }
-  var bw = b ? (j.al[b] || [foodWords(b)]) : []; if(!b) w.forEach(function(x, n){ var h = j.al1['$'+x]; if(h && n) bw = bw.concat(j.al[h]); }); /* the ministry writes the brand inside the name */
-  return {n:a[0]+(b ? ' · '+b : ''), b:b, k:a[2], p:a[3], c:a[4], f:a[5], u:u, src:a[6] ? "off" : "moh", rank:a[6] ? .3+Math.min(1, (a[9]||0)/6) : 1.2, w:w, alt:bw.concat(a[8] ? [foodWords(a[8])] : []), nb:bw.length};
+  if(!j.al){ j.al = {}; Object.keys(j.alias).forEach(function(h){ j.al[h] = [h].concat(j.alias[h]).map(function(x){ return foodWords(x); }); }); j.al1 = {}; Object.keys(j.alias).forEach(function(h){ var k = foodWords(h); j.al1['$'+k[k.length-1]] = h; }); }
+  var bw = b ? (j.al[b] || (j.al[b] = [foodWords(b)])) : []; if(!b) w.forEach(function(x, n){ var h = j.al1['$'+x]; if(h && n) bw = bw.concat(j.al[h]); }); /* the ministry writes the brand inside the name */
+  return {n:a[0]+(b ? ' · '+b : ''), b:b, k:a[2], p:a[3], c:a[4], f:a[5], u:u, src:a[6]===3 ? "tab" : a[6] ? "off" : "moh", rank:a[6]===3 ? (/[א-ת]/.test(a[0]) ? .3 : .05) : a[6]===2 ? .1 : a[6] ? (/[א-ת]/.test(a[0]) ? .5 : .1)+Math.min(1, (a[9]||0)/6) : 1.2, w:w, alt:bw.concat(a[8] ? [foodWords(a[8], true)] : []), nb:bw.length};
 }
 function foodIndex(j){ var ix = {rows:[], voc:[], by:{}}; j.rows.forEach(function(a){ foodPut(ix, foodRow(j, a)); }); return ix; }
 var foodBase = null;
@@ -8130,7 +8146,7 @@ function foodParts(text){
     for(var i = 1; i<w.length; i++){
       if(!/^ו[א-ת\d"'-]{2,}/.test(w[i]) || /^ו(חצי|רבע)$/.test(w[i])) continue;
       var a = w.slice(from, i).join(' '), rest = [w[i].slice(1).replace(/^-/,'')].concat(w.slice(i+1)).join(' '), one = foodSearch(parseFoodInput(w.slice(from).join(' ')).q);
-      if((one.length && one[0].all && one[0].m>=.85) || !good(a) || !good(rest.split(/\s+ו(?=[א-ת]{3})/)[0])) continue;
+      if((one.length && one[0].all && one[0].m>=.85 && one[0].f.rank>.1) || !good(a) || !good(rest.split(/\s+ו(?=[א-ת]{3})/)[0])) continue;
       out.push(a); w[i] = w[i].slice(1).replace(/^-/,''); from = i;
     }
     out.push(w.slice(from).join(' '));
@@ -8151,8 +8167,8 @@ function offSearch(q){
   if(Object.prototype.hasOwnProperty.call(offCache, q)) return Promise.resolve(offCache[q]);
   /* the service wants every word as it is written there, so the English spelling is asked too: פרו → pro */
   var en = {}; Object.keys(FOOD_SAME).forEach(function(w){ if(/^[a-z]/.test(w) && !en[FOOD_SAME[w]]) en[FOOD_SAME[w]] = w; });
-  var other = q.split(' ').map(function(w){ var c = foodWords(w)[0]; return /^(פרו|גו|דנונה|יופלה|שטראוס|מולר|מילקה|נסטלה|אלפרו|אוראו|פרינגלס|נוטלה|קינדר)$/.test(c) ? en[c] : w; }).join(' ');
-  var ctl = offCtl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, 6000), fail = 0, asks = other===q ? [q] : [q, other];
+  var say = function(all){ return q.split(' ').map(function(w){ var c = foodWords(w)[0]; return en[c] && (all || FOOD_BRAND[c]) ? en[c] : w; }).join(' '); };
+  var ctl = offCtl = new AbortController(), t = setTimeout(function(){ ctl.abort(); }, 6000), fail = 0, asks = [q, say(false), say(true)].filter(function(x, i, l){ return l.indexOf(x)===i; });
   return Promise.all(asks.map(function(x){ return fetch('https://search.openfoodfacts.org/search?page_size=20&fields=product_name,product_name_he,brands,nutriments,serving_quantity&q='+encodeURIComponent(x), {signal:ctl.signal}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ return j.hits||[]; }).catch(function(){ fail++; return []; }); })).then(function(ls){
     if(fail===asks.length) throw new Error("no answer");
     var out = [].concat.apply([], ls).map(function(p){
@@ -8164,19 +8180,69 @@ function offSearch(q){
     if(!fail) offCache[q] = out; return out;
   }).finally(function(){ clearTimeout(t); });
 }
+/* ---- word completion: the rest of the word being typed, then words that follow it in real food names.
+   Only words that lead to a food are offered. Returns [{w: the word, t: the whole text with it, end: it finishes the word being typed}] ---- */
+function foodFinal(w){ return w.replace(/[כמנפצ]$/, function(c){ return {"כ":"ך","מ":"ם","נ":"ן","פ":"ף","צ":"ץ"}[c]; }); }
+function foodSpell(ix, v, he){ /* the way the word is written in the lists */
+  var n = {}, best = '', i, r, m;
+  for(i = 0; i<v.at.length && i<60; i++){ r = ix.rows[v.at[i]]; m = r.n.match(/[\u05D0-\u05EAa-zA-Z\u00C0-\u024F]+(?:['"׳״][\u05D0-\u05EAa-zA-Z]+)*['׳]?/g) || [];
+    m.forEach(function(x){ if(foodWords(x)[0]!==v.w || /^[\u05D0-\u05EA]/.test(x)!==he) return; if(!he) x = x.toLowerCase(); n[x] = (n[x]||0)+1; if(!best || n[x]>n[best]) best = x; }); }
+  return best || (/^[\u05D0-\u05EA]/.test(v.w)===he ? foodFinal(v.w) : '');
+}
+function foodComplete(text){
+  var cut = text.match(/^([\s\S]*[,+;\n])?\s*([\s\S]*)$/), seg = cut[2], head = text.slice(0, text.length-seg.length), open = !/\s$/.test(seg), toks = seg.trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return [];
+  var last = open ? toks.pop() : '', lead = open ? seg.slice(0, seg.length-last.length) : seg, skip = function(w){ return !/^\d/.test(w) && !FOOD_FILL[w] && !Object.prototype.hasOwnProperty.call(FOOD_MEAS, foodFinal(w)) && !Object.prototype.hasOwnProperty.call(FOOD_NUMS, foodFinal(w)); };
+  var prev = foodWords(parseFoodInput(toks.join(' ')).q).filter(skip), ixs = [foodBaseIndex()].concat(foodBig ? [foodBig] : []), got = {}, out = [];
+  if(!open && !prev.length) return [];
+  var within = function(ix, words){ /* rows that hold every word; null = no condition */
+    var ids = null; words.forEach(function(w){ var h = foodHits(ix, w, false, false).hit, n = {}; for(var id in h) if(h[id]>=.65 && (!ids || ids[id])) n[id] = 1; ids = n; }); return ids; };
+  var add = function(list, score, w, full){ var k = foodWords(w).join(' '); if(!w || !k || got[k]) return; var o = list[k] || (list[k] = {w:w, t:full, s:0, n:0}); o.s += score; if(w.length<o.w.length){ o.w = w; o.t = full; } };
+  var top = function(list, n, end){ Object.keys(list).map(function(k){ return [k, list[k]]; }).sort(function(a,b){ return b[1].s-a[1].s || a[1].w.length-b[1].w.length; }).slice(0, Math.max(0, n)).forEach(function(x){ got[x[0]] = 1; out.push({w:x[1].w, t:x[1].t, end:!!end}); }); };
+  var rest = function(typed, and){ /* the end of this word */
+    var p = foodWords(typed)[0] || '', raw = normHe(typed), he = /^[\u05D0-\u05EA]/.test(raw), list = {}; if(raw.length<(prev.length ? 1 : 2) || /^\d/.test(raw)) return list;
+    var pre = raw.replace(/[ךםןףץ]/g, function(c){ return FOOD_FINAL[c]; }).replace(/יי/g,'י').replace(/וו/g,'ו');
+    ixs.forEach(function(ix){ var ids = prev.length ? within(ix, prev) : null;
+      ix.voc.forEach(function(v){
+        if(v.w===p || v.w.length<=pre.length || v.w.indexOf(pre)!==0 || FOOD_FILL[v.w]) return;
+        var s = 0; v.at.forEach(function(id){ if(!ids || ids[id]) s += ix.rows[id].rank+(ix.rows[id].w[0]===v.w ? .5 : 0); }); if(!s) return; if(prev.length && (FOOD_BRAND[v.w] || FOOD_NAMES[v.w])) s *= 40; /* מעדן פ → פרו */
+        var w = foodSpell(ix, v, he); if(w) add(list, s, w, head+lead+and+w+' ');
+      }); });
+    if(!he && raw.length>1) Object.keys(FOOD_SAME).forEach(function(w){ if(w.indexOf(raw)===0 && w!==raw && w.length>3){ var s = 0; ixs.forEach(function(ix){ var v = ix.by['$'+FOOD_SAME[w]], ids = prev.length ? within(ix, prev) : null; if(v) v.at.forEach(function(id){ if(!ids || ids[id]) s += ix.rows[id].rank; }); }); if(s) add(list, s, w, head+lead+w+' '); } });
+    return list; };
+  if(open){
+    prev.concat(foodWords(last)).forEach(function(w){ got[w] = 1; });
+    var l = rest(last, ''); if(!Object.keys(l).length && /^ו[\u05D0-\u05EA]{2}/.test(last)) l = rest(last.slice(1), 'ו'); /* אורז ועד… */
+    var w1 = foodWords(last)[0], whole = w1 && (w1.length>3 || FOOD_NAMES[w1] || FOOD_BRAND[w1] || (foodBaseIndex().by["$"+w1] && !Object.keys(l).some(function(k){ return foodBaseIndex().by["$"+k]; }))) && !(/^[a-z]/.test(last) && Object.keys(l).some(function(k){ return l[k].w.indexOf(last)===0 && FOOD_SAME[l[k].w]; })) && ixs.reduce(function(n, ix){ var v = ix.by['$'+w1], ids = v && prev.length ? within(ix, prev) : null; return n+(v ? v.at.filter(function(id){ return !ids || ids[id]; }).length : 0); }, 0)>(FOOD_NAMES[w1] || FOOD_BRAND[w1] ? 0 : 4);
+    if(!whole) top(l, 6, true); /* a finished word: first what follows it, then longer words */
+  } else prev.forEach(function(w){ got[w] = 1; });
+  var all = open ? prev.concat(foodWords(last).filter(skip)) : prev;
+  if(out.length<6 && all.length && all.length<5 && (!open || last.length>1 && foodWords(last).some(function(w){ return ixs.some(function(ix){ return ix.by['$'+w]; }); }))){ /* what comes next */
+    var he = /[\u05D0-\u05EA]/.test(seg), next = {}, stems = all.map(foodStem), base = head+seg.replace(/\s+$/,'')+' ';
+    ixs.forEach(function(ix){ var ids = within(ix, all), c = {};
+      for(var id in ids){ var r = ix.rows[id], seen = {}; r.w.forEach(function(w, i){
+        if(seen[w] || w.length<2 || /^\d/.test(w) || FOOD_FILL[w] || got[w] || stems.indexOf(foodStem(w))>=0) return; seen[w] = 1; c[w] = (c[w]||0)+r.rank*(i && all.indexOf(r.w[i-1])>=0 ? 2 : 1); });
+        if(r.b && /[\u05D0-\u05EA]/.test(r.b)===he && !foodWords(r.b).some(function(w){ return got[w] || all.indexOf(w)>=0; })) add(next, r.rank, r.b, base+r.b+' '); }
+      Object.keys(c).sort(function(a,b){ return c[b]-c[a]; }).slice(0, 14).forEach(function(w){ var s = foodSpell(ix, ix.by['$'+w], he); if(s) add(next, c[w], s, base+s+' '); }); });
+    top(next, (whole ? 5 : 6)-out.length);
+  }
+  if(whole) top(l, 7-out.length, true);
+  return out;
+}
 function foodAddPanelHTML(mealId){
   return '<div class="food-add" id="food-add-panel">'+
     '<input class="fit-in" id="food-add-in" style="width:100%" aria-label="מה להוסיף" placeholder="למשל: 2 ביצים, 100 גרם אורז וקוטג׳" autocomplete="off" enterkeyhint="done" value="'+esc((foodAdd && foodAdd.text)||'')+'">'+
+    '<div id="food-ac" class="food-ac" role="group" aria-label="השלמת מילים"></div>'+
     '<div id="food-add-res" class="hint" aria-live="polite" style="margin-top:6px">'+FOOD_HINT+'</div>'+
     '<div style="display:flex; gap:8px; margin-top:8px"><button class="btn ghost sm" id="food-add-manual">הוספה ידנית</button><button class="btn ghost sm" id="food-add-cancel">ביטול</button></div>'+
-    '<div class="food-credit">הערכים: משרד הבריאות, <a href="https://openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL)</div>'+
+    '<div class="food-credit">הערכים: משרד הבריאות, <a href="https://openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL)<details><summary>עוד מקורות ורישיונות</summary><div dir="ltr">U.S. Department of Agriculture, Agricultural Research Service, FoodData Central (CC0). Anses. 2020. Ciqual French food composition table (<a href="https://doi.org/10.5281/zenodo.4770202" target="_blank" rel="noopener">source</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, rounded). Public Health England, CoFID 2021: contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Health Canada, Canadian Nutrient File: contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada" target="_blank" rel="noopener">Open Government Licence – Canada</a>.</div></details></div>'+
   '</div>';
 }
 var FOOD_HINT = 'כתוב מאכל או מוצר וכמות. אפשר כמה יחד, עם פסיק ביניהם.';
 function foodMac(s){ return s.kcal+' קל׳ · חלבון '+s.protein+' · פחמ׳ '+s.carbs+' · שומן '+s.fat; }
 function foodSugHTML(s, i, best){
   return '<button type="button" class="food-sug'+(best?' best':'')+'" data-fsug="'+i+'"><span class="fs-main">'+(best ? '<span class="fs-tag">הכי מתאים · Enter להוספה</span>' : '')+'<span class="fr-name">'+esc(s.name)+'</span>'+
-    '<span class="fr-mac">'+(s.show ? esc(s.show)+' · ' : '')+foodMac(s)+'</span>'+(s.note ? '<span class="fs-note">'+esc(s.note)+'</span>' : '')+'</span><span class="pill flat" style="font-size:10.5px">'+({off:'מוצר', moh:'משרד הבריאות', db:'נפוץ'}[s.src])+'</span></button>';
+    '<span class="fr-mac">'+(s.show ? esc(s.show)+' · ' : '')+foodMac(s)+'</span>'+(s.note ? '<span class="fs-note">'+esc(s.note)+'</span>' : '')+'</span><span class="pill flat" style="font-size:10.5px">'+({off:'מוצר', moh:'משרד הבריאות', tab:'טבלה רשמית', db:'נפוץ'}[s.src])+'</span></button>';
 }
 /* state = {list, sure, many: [{text, list, sure, at}], wait} */
 /* a list that is redrawn under a finger loses the tap, so a new list waits until the finger is up */
@@ -8198,44 +8264,51 @@ function renderFoodSuggestions(st){
     return;
   }
   box.innerHTML = (st.list.length && !st.list[0].all ? '<div>לא מצאתי בדיוק. הכי קרוב:</div>' : '')+st.list.map(function(s, i){ return (i && !s.all && st.list[i-1].all ? '<div style="margin-top:10px">דומים:</div>' : '')+foodSugHTML(s, i, i===0 && st.sure); }).join('')+
-    (st.wait ? '<div style="margin-top:6px">מחפש עוד מוצרים…</div>' : st.list.length ? '' : 'לא נמצאו התאמות. נסה שם אחר או "הוספה ידנית"');
+    (st.wait ? '<div style="margin-top:6px">מחפש עוד מוצרים…</div>' : st.net ? '<button type="button" class="btn ghost sm" id="food-net" style="margin-top:8px; width:100%; min-height:44px">לא מצאת? חיפוש ברשת</button>' : st.list.length ? '' : 'לא נמצאו התאמות. נסה שם אחר או "הוספה ידנית"');
 }
 function wireFoodAdd(app, f){
   var inp = app.querySelector('#food-add-in'); if(!inp || !foodAdd) return;
   var meal = f.meals.find(function(x){ return x.id===foodAdd.mealId; });
   inp.focus(); try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){}
-  var timer = null, netTimer = null;
+  var timer = null, more = null;
   var open = function(seq){ return foodAdd && seq===foodAdd.seq && document.body.contains(inp); };
   function add(list){
     list.forEach(function(s){ meal.items.push({id:fitUid(), name:s.name, kcal:s.kcal, protein:s.protein, carbs:s.carbs, fat:s.fat}); });
-    clearTimeout(timer); clearTimeout(netTimer); if(offCtl) offCtl.abort();
+    clearTimeout(timer); if(offCtl) offCtl.abort();
     foodAdd = null; fitSave(); toast(list.length===1 ? 'נוסף: '+list[0].name : 'נוספו '+list.length+' מאכלים'); fitRerender();
   }
+  var ac = app.querySelector('#food-ac'), words = [];
+  function complete(){ /* only when the cursor is at the end of the text */
+    words = foodAdd && inp.selectionStart===inp.value.length ? foodComplete(inp.value) : [];
+    ac.innerHTML = words.map(function(x, i){ return '<button type="button" data-fac="'+i+'">'+esc(x.w)+(i===0 && x.end ? '<kbd>Tab</kbd>' : '')+'</button>'; }).join(''); ac.scrollLeft = 0;
+  }
+  function take(i){ if(!words[i] || !foodAdd) return; inp.value = words[i].t; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); inp.scrollLeft = -inp.scrollWidth; run(); }
+  ac.onmousedown = function(e){ e.preventDefault(); }; /* the keyboard of the phone stays open */
+  ac.onclick = function(e){ var b = e.target.closest('[data-fac]'); if(b) take(+b.getAttribute('data-fac')); };
   function run(){
     if(!foodAdd) return; /* the panel was closed while the timer was running */
-    clearTimeout(timer); clearTimeout(netTimer);
-    var text = inp.value.trim(), seq = ++foodAdd.seq; foodAdd.text = inp.value;
+    clearTimeout(timer);
+    var text = inp.value.trim(), seq = ++foodAdd.seq; foodAdd.text = inp.value; complete();
     if(foodWords(text).join('').length<2){ renderFoodSuggestions(null); return; }
     var parts = foodParts(text);
     if(parts.length>1){ renderFoodSuggestions({many:parts.map(function(x){ var r = foodLook(x); return {text:x, list:r.list, sure:r.sure, at:0}; }), wait:!foodBig}); return; }
     var r = foodLook(parts[0]||text), st = {list:r.list.slice(0,10), sure:r.sure, wait:!foodBig};
     var net = navigator.onLine!==false && foodWords(r.p.q).join('').length>2 && r.list.filter(function(s){ return s.all && s.m>=.85; }).length<5; /* enough good answers: nothing leaves the device */
-    st.wait = st.wait || net; renderFoodSuggestions(st);
-    if(!net) return;
-    netTimer = setTimeout(function(){
-      offSearch(r.p.q).catch(function(){ return []; }).then(function(prods){
+    st.net = net; renderFoodSuggestions(st); more = function(){ /* asked for with the button, never while typing */
+      st.net = false; st.wait = true; renderFoodSuggestions(st); inp.focus({preventScroll:true});
+      offSearch(r.p.q).catch(function(){ toast("החיפוש ברשת לא זמין כרגע"); return []; }).then(function(prods){
         if(!open(seq)) return;
         var key = function(s){ return foodWords(s.name).sort().join(' ')+'|'+Math.round(s.kcal/3); }, have = {}; st.list.forEach(function(s){ have[key(s)] = 1; });
-        /* after the local ones, so the best match does not jump while the finger is on its way */
-        st.list = st.list.concat(prods.map(function(x){ return foodSuggestion(x.n, x, foodPortion(r.p, x.u), "off"); }).filter(function(s){ var k = key(s); return !have[k] && (have[k] = 1); })).slice(0, 14);
-        st.wait = false; renderFoodSuggestions(st);
+        var fresh = prods.map(function(x){ return foodSuggestion(x.n, x, foodPortion(r.p, x.u), "off"); }).filter(function(s){ var k = key(s); return !have[k] && (have[k] = 1); });
+        st.list = st.list.concat(fresh).slice(0, 18); st.wait = false; renderFoodSuggestions(st); if(!fresh.length) toast("לא נמצאו עוד מוצרים ברשת");
       });
-    }, 600);
+    };
   }
   if(!foodBig) loadFoodBig().then(function(){ if(foodAdd && document.body.contains(inp)){ if(inp.value.trim()) run(); } });
   if(inp.value.trim()) run();
   inp.oninput = function(){ foodAdd.text = inp.value; window._foodSugs = null; clearTimeout(timer); timer = setTimeout(run, 120); };
   inp.onkeydown = function(e){
+    if(e.key==="Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.isComposing && /\S$/.test(inp.value)){ clearTimeout(timer); complete(); if(words[0] && words[0].end){ e.preventDefault(); take(0); } return; } /* otherwise Tab moves on as usual */
     if(e.key!=="Enter" || e.isComposing) return; e.preventDefault();
     var go = function(){
       if(!foodAdd || !document.body.contains(inp)) return;
@@ -8249,6 +8322,7 @@ function wireFoodAdd(app, f){
   app.querySelector('#food-add-res').onpointerdown = function(e){ if(!e.target.closest('button')) return; foodHold = true; setTimeout(foodRelease, 1500); };
   app.querySelector('#food-add-res').onclick = function(e){
     var st = window._foodSugs; if(!st || !foodAdd) return;
+    if(e.target.closest('#food-net')) return more && more();
     if(e.target.closest('#food-add-all')) return add(st.many.filter(function(x){ return x.list.length; }).map(function(x){ return x.list[x.at]; }));
     var el = e.target.closest('[data-fsug]'); if(el && st.list) add([st.list[+el.getAttribute('data-fsug')]]);
   };
@@ -8712,7 +8786,7 @@ function wkHue(id){ var i = Object.keys(wk().tpl).sort().indexOf(id); return i<0
 function wkEv(v, d){
   if(v.k==="none") return '';
   var w = wk(), s = v.k==="done" ? wkFinished().filter(function(x){ return x.date===d; }) : v.k==="open" ? [wkActive()] : [], id = s.length ? s[0].tpl : wkDayState(d);
-  var sh = v.k==="rest" ? ["מנוחה"] : w.tpl[id] ? wkShort(id) : wkShortOf(s[0].ex.map(function(e){ return [wkInfo(e).m, e.n]; }), s[0].name); if(s.length>1) sh = sh.slice(0,1).concat("\u200e+"+(s.length-1));
+  var sh = v.k==="rest" ? ["מנוחה"] : v.k!=="done" && w.tpl[id] ? wkShort(id) : wkShortOf(s[0].ex.map(function(e){ return [wkInfo(e).m, wkDoneSets(e).length]; }).filter(function(x){ return x[1]; }), s[0].name); /* a finished day says what was really done */ if(s.length>1) sh = sh.slice(0,1).concat("\u200e+"+(s.length-1));
   return '<span class="wk-ev '+v.k+(v.k==="rest" ? '' : wkHue(id))+'" aria-hidden="true"><span class="sh">'+sh.map(function(x){ return '<i>'+esc(x)+'</i>'; }).join('')+'</span><span class="fu">'+esc(v.name)+'</span></span>';
 }
 function wkMonthHTML(mo){
@@ -9182,6 +9256,7 @@ function wireFitness(app){
     if(!confirm('למחוק את "'+r.item.name+'"?')) return;
     r.meal.items.splice(r.idx,1); fitSave(); fitRerender();
   }; });
+  if(!foodBigP && app.querySelector('[data-item-add]')) setTimeout(loadFoodBig, 800); /* ready before the first word is typed */
   app.querySelectorAll('[data-item-add]').forEach(function(b){ b.onclick=function(){
     foodAdd = {mealId:b.getAttribute('data-item-add'), seq:0}; fitRerender();
   }; });
@@ -9352,7 +9427,7 @@ function shellHTML(){
   var dl = daysLeft();
   return ''+
   '<div class="topbar"><div class="topbar-inner">'+
-    '<div class="brand"><h1>מאמן אמירנט <span class="pill flat mono" style="font-size:10.5px; vertical-align:middle">גרסה '+APP_VERSION+'</span></h1><span class="tag">0% <span class="en">&rarr;</span> 100%</span></div>'+
+    '<div class="brand"><h1>מאמן אמירנט</h1><span class="tag">0% <span class="en">&rarr;</span> 100%</span></div>'+
     '<div class="hero-stats">'+
       '<div class="ring-chip"><span class="label">התקדמות</span><span class="val mono">'+Math.floor(100*DECKS.reduce(function(a,d){ return a+(deckStatus(d.id)==="learned"?d.words.length:0); },0)/VOCAB.length)+'%</span></div>'+
       '<div class="countdown"><span class="n">'+dl+'</span><span class="l">ימים למבחן</span></div>'+
