@@ -4885,8 +4885,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.77";
-var BUILD_ID = "20270101163734";
+var APP_VERSION = "1.78";
+var BUILD_ID = "20270101164144";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -11519,7 +11519,7 @@ function recCount(){ return recLevels().reduce(function(a, l){ return a+l.length
 var recDay = "", recSel = -1; /* recDay: "" = today, or the last day that has words; "all" = every day */
 function recDays(){ var d = {}; [].concat.apply([], recLevels()).forEach(function(w){ var x = recDate(w); if(x) d[x] = 1; }); return Object.keys(d).sort(); }
 function recDayNow(){ var ds = recDays(), t = todayStr(); return recDay==="all" || ds.indexOf(recDay)>=0 ? recDay : ds.indexOf(t)>=0 || !ds.length ? t : ds[ds.length-1]; }
-function recTimes(ws){ var m = ws.map(function(w){ return recOf(w).m; }), a = Math.min.apply(null, m), b = Math.max.apply(null, m); return a===b ? recText(a) : 'לא זכרת <bdi dir="ltr">'+a+'–'+b+'</bdi> פעמים'; }
+function recTimes(ws, short){ var m = ws.map(function(w){ return recOf(w).m; }), a = Math.min.apply(null, m), b = Math.max.apply(null, m), x = a===b ? a : '<bdi dir="ltr" style="white-space:nowrap">'+a+'–'+b+'</bdi>'; return short ? (b===1 ? 'טעות אחת' : x+' טעויות') : a===b ? recText(a) : 'לא זכרת '+x+' פעמים'; }
 /* the day's total, the four colours, and the words of the colour that was pressed */
 function recPickHTML(day){
   var all = day==="all", L = recLevels(all ? "" : day), ws = [].concat.apply([], L), t = todayStr(), sel = (L[recSel]||[]).length ? recSel : -1, list = sel<0 ? ws : L[sel];
@@ -11527,7 +11527,7 @@ function recPickHTML(day){
   var seen = {}; if(day===t){ ws.forEach(function(w){ seen[w] = 1; }); Object.keys(S.progress.vocabSR).forEach(function(w){ if(S.progress.vocabSR[w].lastSeen===t) seen[w] = 1; }); }
   var n = Object.keys(seen).length, go = function(k, txt){ return '<button class="btn primary" data-rec="'+k+'" data-rday="'+(all ? '' : day)+'" style="width:100%; justify-content:center; min-height:50px; margin-top:12px">'+txt+'</button>'; };
   return '<div style="margin-top:12px; font-size:15px"><b style="font-size:24px">'+ws.length+'</b> '+(ws.length===1 ? 'מילה שלא זכרת' : 'מילים שלא זכרת')+(all ? ' בסך הכול' : day===t ? ' היום'+(n>ws.length ? ', מתוך '+n+' שעברת' : '') : ' ב־'+(+day.slice(8))+'.'+(+day.slice(5,7)))+'</div>'+
-    '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px">'+L.map(function(l,i){ return '<button class="btn" data-rsel="'+i+'" '+(l.length?'':'disabled')+' aria-pressed="'+(i===sel)+'" aria-label="'+REC_T[i][1]+', '+plWords(l.length)+'" style="flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:58px; padding:6px 2px'+(i===sel ? '; border-color:var(--accent); background:var(--accent-soft)' : '')+'"><span style="font-size:18px">'+REC_T[i][0]+'</span><b>'+l.length+'</b></button>'; }).join('')+'</div>'+
+    '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px">'+L.map(function(l,i){ return '<button class="btn" data-rsel="'+i+'" '+(l.length?'':'disabled')+' aria-pressed="'+(i===sel)+'" aria-label="'+REC_T[i][1]+', '+plWords(l.length)+(l.length ? ', '+recTimes(l, true).replace(/<[^>]*>/g,'') : '')+'" style="flex-direction:column; justify-content:flex-start; align-items:center; gap:2px; min-width:0; min-height:58px; padding:8px 2px'+(i===sel ? '; border-color:var(--accent); background:var(--accent-soft)' : '')+'"><span style="font-size:18px">'+REC_T[i][0]+'</span><b>'+l.length+'</b>'+(l.length ? '<span class="rt" style="font-size:11.5px; font-weight:400; line-height:1.3; text-align:center; white-space:normal; color:var(--ink-700)">'+recTimes(l, true)+'</span>' : '')+'</button>'; }).join('')+'</div>'+
     (sel<0 ? '<div class="hint" style="margin-top:8px">לחיצה על צבע מראה את המילים שלו.</div>'+go('all', list.length===1 ? 'לתרגל את המילה' : 'לתרגל את כל ה־'+list.length) :
       '<div style="margin-top:12px"><b>'+REC_T[sel][0]+' '+REC_T[sel][1]+'</b><div style="margin-top:2px">'+plWords(list.length)+' · '+recTimes(list)+'</div></div>'+go(sel, 'לתרגל '+plWords(list.length))+
       list.map(function(w){ return '<div class="day-row" style="margin-top:10px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="hint" style="white-space:nowrap">'+recText(recOf(w).m)+'</span></div>'; }).join(''));
@@ -11538,7 +11538,7 @@ function recSectionHTML(){
   return '<div class="card">'+(all ? '<h2 style="margin:0; font-size:19px; text-align:center">כל הימים</h2>' :
       '<div class="cal-top" style="margin:0">'+nav(ds[i-1], '›', 'היום הקודם')+'<h2>'+dayTitle(day)+'</h2>'+nav(i>=0 ? ds[i+1] : '', '‹', 'היום הבא')+'</div>')+recPickHTML(day)+
     '<button class="btn ghost sm" data-rdate="'+(all ? '-' : 'all')+'" style="width:100%; justify-content:center; min-height:44px; margin-top:8px">'+(all ? 'חזרה לפי יום' : 'כל המילים מכל הימים ('+recCount()+')')+'</button></div>'+
-    '<div class="hint" style="margin:10px 0 0; line-height:1.55">כל מילה מופיעה ביום האחרון שבו לא זכרת אותה. מספר הפעמים הוא מאז שהתחלת. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה בצבע.</div>';
+    '<div class="hint" style="margin:10px 0 0; line-height:1.55">כל מילה מופיעה ביום האחרון שבו לא זכרת אותה. מספר הטעויות הוא מאז שהתחלת. כל טעות מורידה אותה, וכל תשובה נכונה מעלה אותה בצבע.</div>';
 }
 /* practised with the same groups as a day's words: a question on each word, then games on what was missed */
 function startRecall(k, day){
