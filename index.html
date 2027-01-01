@@ -4885,8 +4885,8 @@ var FIREBASE_CONFIG = {
   appId: "1:300972107327:web:10f6f848ad143e4289ba8a"
 };
 var syncStatus = "connecting"; // "connecting" | "connected" | "local-only"
-var APP_VERSION = "1.78";
-var BUILD_ID = "20270101164144";
+var APP_VERSION = "1.79";
+var BUILD_ID = "20270101164713";
 /* Detect a newer deployed build (the page may be served from cache, or an app
    tab may stay open for days) and offer a one-tap reload. */
 var openedAt = Date.now(), touchedPage = false;
@@ -10959,7 +10959,8 @@ function swipeThrow(knew){
   var x = vocabState.sw, w = x.q[0], P = S.progress; if(!w) return;
   if(x.show){ x.show = false; x.q.shift(); x.q.splice(Math.min(SWIPE_BACK, x.q.length), 0, w); vocabState.flipped = false; x.last = null; return; }
   var keep = {}; ["recall","vocabSR","reinf","struggled","weakDismissed","redo"].forEach(function(k){ keep[k] = P[k] && P[k][w]!==undefined ? JSON.parse(JSON.stringify(P[k][w])) : null; });
-  x.undo = {w:w, q:x.q.slice(), yes:x.yes, bad:Object.assign({}, x.bad), keep:keep};
+  var t = todayStr(), lv = recLvl(w), ov = x.ver && (recVerOf(x.ver.d).v[x.ver.id]||{m:{}}).m[w];
+  x.undo = {w:w, q:x.q.slice(), yes:x.yes, bad:Object.assign({}, x.bad), keep:keep, t:t, first:recVerOf(t).first[w], m:ov}; recKeep = !!x.ver;
   if(knew){
     soundCorrect(); x.q.shift(); x.yes++;
     if(!x.bad[w]){ if(x.kind==="recall") recHit(w); else reviewWord(w, true); } /* right only after being shown the answer: closes the card, does not count as remembered */
@@ -10970,12 +10971,15 @@ function swipeThrow(knew){
     if(vocabState.flipped){ x.q.shift(); x.q.splice(Math.min(SWIPE_BACK, x.q.length), 0, w); vocabState.flipped = false; x.last = {w:w, ok:false}; }
     else { x.show = true; vocabState.flipped = true; } /* thrown before the meaning was seen: show it */
   }
+  recKeep = false; if(x.ver) recVerNote(x.ver, w, lv);
   if(!x.q.length){ logActivity(); vocabState.mode = "swipeDone"; quizPane = false; }
   scheduleSave();
 }
 function swipeUndo(){
   var x = vocabState.sw, u = x.undo; if(!u) return;
   Object.keys(u.keep).forEach(function(k){ var o = S.progress[k]; if(u.keep[k]!==null) (S.progress[k] = o||{})[u.w] = u.keep[k]; else if(o) delete o[u.w]; });
+  var F = recVerOf(u.t).first, D = x.ver && recVerOf(x.ver.d).v, V = D && D[x.ver.id]; if(u.first===undefined) delete F[u.w]; else F[u.w] = u.first;
+  if(V){ if(u.m) V.m[u.w] = u.m; else delete V.m[u.w]; if(!Object.keys(V.m).length) delete D[x.ver.id]; }
   x.q = u.q; x.yes = u.yes; x.bad = u.bad; x.undo = null; x.show = false; x.last = null; vocabState.flipped = false; scheduleSave();
 }
 function recText(m){ return m===1 ? 'לא זכרת פעם אחת' : 'לא זכרת '+m+' פעמים'; }
@@ -11007,15 +11011,15 @@ function renderSwipe(container){
   var un = container.querySelector("#sw-undo"); if(un) un.onclick=function(){ swipeUndo(); again(); };
 }
 function renderSwipeDone(container){
-  var x = vocabState.sw, bad = Object.keys(x.bad).sort(function(a,b){ return x.bad[b]-x.bad[a]; }), rec = x.kind==="recall", gs = rec ? null : reviewGroups(), next = gs ? gs.findIndex(function(g){ return g.left.length; }) : -1;
+  var x = vocabState.sw, bad = Object.keys(x.bad).sort(function(a,b){ return x.bad[b]-x.bad[a]; }), rec = x.kind==="recall", gs = rec ? null : reviewGroups(), next = gs ? gs.findIndex(function(g){ return g.left.length; }) : -1, ver = x.ver && recVers(x.ver.d).filter(function(v){ return v.id===x.ver.id; })[0];
   container.innerHTML = '<div class="card" style="text-align:center"><div class="section-title">'+x.label+'</div><div style="font-size:44px; font-weight:700"><bdi>'+(x.n-bad.length)+' / '+x.n+'</bdi></div><div>זכרת מהפעם הראשונה</div>'+
-    (bad.length ? '<div style="text-align:right; margin-top:14px"><b>לא זכרת ('+bad.length+'):</b>'+bad.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="pill warn">✗ '+x.bad[w]+'</span></div>'; }).join('')+'</div><div class="hint" style="margin-top:8px">הן נשמרו ב־🧠 לפי זכירה.</div>' : '<div style="margin-top:8px">זכרת את כולן 🎉</div>')+
+    (ver ? '<div style="text-align:right; margin-top:14px"><b>גרסה '+ver.no+' נשמרה</b><div class="hint" style="margin-top:2px">'+recMoved(ver)+(ver.ws.length<ver.n ? ' · עד עכשיו '+ver.ws.length+' מתוך '+ver.n : '')+'</div>'+recMovesHTML(ver)+'</div>' : bad.length ? '<div style="text-align:right; margin-top:14px"><b>לא זכרת ('+bad.length+'):</b>'+bad.map(function(w){ return '<div class="day-row"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="pill warn">✗ '+x.bad[w]+'</span></div>'; }).join('')+'</div><div class="hint" style="margin-top:8px">הן נשמרו ב־🧠 לפי זכירה.</div>' : '<div style="margin-top:8px">זכרת את כולן 🎉</div>')+
     (next>=0 ? '<button class="btn primary" id="sw-go" style="width:100%; justify-content:center; min-height:52px; margin-top:14px">לקבוצה '+(next+1)+'</button>' : rec && x.rest.length ? '<button class="btn primary" id="sw-go" style="width:100%; justify-content:center; min-height:52px; margin-top:14px">לקבוצה הבאה ('+Math.min(REVIEW_GROUP, x.rest.length)+')</button>' : '')+
     '<button class="btn'+(next>=0 || (rec && x.rest.length) ? '' : ' primary')+'" id="sw-exit" style="width:100%; justify-content:center; min-height:48px; margin-top:10px">'+(rec ? 'לקבוצות הזכירה' : 'לתוכנית של היום')+'</button></div>';
-  var g = container.querySelector("#sw-go"); if(g) g.onclick=function(){ if(rec) recallChunk(x.rest); else startReviewGroup(next); renderTab(); };
+  var g = container.querySelector("#sw-go"); if(g) g.onclick=function(){ if(rec) recallChunk(x.rest, x.ver); else startReviewGroup(next); renderTab(); };
   container.querySelector("#sw-exit").onclick=function(){ if(rec) leaveRun(); else if(next>=0) toDayPlan(); else advanceStudyStep(); };
 }
-function recallChunk(ws){ startSwipe(ws.slice(0, REVIEW_GROUP), {kind:"recall", label:"🧠 לפי זכירה", rest:ws.slice(REVIEW_GROUP)}); quizPane = true; }
+function recallChunk(ws, ver){ startSwipe(ws.slice(0, REVIEW_GROUP), {kind:"recall", label:"🧠 לפי זכירה", rest:ws.slice(REVIEW_GROUP)}); if(ver) vocabState.sw.ver = ver; quizPane = true; }
 function toDayPlan(){ resetStepState(); flowOpen = false; secondaryView = "schedule"; scheduleOpenDay = todayStr(); renderTab(); }
 var LEITNER_DAYS = [1,1,3,7,14,30]; // index = box (1..5); [0] unused
 /* the learner's own gaps (settings): S.revDays = days for box 1..5, S.revMax = most reviews a day, S.revExam = false turns off the return before the exam */
@@ -11484,17 +11488,17 @@ function recOf(w){ var r = (S.progress.recall||{})[w]; return r || ((S.progress.
 function recMiss(w, k){
   if(!w || !vocByWord(w)) return;
   var R = S.progress.recall || (S.progress.recall = {}), o = R[w] || {m:0, n:0}; k = Math.max(1, k||0);
-  R[w] = {m:o.m+k, n:Math.min(5, o.n+k), d:todayStr()};
+  R[w] = {m:o.m+k, n:Math.min(5, o.n+k), d:(recKeep && o.d) || todayStr()}; recFirst(w);
 }
 /* going back to a card that was just thrown left: that throw does not count */
 function recUnmiss(w){
   var o = (S.progress.recall||{})[w]; if(!o || selfCheckMark(w)!==false) return;
   if(o.m>1) S.progress.recall[w] = {m:o.m-1, n:Math.max(0, o.n-1), d:o.d}; else delete S.progress.recall[w];
-  delete S.progress.selfCheck[w]; scheduleSave();
+  recFirst(w); delete S.progress.selfCheck[w]; scheduleSave();
 }
 function recHit(w){
   var o = recOf(w); if(!o || !vocByWord(w)) return;
-  (S.progress.recall || (S.progress.recall = {}))[w] = {m:o.m, n:Math.max(0, o.n-1), d:o.d||todayStr()};
+  (S.progress.recall || (S.progress.recall = {}))[w] = {m:o.m, n:Math.max(0, o.n-1), d:o.d||todayStr()}; recFirst(w);
 }
 /* the first time: built from what was already saved about each word */
 function recInit(){
@@ -11505,6 +11509,49 @@ function recInit(){
   Object.keys(P.vocabSR).forEach(function(w){ if(P.vocabSR[w].lastResult==="wrong") up(w, 1); });
   Object.keys(P.deckState||{}).forEach(function(i){ var x = P.deckState[i]||{}, a = (x.res||{}).w||{}, b = (x.mk||{}).w||{}; Object.keys(a).forEach(function(w){ up(w, a[w]); }); Object.keys(b).forEach(function(w){ up(w, b[w]); }); ((x.res||{}).stop||[]).forEach(function(w){ up(w, 3); }); });
   Object.keys(c).forEach(function(w){ var r = P.vocabSR[w]; P.recall[w] = {m:c[w], n:Math.max(0, Math.min(5, c[w])-(r && r.lastResult==="correct" ? Math.max(0, r.box-1) : 0)), d:(r && r.lastSeen)||todayStr()}; });
+}
+/* ---- versions of a day's words ----
+   P.recVer[day] = {first:{word:level}, v:{id:{at, k, n, m:{word:"from to"}}}}. first is version 1, what the learning of that day left; it stops
+   changing for a word once the word was practised by colour, and no practice ever writes to it. Every practice of a colour of a day is one more
+   version: k = the colour (or "all"), n = its words, m = the level of each answered word before and after. Levels are 0 (red) to 3 (green). */
+var recKeep = false, recVerOpen = ""; /* recKeep: during such a practice a miss leaves the word in its day */
+function recLvl(w){ var o = recOf(w); return !o ? 3 : o.n>=3 ? 0 : 3-o.n; }
+function recVerOf(d){ recVerInit(); var V = S.progress.recVer, D = V[d] || (V[d] = {}); if(!D.first) D.first = {}; if(!D.v) D.v = {}; return D; }
+function recFirst(w){
+  var t = todayStr(), D; if(recKeep) return; D = recVerOf(t); if(Object.keys(D.v).some(function(i){ return D.v[i].m[w]; })) return;
+  if(!(S.progress.recall||{})[w]) delete D.first[w]; else if(recDate(w)===t) D.first[w] = recLvl(w);
+}
+function recBase(d){ var F = recVerOf(d).first; recLevels(d).forEach(function(l, i){ l.forEach(function(w){ if(F[w]===undefined) F[w] = i; }); }); }
+function recVerInit(){ if(S.progress.recVer) return; S.progress.recVer = {}; recDays().forEach(recBase); }
+function recVerNote(x, w, from){ var D = recVerOf(x.d), V = D.v[x.id] || (D.v[x.id] = {at:Date.now(), k:x.k, n:x.n, m:{}}), o = V.m[w]; V.m[w] = (o ? o.charAt(0) : from)+''+recLvl(w); }
+/* every version with the state of all the words after it */
+function recVers(d){
+  recVerInit();
+  var D = (S.progress.recVer||{})[d]; if(!D) return [];
+  var cur = {}, count = function(){ var c = [0,0,0,0]; Object.keys(cur).forEach(function(w){ c[cur[w]]++; }); return c; };
+  Object.keys(D.first||{}).forEach(function(w){ if(vocByWord(w) && S.progress.vocabSR[w]) cur[w] = D.first[w]; }); if(!Object.keys(cur).length) return [];
+  return [{id:"first", no:1, cur:Object.assign({}, cur), c:count()}].concat(Object.keys(D.v||{}).sort(function(a,b){ return D.v[a].at-D.v[b].at || (a<b ? -1 : 1); }).map(function(id, i){
+    var V = D.v[id], m = Object.keys(V.m).filter(vocByWord); m.forEach(function(w){ cur[w] = +V.m[w].charAt(1); });
+    return {id:id, no:i+2, k:V.k, n:V.n, at:V.at, m:V.m, ws:m, c:count()};
+  }));
+}
+function recMovesHTML(v){ /* what moved most comes first, what stayed is last */
+  var d = function(w){ return v.m[w].charAt(1)-v.m[w].charAt(0); }, ic = function(w, i){ return REC_T[+v.m[w].charAt(i)][0]; };
+  return v.ws.slice().sort(function(a,b){ return (d(a) ? 0 : 1)-(d(b) ? 0 : 1) || d(b)-d(a) || (a<b ? -1 : 1); }).map(function(w){ return recRowHTML(w, d(w) ? ic(w,0)+' ← '+ic(w,1) : 'נשארה '+ic(w,1), d(w) ? REC_T[+v.m[w].charAt(0)][1]+' ← '+REC_T[+v.m[w].charAt(1)][1] : REC_T[+v.m[w].charAt(1)][1]); }).join('');
+}
+function recRowHTML(w, right, title){ return '<div class="day-row" style="margin-top:8px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span style="white-space:nowrap; font-size:14px" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+right+'</span></div>'; }
+function recMoved(v){
+  var up = 0, dn = 0; v.ws.forEach(function(w){ var x = v.m[w].charAt(1)-v.m[w].charAt(0); if(x>0) up++; else if(x<0) dn++; }); var st = v.ws.length-up-dn;
+  return [up ? (up===1 ? 'אחת עלתה' : up+' עלו') : '', dn ? (dn===1 ? 'אחת ירדה' : dn+' ירדו') : '', st ? (st===1 ? 'אחת נשארה' : st+' נשארו') : ''].filter(Boolean).join(' · ');
+}
+function recVersHTML(d){
+  var L = recVers(d); if(!L.length) return '';
+  return '<div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--line)"><b>גרסאות</b>'+L.map(function(v){
+    var on = recVerOpen===d+v.id, at = v.at && new Date(v.at), name = v.no===1 ? 'הלימוד הראשוני' : 'תרגול '+(v.k==="all" ? 'כל הצבעים' : REC_T[v.k][0]);
+    return '<button class="btn" data-rver="'+esc(d+v.id)+'" aria-expanded="'+on+'" style="width:100%; display:block; text-align:start; min-height:56px; margin-top:8px; padding:9px 12px; font-weight:400'+(on ? '; border-color:var(--accent)' : '')+'"><span style="display:flex; justify-content:space-between; gap:8px"><b>גרסה '+v.no+' · '+name+'</b><span>'+(at ? '<bdi class="mono" style="font-size:12.5px">'+(toLocalISO(at)===d ? '' : at.getDate()+'.'+(at.getMonth()+1)+' ')+pad2(at.getHours())+':'+pad2(at.getMinutes())+'</bdi> ' : '')+(on?'▾':'◂')+'</span></span>'+
+      '<span style="display:block; margin-top:4px">'+v.c.map(function(n, i){ return '<span style="margin-inline-end:10px; white-space:nowrap">'+REC_T[i][0]+' '+n+'</span>'; }).join('')+'</span>'+(v.ws ? '<span style="display:block; margin-top:2px; font-size:13px; color:var(--ink-700)">'+recMoved(v)+(v.ws.length<v.n ? ' · ענית על '+v.ws.length+' מתוך '+v.n : '')+'</span>' : '')+'</button>'+
+      (!on ? '' : v.ws ? recMovesHTML(v) : Object.keys(v.cur).sort(function(a,b){ return v.cur[a]-v.cur[b] || (a<b ? -1 : 1); }).map(function(w){ return recRowHTML(w, REC_T[v.cur[w]][0], REC_T[v.cur[w]][1]); }).join(''));
+  }).join('')+'</div>';
 }
 /* the day of a word is the last day it was not remembered */
 function recDate(w){ var o = (S.progress.recall||{})[w]; return (o ? o.d : ((S.progress.struggled||{})[w]||{}).since)||""; }
@@ -11517,20 +11564,20 @@ function recLevels(day){
 }
 function recCount(){ return recLevels().reduce(function(a, l){ return a+l.length; }, 0); }
 var recDay = "", recSel = -1; /* recDay: "" = today, or the last day that has words; "all" = every day */
-function recDays(){ var d = {}; [].concat.apply([], recLevels()).forEach(function(w){ var x = recDate(w); if(x) d[x] = 1; }); return Object.keys(d).sort(); }
+function recDays(){ var d = {}; [].concat.apply([], recLevels()).forEach(function(w){ var x = recDate(w); if(x) d[x] = 1; }); var V = S.progress.recVer||{}; Object.keys(V).forEach(function(x){ if(Object.keys(V[x].v||{}).length) d[x] = 1; }); return Object.keys(d).sort(); }
 function recDayNow(){ var ds = recDays(), t = todayStr(); return recDay==="all" || ds.indexOf(recDay)>=0 ? recDay : ds.indexOf(t)>=0 || !ds.length ? t : ds[ds.length-1]; }
 function recTimes(ws, short){ var m = ws.map(function(w){ return recOf(w).m; }), a = Math.min.apply(null, m), b = Math.max.apply(null, m), x = a===b ? a : '<bdi dir="ltr" style="white-space:nowrap">'+a+'–'+b+'</bdi>'; return short ? (b===1 ? 'טעות אחת' : x+' טעויות') : a===b ? recText(a) : 'לא זכרת '+x+' פעמים'; }
 /* the day's total, the four colours, and the words of the colour that was pressed */
 function recPickHTML(day){
   var all = day==="all", L = recLevels(all ? "" : day), ws = [].concat.apply([], L), t = todayStr(), sel = (L[recSel]||[]).length ? recSel : -1, list = sel<0 ? ws : L[sel];
-  if(!ws.length) return '<div class="hint" style="margin-top:12px; font-size:14px">'+(day===t ? 'היום עוד לא היו מילים שלא זכרת.' : 'אין מילים מהיום הזה.')+'</div>';
+  if(!ws.length) return '<div class="hint" style="margin-top:12px; font-size:14px">'+(day===t ? 'היום עוד לא היו מילים שלא זכרת.' : 'כל המילים מהיום הזה עברו ליום מאוחר יותר.')+'</div>'+(all ? '' : recVersHTML(day));
   var seen = {}; if(day===t){ ws.forEach(function(w){ seen[w] = 1; }); Object.keys(S.progress.vocabSR).forEach(function(w){ if(S.progress.vocabSR[w].lastSeen===t) seen[w] = 1; }); }
   var n = Object.keys(seen).length, go = function(k, txt){ return '<button class="btn primary" data-rec="'+k+'" data-rday="'+(all ? '' : day)+'" style="width:100%; justify-content:center; min-height:50px; margin-top:12px">'+txt+'</button>'; };
   return '<div style="margin-top:12px; font-size:15px"><b style="font-size:24px">'+ws.length+'</b> '+(ws.length===1 ? 'מילה שלא זכרת' : 'מילים שלא זכרת')+(all ? ' בסך הכול' : day===t ? ' היום'+(n>ws.length ? ', מתוך '+n+' שעברת' : '') : ' ב־'+(+day.slice(8))+'.'+(+day.slice(5,7)))+'</div>'+
     '<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px">'+L.map(function(l,i){ return '<button class="btn" data-rsel="'+i+'" '+(l.length?'':'disabled')+' aria-pressed="'+(i===sel)+'" aria-label="'+REC_T[i][1]+', '+plWords(l.length)+(l.length ? ', '+recTimes(l, true).replace(/<[^>]*>/g,'') : '')+'" style="flex-direction:column; justify-content:flex-start; align-items:center; gap:2px; min-width:0; min-height:58px; padding:8px 2px'+(i===sel ? '; border-color:var(--accent); background:var(--accent-soft)' : '')+'"><span style="font-size:18px">'+REC_T[i][0]+'</span><b>'+l.length+'</b>'+(l.length ? '<span class="rt" style="font-size:11.5px; font-weight:400; line-height:1.3; text-align:center; white-space:normal; color:var(--ink-700)">'+recTimes(l, true)+'</span>' : '')+'</button>'; }).join('')+'</div>'+
-    (sel<0 ? '<div class="hint" style="margin-top:8px">לחיצה על צבע מראה את המילים שלו.</div>'+go('all', list.length===1 ? 'לתרגל את המילה' : 'לתרגל את כל ה־'+list.length) :
+    (sel<0 ? '<div class="hint" style="margin-top:8px">לחיצה על צבע מראה את המילים שלו, ואפשר לתרגל רק אותו.</div>'+go('all', list.length===1 ? 'לתרגל את המילה' : 'לתרגל את כל ה־'+list.length) :
       '<div style="margin-top:12px"><b>'+REC_T[sel][0]+' '+REC_T[sel][1]+'</b><div style="margin-top:2px">'+plWords(list.length)+' · '+recTimes(list)+'</div></div>'+go(sel, 'לתרגל '+plWords(list.length))+
-      list.map(function(w){ return '<div class="day-row" style="margin-top:10px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="hint" style="white-space:nowrap">'+recText(recOf(w).m)+'</span></div>'; }).join(''));
+      list.map(function(w){ return '<div class="day-row" style="margin-top:10px"><div class="day-info"><div class="t"><bdi class="en">'+esc(w)+'</bdi></div><div class="m">'+bidiText(vocByWord(w).he)+'</div></div><span class="hint" style="white-space:nowrap">'+recText(recOf(w).m)+'</span></div>'; }).join(''))+(all ? '' : recVersHTML(day));
 }
 function recSectionHTML(){
   if(!recCount()) return '<div class="empty">כאן יופיעו מילים שלא זכרת, אפילו פעם אחת, מסודרות לפי כמה הן זכורות לך.</div>';
@@ -11544,7 +11591,7 @@ function recSectionHTML(){
 function startRecall(k, day){
   var L = recLevels(day), ws = k==="all" ? [].concat.apply([], L) : (L[+k]||[]).slice(); if(!ws.length) return;
   if(scheduleRun) endScheduleRun();
-  if(S.pace){ startScheduleRun("recall", null); vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]}; recallChunk(ws); secondaryView = "schedule"; return; }
+  if(S.pace){ startScheduleRun("recall", null); vocabState = {mode:"decks", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]}; var ver = null; if(day){ recBase(day); ver = {d:day, id:'v'+Date.now().toString(36), k:k, n:ws.length}; recVerOpen = day+ver.id; } recallChunk(ws, ver); secondaryView = "schedule"; return; }
   var g = S.progress.grp; if(g && g.dt!=="recall") S.progress.grpDay = g;
   startScheduleRun("groups", null);
   vocabState = {mode:"groups", deckId:null, browseIdx:0, flipped:false, drill:null, deckQuiz:null, weakList:[]};
@@ -13287,6 +13334,7 @@ function wireTab(){
   c.querySelectorAll("[data-rgo]").forEach(function(el){ el.onclick=function(){ openReviewGroup(+el.getAttribute("data-rgo")); }; });
   c.querySelectorAll("[data-rec]").forEach(function(el){ el.onclick=function(e){ e.preventDefault(); startRecall(el.getAttribute("data-rec"), el.getAttribute("data-rday")); renderTab(); }; });
   c.querySelectorAll("[data-rsel]").forEach(function(el){ el.onclick=function(){ var k = +el.getAttribute("data-rsel"), y = window.scrollY; recSel = el.getAttribute("aria-pressed")==="true" ? -1 : k; renderTab(); window.scrollTo(0,y); var b = document.querySelector('[data-rsel="'+k+'"]'); if(b) b.focus({preventScroll:true}); }; });
+  c.querySelectorAll("[data-rver]").forEach(function(el){ el.onclick=function(){ var k = el.getAttribute("data-rver"), y = window.scrollY; recVerOpen = recVerOpen===k ? "" : k; renderTab(); window.scrollTo(0,y); var b = document.querySelector('[data-rver="'+k+'"]'); if(b) b.focus({preventScroll:true}); }; });
   c.querySelectorAll("[data-rdate]").forEach(function(el){ el.onclick=function(){ var d = el.getAttribute("data-rdate"); recDay = d==="-" ? "" : d; recSel = -1; renderTab(); }; });
   c.querySelectorAll("[data-rec-open]").forEach(function(el){ el.onclick=function(){ secondaryView = "mistakes"; mistakesSection = "recall"; recDay = ""; recSel = -1; renderTab(); window.scrollTo(0,0); }; });
   c.querySelectorAll("[data-msec]").forEach(function(el){
@@ -13632,7 +13680,7 @@ async function refreshOfflineImgStatus(){
 
 initPersistence(function(){
   normalizeState(S); if(!lastStored){ try{ lastStored = localStorage.getItem(LS_KEY); }catch(e){} }
-  migrateVocabKnownToSR(); recInit(); loadEnLinks();
+  migrateVocabKnownToSR(); recInit(); recVerInit(); loadEnLinks();
   if(WHO==="ariel" && !S.wordsFrom && S.plan.length){ startWordsFrom(todayStr()); scheduleSave(); } /* asked for on 18.12.2026: the word schedule starts over from the day this version first opens */
   if(WHO==="ariel" && !S.paceSet && S.onboarded){ /* asked for on 29.12.2026: exam in mid February, reviews first, new words at a steady pace from 6.1 */
     S.paceSet = 1; if(!S.pace) S.pace = {from:"2027-01-06", words:60};
